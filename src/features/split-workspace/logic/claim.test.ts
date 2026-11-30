@@ -491,3 +491,31 @@ describe('firstName', () => {
     expect(firstName('Mei')).toBe('Mei');
   });
 });
+
+describe('people who share a first name', () => {
+  const namesakes: Person[] = [
+    { id: 'a', name: 'Alice Tan' },
+    { id: 'b', name: 'alice Lim' },
+    { id: 'c', name: 'Bob Ong' },
+  ];
+
+  it('are told apart by their full names, and nobody else is', () => {
+    const view = resolveClaimView({
+      receipts: [],
+      people: namesakes,
+      totalByPersonCents: {},
+      totalsCurrency: 'SGD',
+      activePersonId: 'a',
+    });
+
+    expect(view.people.map((person) => person.firstName)).toEqual([
+      'Alice Tan',
+      'alice Lim',
+      'Bob',
+    ]);
+  });
+
+  it('are told apart on the button that moves to the next person', () => {
+    expect(resolveClaimContinue('person', namesakes, 'a', 1).label).toBe('Next: alice Lim');
+  });
+});
