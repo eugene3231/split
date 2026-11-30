@@ -291,4 +291,19 @@ describe('scanning over entered data', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(useGeminiStore.getState().showApiKeyModal).toBe(true);
   });
+
+  it.each([
+    ['the photo', () => addPhoto(photo('drinks.jpg'))],
+    ['the open receipt', () => act(() => useReceiptStore.getState().addReceipt())],
+  ])('takes the question back when %s changes', async (_, change) => {
+    enterItem();
+    render(<ScanCard />);
+    addPhoto();
+    await scan();
+
+    change();
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(gemini).not.toHaveBeenCalled();
+  });
 });

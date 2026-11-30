@@ -126,6 +126,22 @@ describe('hasDataScanReplaces', () => {
   });
 
   it.each<[string, Partial<Receipt>]>([
+    [
+      'who had a row whose name and price were cleared',
+      {
+        items: [
+          makeItem({
+            name: '',
+            amountInput: '',
+            assignment: { shares: { dana: 1 }, unassignedShare: 0 },
+          }),
+        ],
+      },
+    ],
+    [
+      'where a default charge was found on the receipt',
+      { gst: { ...defaultGstState, detectedSource: 'GST 9%', detectedConfidence: 0.9 } },
+    ],
     ['a named item', { items: [blankItem(), makeItem({ name: 'Laksa', amountInput: '' })] }],
     ['a priced item', { items: [makeItem({ name: '', amountInput: '5.00' })] }],
     [
