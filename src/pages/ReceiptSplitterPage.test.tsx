@@ -323,6 +323,42 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What did Alice have?');
     });
 
+    it('shows Items totals in the foreign currency when the only other receipt is blank', async () => {
+      seedDraft({
+        people: [{ id: 'p1', name: 'Alice' }],
+        receipts: [
+          { ...makeReceipt({ id: 'r1', items: [] }), currency: 'SGD' },
+          {
+            ...makeReceipt({
+              id: 'r2',
+              items: [
+                {
+                  id: 'r2-i1',
+                  name: 'Nasi Lemak',
+                  amountInput: '16.00',
+                  discountPercentInput: '',
+                  assignment: equalShares(['p1']),
+                },
+              ],
+            }),
+            currency: 'MYR',
+          },
+        ],
+        activeReceiptId: 'r2',
+      });
+      render(<ReceiptSplitterPage />);
+      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
+
+      clickContinue();
+      clickStepNav('items');
+
+      expectActiveStepNav('items');
+      expect(screen.getAllByTestId('claim-person-p1')[0]).toHaveTextContent('RM16.00');
+      await waitFor(() =>
+        expect(screen.getByTestId('wizard-status')).toHaveTextContent('Alice owesRM16.00'),
+      );
+    });
+
     it('jumps from receipt directly to summary when assignments are complete', async () => {
       seedDraft({});
       render(<ReceiptSplitterPage />);
