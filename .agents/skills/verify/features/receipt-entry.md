@@ -40,3 +40,4 @@ Preconditions:
 - `getByPlaceholder('AIza…')` and `getByLabel('API key')` both failed in past runs (a typed `…` never matches, and the label also matches the dialog's name). Use the exact textbox name above.
 - The draft keeps prices as text in `amountInput` (`'6.50'`), not as numbers.
 - Make the fixture's `total` equal subtotal plus its charges, or the reconciliation notice appears.
+- `receipt-add-receipt-btn` opens the `Gemini API key` dialog again while no key is saved. Choose `Skip` before touching the new receipt.
