@@ -25,7 +25,7 @@ import { AssignStep } from '@features/split-workspace/components/steps/AssignSte
 import { SplitLeftoversDialog } from '@features/split-workspace/components/steps/AssignStep/SplitLeftoversDialog';
 import { SummaryStep } from '@features/split-workspace/summary/SummaryStep';
 import { formatCurrencyFromCents } from '@shared/logic/core/money';
-import { BASE_CURRENCY, type CurrencyCode } from '@shared/constants';
+import type { CurrencyCode } from '@shared/constants';
 import type { Person } from '@shared/types';
 import { WIZARD_STEPS, type AssignMode, type WizardStep } from '@features/split-workspace/types';
 
@@ -37,7 +37,7 @@ export function Workspace() {
     useShallow((state) => ({ people: state.people, receipts: state.receipts })),
   );
   const activeReceipt = useReceiptStore(selectActiveReceipt);
-  const { consolidated } = useSplits();
+  const { totals } = useSplits();
 
   const {
     activeStep,
@@ -124,8 +124,9 @@ export function Workspace() {
             activePersonName={activePerson ? shortName(activePerson, people) : ''}
             activePersonIndex={people.findIndex((person) => person.id === activePersonId)}
             activePersonTotalCents={
-              activePerson ? consolidated.byPerson[activePerson.id].totalCents : 0
+              activePerson ? totals.split.byPerson[activePerson.id].totalCents : 0
             }
+            totalsCurrency={totals.currency}
             receiptTotalCents={computeReceiptTotals(activeReceipt, people).totalCents}
             receiptCurrency={activeReceipt.currency}
             peopleCount={people.length}
@@ -156,6 +157,7 @@ interface WorkspaceNavStatusProps {
   activePersonName: string;
   activePersonIndex: number;
   activePersonTotalCents: number;
+  totalsCurrency: CurrencyCode;
   receiptTotalCents: number;
   receiptCurrency: CurrencyCode;
   peopleCount: number;
@@ -170,6 +172,7 @@ function WorkspaceNavStatus({
   activePersonName,
   activePersonIndex,
   activePersonTotalCents,
+  totalsCurrency,
   receiptTotalCents,
   receiptCurrency,
   peopleCount,
@@ -196,7 +199,14 @@ function WorkspaceNavStatus({
           />
         }
         label={`${activePersonName} owes`}
-        value={<CountUpAmount cents={activePersonTotalCents} currency={BASE_CURRENCY} />}
+        value={
+          <CountUpAmount
+            cents={activePersonTotalCents}
+            currency={totalsCurrency}
+            // Room for a rupiah amount beside the button on a 320px phone.
+            className="max-[399px]:text-base max-[359px]:text-sm"
+          />
+        }
         complete={justFinished}
       />
     );

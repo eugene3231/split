@@ -37,16 +37,14 @@ export type SummaryStepProps = {
 };
 
 export function SummaryStep({ actionSlot, onAddReceipt, onResetSplit }: SummaryStepProps) {
-  const [activeTab, setActiveTab] = useState<string>(() => {
-    const receipts = useReceiptStore.getState().receipts;
-    return receipts.length > 1 ? 'total' : receipts[0].id;
-  });
+  const [requestedTab, setRequestedTab] = useState('total');
   const [detail, setDetail] = useState<SummaryDetail>('their-items');
   const [showBaseCurrency, setShowBaseCurrency] = useState(false);
   const [mode, setMode] = useState<SummaryMode>('by-person');
 
-  const model = useSummaryModel({ activeTab, showBaseCurrency, detail });
-  const { people, receipts, renameReceipt, view, summaryBreakdown, summaryOverview } = model;
+  const model = useSummaryModel({ activeTab: requestedTab, showBaseCurrency, detail });
+  const { people, renameReceipt, view, summaryBreakdown, summaryOverview } = model;
+  const { tabs, activeTab } = view;
   const patchReceipt = useReceiptStore((state) => state.patchReceipt);
   const { exportState, text, previewUrl, download, preview, share, closePreview } =
     useSummaryExport({ model, mode });
@@ -69,11 +67,11 @@ export function SummaryStep({ actionSlot, onAddReceipt, onResetSplit }: SummaryS
           className="mb-4 md:mb-6"
         />
 
-        {receipts.length > 1 && (
+        {tabs.length > 1 && (
           <SummaryTabs
-            receipts={receipts}
+            tabs={tabs}
             activeTab={activeTab}
-            onTabChange={setActiveTab}
+            onTabChange={setRequestedTab}
             onRenameReceipt={renameReceipt}
             onAddReceipt={onAddReceipt}
             className="mb-4"
@@ -82,7 +80,7 @@ export function SummaryStep({ actionSlot, onAddReceipt, onResetSplit }: SummaryS
 
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <SummaryModeToggle mode={mode} onModeChange={setMode} />
-          {receipts.length === 1 && (
+          {tabs.length === 1 && (
             <div className="-ml-2 w-full sm:ml-0 sm:w-auto [&>button]:mb-0">
               <AddReceiptButton
                 data-testid="summary-add-receipt-btn"

@@ -5,6 +5,7 @@ import {
   convertSplitResult,
   getEffectiveRate,
 } from '@features/split-workspace/logic/exchangeRates';
+import { resolveTotalsCurrency, selectBilled } from '@features/split-workspace/logic/split/billed';
 import { mapNonEmpty, type NonEmptyArray } from '@features/split-workspace/logic/nonEmpty';
 
 /** Amounts as the summary shows them, beside the same amounts in the base currency. */
@@ -27,14 +28,23 @@ export interface ReceiptView extends ViewAmounts {
   name: string;
 }
 
+export interface SummaryTab {
+  id: string;
+  name: string;
+}
+
 export interface SummaryView {
-  /** Every receipt combined, or one receipt on its own tab. */
+  /** Every billed receipt combined, or one receipt on its own. */
   scope: 'all' | 'one';
   receipts: NonEmptyArray<ReceiptView>;
   /** Everything in `receipts` added up. */
   total: ViewAmounts;
   /** Each currency the receipts were billed in, in receipt order. */
   billedCurrencies: CurrencyCode[];
+  /** The receipts the summary offers: the billed ones, or all of them while none is billed. */
+  tabs: NonEmptyArray<SummaryTab>;
+  /** The tab that is showing: a receipt id from `tabs`, or `'total'` for them combined. */
+  activeTab: string;
 }
 
 export interface ResolveSummaryViewInput {
@@ -42,7 +52,10 @@ export interface ResolveSummaryViewInput {
   /** Every receipt added up in the base currency. */
   consolidated: SplitResult;
   exchangeRates: Record<string, number>;
-  /** A receipt id, or anything else (by convention `'total'`) for every receipt combined. */
+  /**
+   * A receipt id, or anything else (by convention `'total'`) for every receipt combined. An id
+   * the summary does not offer, such as a receipt since left blank, also shows them combined.
+   */
   activeTab: string;
   showBaseCurrency: boolean;
 }
@@ -54,25 +67,34 @@ export function resolveSummaryView({
   activeTab,
   showBaseCurrency,
 }: ResolveSummaryViewInput): SummaryView {
-  const resolve = (receiptSplit: ReceiptSplit, index: number) =>
-    resolveReceiptView(receiptSplit, index, exchangeRates, showBaseCurrency);
+  const billed = selectBilled(receiptSplits);
+  const receipts = mapNonEmpty(billed, (receiptSplit) =>
+    // Numbered by its place among every receipt, so a name matches the other steps.
+    resolveReceiptView(
+      receiptSplit,
+      receiptSplits.indexOf(receiptSplit),
+      exchangeRates,
+      showBaseCurrency,
+    ),
+  );
+  const tabs = mapNonEmpty(receipts, ({ receipt, name }) => ({ id: receipt.id, name }));
 
-  const activeIndex = receiptSplits.findIndex(({ receipt }) => receipt.id === activeTab);
-  if (activeIndex !== -1) {
-    const only = resolve(receiptSplits[activeIndex], activeIndex);
+  // One billed receipt is the whole bill, whichever tab was asked for.
+  const only =
+    receipts.length === 1 ? receipts[0] : receipts.find((r) => r.receipt.id === activeTab);
+  if (only) {
     return {
       scope: 'one',
       receipts: [only],
       total: only,
       billedCurrencies: [only.receipt.currency],
+      tabs,
+      activeTab: only.receipt.id,
     };
   }
 
-  const receipts = mapNonEmpty(receiptSplits, resolve);
   const billedCurrencies = [...new Set(receipts.map(({ receipt }) => receipt.currency))];
-  // Totals can stay as billed only when every receipt shares one currency.
-  const currency =
-    !showBaseCurrency && billedCurrencies.length === 1 ? billedCurrencies[0] : BASE_CURRENCY;
+  const currency = showBaseCurrency ? BASE_CURRENCY : resolveTotalsCurrency(billed);
   const sharesOneRate =
     billedCurrencies.length === 1 && new Set(receipts.map(({ rate }) => rate)).size === 1;
 
@@ -83,16 +105,18 @@ export function resolveSummaryView({
       split:
         currency === BASE_CURRENCY
           ? consolidated
-          : consolidateSplits(receiptSplits, exchangeRates, currency),
+          : consolidateSplits(billed, exchangeRates, currency),
       baseSplit: consolidated,
       currency,
       rate: sharesOneRate ? receipts[0].rate : null,
     },
     billedCurrencies,
+    tabs,
+    activeTab: 'total',
   };
 }
 
-/** The one receipt a receipt tab shows; null on the combined tab. */
+/** The one receipt showing; null when several are combined. */
 export function soleReceipt(view: SummaryView): Receipt | null {
   return view.scope === 'one' ? view.receipts[0].receipt : null;
 }

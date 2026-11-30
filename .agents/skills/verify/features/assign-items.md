@@ -9,6 +9,7 @@ The Items step is where a user says who had what. By person, they pick a person 
 - `assign-by-item` opens an item and ticks everyone who shared it. **Not yet driven.**
 - `assign-shares` sets an uneven share with the stepper or by typing an amount or percent. **Not yet driven.**
 - `assign-split-leftovers` splits every item still left evenly, after a confirm dialog. **Not yet driven.**
+- `assign-totals-currency` shows each person's running total, in the rail and in the bottom bar's `<name> owes`, in the currency the bill totals in. **Proven by `foreign-totals`.**
 
 ## How to get to it (user POV)
 
@@ -31,6 +32,8 @@ Preconditions:
 ## Gotchas
 
 - Item rows are Radix checkboxes. `getByRole('button', { name: 'Laksa' })` finds nothing.
+- The rail and `<name> owes` amounts count up over a moment. Wait for the final figure with `waitForFunction` before asserting on it or citing the screenshot.
+- A new receipt has a 10% service charge and 9% GST on by default, so a 16.00 item totals 19.18.
 - The bottom bar's label changes after each tick. Wait for the label you expect before clicking, as the shipped journeys do with `waitForFunction`.
 - An item other people already have in full stays in the list but fades. It is still clickable.
 - Uneven shares are set By person only.

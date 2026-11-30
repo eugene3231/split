@@ -1,53 +1,14 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SummaryTabs } from './SummaryTabs';
-import type { Receipt } from '@shared/types';
 
-const makeReceipt = (id: string, name: string): Receipt =>
-  ({
-    id,
-    name,
-    items: [],
-    discount: {
-      enabled: false,
-      mode: 'percent',
-      amountInput: '',
-      percentInput: '',
-      detectedConfidence: null,
-      detectedSource: null,
-    },
-    serviceCharge: {
-      enabled: false,
-      mode: 'percent',
-      amountInput: '',
-      percentInput: '',
-      detectedConfidence: null,
-      detectedSource: null,
-    },
-    gst: {
-      enabled: false,
-      mode: 'percent',
-      amountInput: '',
-      percentInput: '',
-      detectedConfidence: null,
-      detectedSource: null,
-    },
-    receiptTotalInput: '',
-    roundingInput: '',
-    currency: 'SGD',
-    exchangeRateOverride: null,
-  }) as Receipt;
+const makeTab = (id: string, name: string) => ({ id, name });
 
 describe('SummaryTabs', () => {
   it('renders total tab and individual receipt tabs', () => {
-    const receipts = [makeReceipt('r1', 'Dinner'), makeReceipt('r2', 'Lunch')];
+    const tabs = [makeTab('r1', 'Dinner'), makeTab('r2', 'Lunch')];
     render(
-      <SummaryTabs
-        receipts={receipts}
-        activeTab="total"
-        onTabChange={vi.fn()}
-        onRenameReceipt={vi.fn()}
-      />,
+      <SummaryTabs tabs={tabs} activeTab="total" onTabChange={vi.fn()} onRenameReceipt={vi.fn()} />,
     );
 
     expect(screen.getByTestId('summary-tab-total')).toBeInTheDocument();
@@ -58,7 +19,7 @@ describe('SummaryTabs', () => {
   it('omits the total tab for a single receipt', () => {
     render(
       <SummaryTabs
-        receipts={[makeReceipt('r1', 'Dinner')]}
+        tabs={[makeTab('r1', 'Dinner')]}
         activeTab="r1"
         onTabChange={vi.fn()}
         onRenameReceipt={vi.fn()}
@@ -71,10 +32,10 @@ describe('SummaryTabs', () => {
 
   it('calls onTabChange when a receipt tab is clicked', () => {
     const onTabChange = vi.fn();
-    const receipts = [makeReceipt('r1', 'Dinner')];
+    const tabs = [makeTab('r1', 'Dinner')];
     render(
       <SummaryTabs
-        receipts={receipts}
+        tabs={tabs}
         activeTab="total"
         onTabChange={onTabChange}
         onRenameReceipt={vi.fn()}
@@ -87,10 +48,10 @@ describe('SummaryTabs', () => {
 
   it('calls onTabChange when a receipt tab is activated with keyboard', () => {
     const onTabChange = vi.fn();
-    const receipts = [makeReceipt('r1', 'Dinner')];
+    const tabs = [makeTab('r1', 'Dinner')];
     render(
       <SummaryTabs
-        receipts={receipts}
+        tabs={tabs}
         activeTab="total"
         onTabChange={onTabChange}
         onRenameReceipt={vi.fn()}
@@ -103,10 +64,10 @@ describe('SummaryTabs', () => {
 
   it('calls onTabChange when the total tab is clicked', () => {
     const onTabChange = vi.fn();
-    const receipts = [makeReceipt('r1', 'Dinner'), makeReceipt('r2', 'Lunch')];
+    const tabs = [makeTab('r1', 'Dinner'), makeTab('r2', 'Lunch')];
     render(
       <SummaryTabs
-        receipts={receipts}
+        tabs={tabs}
         activeTab="r1"
         onTabChange={onTabChange}
         onRenameReceipt={vi.fn()}
@@ -118,14 +79,9 @@ describe('SummaryTabs', () => {
   });
 
   it('marks the active tab as active', () => {
-    const receipts = [makeReceipt('r1', 'Dinner')];
+    const tabs = [makeTab('r1', 'Dinner')];
     render(
-      <SummaryTabs
-        receipts={receipts}
-        activeTab="r1"
-        onTabChange={vi.fn()}
-        onRenameReceipt={vi.fn()}
-      />,
+      <SummaryTabs tabs={tabs} activeTab="r1" onTabChange={vi.fn()} onRenameReceipt={vi.fn()} />,
     );
 
     const receiptTab = screen.getByTestId('summary-tab-receipt-0');
@@ -136,10 +92,10 @@ describe('SummaryTabs', () => {
     function startRenaming() {
       const onTabChange = vi.fn();
       const onRenameReceipt = vi.fn();
-      const receipts = [makeReceipt('r1', 'Dinner'), makeReceipt('r2', 'Lunch')];
+      const tabs = [makeTab('r1', 'Dinner'), makeTab('r2', 'Lunch')];
       render(
         <SummaryTabs
-          receipts={receipts}
+          tabs={tabs}
           activeTab="r1"
           onTabChange={onTabChange}
           onRenameReceipt={onRenameReceipt}

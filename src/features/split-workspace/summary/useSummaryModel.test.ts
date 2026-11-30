@@ -178,7 +178,11 @@ describe('useSummaryModel', () => {
       ],
       receiptTotalInput: '8.00',
     });
-    seedStore([alice], [receipt], { activeReceiptId: 'r1' });
+    const drinks = makeReceipt({
+      id: 'r2',
+      items: [makeItem({ amountInput: '5.00', assignment: equalShares([alice.id]) })],
+    });
+    seedStore([alice], [receipt, drinks], { activeReceiptId: 'r1' });
 
     const { result } = renderHook(() =>
       useSummaryModel({ activeTab: 'total', showBaseCurrency: false }),

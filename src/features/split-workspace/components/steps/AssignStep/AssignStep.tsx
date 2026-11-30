@@ -12,7 +12,6 @@ import { useSplits } from '@features/split-workspace/hooks/useSplits';
 import { centsByPerson } from '@features/split-workspace/logic/split/amounts';
 import { useSlideDirection } from '@features/split-workspace/hooks/useSlideDirection';
 import type { AssignMode } from '@features/split-workspace/types';
-import { BASE_CURRENCY } from '@shared/constants';
 import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
 import { SlideIn } from '@features/split-workspace/components/shared/SlideIn';
 import { SegmentedToggle } from '@features/split-workspace/components/shared/SegmentedToggle';
@@ -45,13 +44,13 @@ export function AssignStep({ mode, onModeChange, activePersonId, onSelectPerson 
       updateItem: state.updateItem,
     })),
   );
-  const { consolidated } = useSplits();
+  const { totals } = useSplits();
 
   const args = {
     receipts,
     people,
-    totalByPersonCents: centsByPerson(consolidated, 'total'),
-    totalsCurrency: BASE_CURRENCY,
+    totalByPersonCents: centsByPerson(totals.split, 'total'),
+    totalsCurrency: totals.currency,
   };
   const view =
     mode === 'item' ? resolveItemClaimView(args) : resolveClaimView({ ...args, activePersonId });
