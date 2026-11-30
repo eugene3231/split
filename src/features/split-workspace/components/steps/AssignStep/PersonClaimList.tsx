@@ -24,7 +24,7 @@ export function PersonClaimList({ sections, activePerson, people, direction, onC
         <ReceiptSelectAllAction
           section={section}
           personId={activePerson.id}
-          personName={activePerson.firstName}
+          personName={activePerson.shortName}
         />
       }
       heading={
@@ -38,7 +38,7 @@ export function PersonClaimList({ sections, activePerson, people, direction, onC
           <ClaimItemRow
             key={item.id}
             item={item}
-            personName={activePerson.firstName}
+            personName={activePerson.shortName}
             onToggle={() =>
               apply({
                 type: 'toggle-person',

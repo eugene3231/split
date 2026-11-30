@@ -85,7 +85,7 @@ export default async function itemsActivePerson({ page, step, assert, evidenceDi
     await scroll();
     await capture('long-names-scrolled');
     await assertWhose(LONG_NAME, LONG_RECEIPT);
-    for (const width of [360, 390, 768, 1024, 1180, viewport.width]) {
+    for (const width of [320, 360, 390, 768, 1024, 1180, viewport.width]) {
       await page.setViewportSize({ width, height: viewport.height });
       viewport.width = width;
       await scroll();

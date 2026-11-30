@@ -34,7 +34,7 @@ export function PersonChip({ chip, onToggle, testId }: Props) {
         className={cn('h-8 w-8 shrink-0', selected && 'bg-white/25!')}
       />
       <span className="min-w-0 leading-tight">
-        <span className="block truncate text-sm font-semibold">{person.firstName}</span>
+        <span className="block truncate text-sm font-semibold">{person.shortName}</span>
         {chip.selected && (
           <span className="block truncate text-xs tabular-nums opacity-85 motion-safe:animate-fade-in">
             {chip.amountLabel}

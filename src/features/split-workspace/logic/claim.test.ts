@@ -75,10 +75,10 @@ describe('resolveClaimView', () => {
   it('marks only the active person and labels running totals in the totals currency', () => {
     const result = view([makeReceipt('r1', [makeItem('i1', '8.50')])], 'p2');
 
-    expect(result.activePerson).toMatchObject({ id: 'p2', firstName: 'Mei', totalCents: 500 });
+    expect(result.activePerson).toMatchObject({ id: 'p2', shortName: 'Mei', totalCents: 500 });
     expect(result.people.map((person) => person.isActive)).toEqual([false, true, false]);
     expect(result.people[0]).toMatchObject({
-      firstName: 'Eugene',
+      shortName: 'Eugene',
       totalCents: 1234,
     });
     expect(result.people[2].totalCents).toBe(0);
@@ -138,7 +138,7 @@ describe('resolveClaimView', () => {
 
     const [item] = items([receipt]);
 
-    expect(item.claimants.map((person) => person.firstName)).toEqual(['Eugene', 'Mei', 'Arjun']);
+    expect(item.claimants.map((person) => person.shortName)).toEqual(['Eugene', 'Mei', 'Arjun']);
     expect(item.claimants[2]).toMatchObject({ name: 'Arjun', colorIndex: 2 });
     expect(item.isLeft).toBe(false);
     expect(item.share).toMatchObject({ label: '1/3', amountLabel: '$3.00' });
@@ -295,7 +295,7 @@ describe('resolveItemClaimView', () => {
     const result = itemView([makeReceipt('r1', [makeItem('i1', '8.50')])]);
 
     expect(result.mode).toBe('item');
-    expect(result.people.map((person) => [person.firstName, person.totalCents])).toEqual([
+    expect(result.people.map((person) => [person.shortName, person.totalCents])).toEqual([
       ['Eugene', 1234],
       ['Mei', 500],
       ['Arjun', 0],
@@ -308,7 +308,7 @@ describe('resolveItemClaimView', () => {
 
     const [item] = itemClaims([receipt]);
 
-    expect(item.chips.map((chip) => [chip.person.firstName, amountOf(chip)])).toEqual([
+    expect(item.chips.map((chip) => [chip.person.shortName, amountOf(chip)])).toEqual([
       ['Eugene', '$5.00'],
       ['Mei', null],
       ['Arjun', '$5.00'],
@@ -508,7 +508,7 @@ describe('people who share a first name', () => {
       activePersonId: 'a',
     });
 
-    expect(view.people.map((person) => person.firstName)).toEqual([
+    expect(view.people.map((person) => person.shortName)).toEqual([
       'Alice Tan',
       'alice Lim',
       'Bob',

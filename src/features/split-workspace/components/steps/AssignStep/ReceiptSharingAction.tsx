@@ -42,7 +42,7 @@ export function ReceiptSharingAction({ receiptId }: Props) {
         <span aria-hidden="true" className="material-symbols-outlined text-base">
           groups
         </span>
-        Split all evenly
+        <span className="max-[359px]:sr-only">Split all evenly</span>
       </button>
       {confirming && (
         <ConfirmDialog

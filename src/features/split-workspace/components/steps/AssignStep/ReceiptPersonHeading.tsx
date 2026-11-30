@@ -12,7 +12,7 @@ interface Props {
 
 /** Whose items the rows tick, kept beside them by the sticky receipt header. */
 export function ReceiptPersonHeading({ section, person, direction }: Props) {
-  const title = `${person.firstName}'s items`;
+  const title = `${person.shortName}'s items`;
 
   return (
     <SlideIn
