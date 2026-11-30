@@ -262,6 +262,30 @@ describe('receipt management', () => {
     expect(state.receipts[1].name).toBe('Receipt 2');
   });
 
+  it('addReceipt never reuses a name another receipt has', () => {
+    useReceiptStore.getState().addReceipt();
+    useReceiptStore.getState().removeReceipt(useReceiptStore.getState().receipts[0].id);
+
+    useReceiptStore.getState().addReceipt();
+
+    expect(useReceiptStore.getState().receipts.map((receipt) => receipt.name)).toEqual([
+      'Receipt 2',
+      'Receipt 3',
+    ]);
+  });
+
+  it('addReceipt skips a name a receipt was renamed to, whatever its case', () => {
+    const firstId = useReceiptStore.getState().receipts[0].id;
+    useReceiptStore.getState().renameReceipt(firstId, 'receipt 2');
+
+    useReceiptStore.getState().addReceipt();
+
+    expect(useReceiptStore.getState().receipts.map((receipt) => receipt.name)).toEqual([
+      'receipt 2',
+      'Receipt 3',
+    ]);
+  });
+
   it('removeReceipt removes a receipt and updates activeReceiptId', () => {
     useReceiptStore.getState().addReceipt();
 

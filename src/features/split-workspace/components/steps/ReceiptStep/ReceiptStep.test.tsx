@@ -175,4 +175,45 @@ describe('ReceiptStep', () => {
     expect(screen.getByText('Auto')).toBeInTheDocument();
     expect(computedTotal()).toHaveTextContent('¥10');
   });
+
+  describe('removing a receipt', () => {
+    function renderThreeReceipts() {
+      seedStore(
+        [alice],
+        [
+          makeReceipt({ id: 'r1', name: 'Lunch' }),
+          makeReceipt({ id: 'r2', name: 'Dinner' }),
+          makeReceipt({ id: 'r3', name: 'Drinks' }),
+        ],
+        { activeReceiptId: 'r2' },
+      );
+      render(<ReceiptStep onAddReceipt={vi.fn()} />);
+    }
+
+    // A real press focuses the button before it clicks it.
+    function press(button: HTMLElement) {
+      fireEvent.mouseDown(button);
+      button.focus();
+      fireEvent.click(button);
+    }
+
+    it('removes exactly the pressed receipt and keeps the open one open', () => {
+      renderThreeReceipts();
+
+      press(screen.getByRole('button', { name: 'Remove Lunch' }));
+
+      const state = useReceiptStore.getState();
+      expect(state.receipts.map((receipt) => receipt.name)).toEqual(['Dinner', 'Drinks']);
+      expect(state.activeReceiptId).toBe('r2');
+      expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Dinner');
+    });
+
+    it('moves focus to the open receipt tab once the pressed tab is gone', () => {
+      renderThreeReceipts();
+
+      press(screen.getByRole('button', { name: 'Remove Lunch' }));
+
+      expect(screen.getByRole('tab', { selected: true })).toHaveFocus();
+    });
+  });
 });
