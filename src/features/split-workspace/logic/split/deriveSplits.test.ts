@@ -128,3 +128,24 @@ describe('deriveSplits — the totals currency', () => {
     expect(deriveSplits(people, [blankMyr], myrRates).totals.currency).toBe('MYR');
   });
 });
+
+describe('a receipt whose total is zero', () => {
+  const billedIds = (...all: NonEmptyArray<Receipt>) =>
+    selectBilled(deriveSplits(people, all, rates).receiptSplits).map(({ receipt }) => receipt.id);
+
+  it('is still billed while it has a printed total to check against', () => {
+    const unfinished = makeReceipt({ id: 'unfinished', receiptTotalInput: '20.00' });
+
+    expect(billedIds(unfinished, lunch)).toEqual(['unfinished', 'lunch']);
+  });
+
+  it('is still billed when its charges cancel out', () => {
+    const cancelled = makeReceipt({
+      id: 'cancelled',
+      serviceCharge: amountCharge('0.02'),
+      gst: amountCharge('-0.02'),
+    });
+
+    expect(billedIds(cancelled, lunch)).toEqual(['cancelled', 'lunch']);
+  });
+});
