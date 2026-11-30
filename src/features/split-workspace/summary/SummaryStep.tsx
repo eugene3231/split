@@ -48,12 +48,19 @@ export function SummaryStep({ actionSlot, onAddReceipt, onResetSplit }: SummaryS
   const model = useSummaryModel({ activeTab, showBaseCurrency, detail });
   const { people, receipts, renameReceipt, view, summaryBreakdown, summaryOverview } = model;
   const patchReceipt = useReceiptStore((state) => state.patchReceipt);
+  const setActiveReceiptId = useReceiptStore((state) => state.setActiveReceiptId);
   const { exportState, text, previewUrl, download, preview, share, closePreview } =
     useSummaryExport({ model, mode });
 
   const receiptForExport = soleReceipt(view);
   const nativeCurrency = receiptForExport?.currency ?? BASE_CURRENCY;
   const showCurrencyControls = view.billedCurrencies.some((currency) => currency !== BASE_CURRENCY);
+
+  // A new receipt takes after the open one, which is the one on show here.
+  const addReceipt = () => {
+    if (receiptForExport) setActiveReceiptId(receiptForExport.id);
+    onAddReceipt();
+  };
 
   const nativeShareSupported = getShareSupport() === 'native';
   const isOverview = mode === 'overview';
@@ -75,7 +82,7 @@ export function SummaryStep({ actionSlot, onAddReceipt, onResetSplit }: SummaryS
             activeTab={activeTab}
             onTabChange={setActiveTab}
             onRenameReceipt={renameReceipt}
-            onAddReceipt={onAddReceipt}
+            onAddReceipt={addReceipt}
             className="mb-4"
           />
         )}
@@ -87,7 +94,7 @@ export function SummaryStep({ actionSlot, onAddReceipt, onResetSplit }: SummaryS
               <AddReceiptButton
                 data-testid="summary-add-receipt-btn"
                 labelOnPhones
-                onClick={onAddReceipt}
+                onClick={addReceipt}
               />
             </div>
           )}
