@@ -605,7 +605,7 @@ describe('ReceiptSplitterPage integration', () => {
       await navigateToClaim();
 
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What did Alice have?');
-      expect(screen.getByTestId('wizard-status')).toHaveTextContent('Alice owes$5.00');
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent(/^AAlice owes\$5\.00$/);
       expect(screen.getByTestId('wizard-continue-btn')).toHaveTextContent('Next: Bob');
       expect(screen.getByTestId('claim-item-toggle-r1-i1')).toHaveAttribute('aria-checked', 'true');
     });
