@@ -19,6 +19,7 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
   const handleReceiptFileChange = (file: File | null) => {
     patchReceipt(activeReceiptId, { receiptFile: file });
     useScanStore.getState().clearScanFeedback(activeReceiptId);
+    useScanStore.getState().setScannedFile(activeReceiptId, undefined);
   };
 
   const handleScanReceipt = async () => {
@@ -49,6 +50,10 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
     }
 
     const result = useReceiptStore.getState().applyReceiptScan({ receipt, people, payload });
+    if (result.kind === 'applied') {
+      useScanStore.getState().setScannedFile(receipt.id, scannedFile ?? undefined);
+      return;
+    }
     if (result.kind === 'removed') {
       useScanStore.getState().clearScanFeedback(receipt.id);
       return;
