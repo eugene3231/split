@@ -226,7 +226,7 @@ describe('SummaryStep', () => {
         makeReceipt({ id: 'r1', name: '' }),
         makeReceipt({
           id: 'r2',
-          name: '',
+          name: 'KL',
           currency: 'MYR',
           items: [makeItem({ amountInput: '16.00', assignment: equalShares([alice.id]) })],
         }),
@@ -240,10 +240,10 @@ describe('SummaryStep', () => {
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.queryByText(/All 2 receipts/)).toBeNull();
     expect(screen.queryByText(/Totals are converted/)).toBeNull();
-    expect(screen.getByText(/1 SGD = 3\.3333 MYR/)).toBeInTheDocument();
+    expect(screen.getAllByText(/1 SGD = 3\.3333 MYR/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByTestId('export-copy-text-btn'));
     expect(await screen.findByRole('textbox', { name: 'Split text' })).toHaveValue(
-      'Receipt 2 total: RM16.00\n\nAlice: RM16.00',
+      'KL total: RM16.00\n\nAlice: RM16.00',
     );
   });
 
@@ -385,7 +385,7 @@ describe('SummaryStep', () => {
 
       const grandTotal = screen.getByTestId('grand-total-card');
       expect(grandTotal.textContent?.includes('Rp')).toBe(totalsAsBilled);
-      expect(screen.queryByText(/Totals in SGD/) === null).toBe(totalsAsBilled);
+      expect(screen.queryByText(/Totals are converted to SGD/) === null).toBe(totalsAsBilled);
     },
   );
 

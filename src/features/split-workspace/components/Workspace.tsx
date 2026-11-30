@@ -24,7 +24,7 @@ import { AssignStep } from '@features/split-workspace/components/steps/AssignSte
 import { SplitLeftoversDialog } from '@features/split-workspace/components/steps/AssignStep/SplitLeftoversDialog';
 import { SummaryStep } from '@features/split-workspace/summary/SummaryStep';
 import { formatCurrencyFromCents } from '@shared/logic/core/money';
-import { BASE_CURRENCY, type CurrencyCode } from '@shared/constants';
+import type { CurrencyCode } from '@shared/constants';
 import type { Person } from '@shared/types';
 import { WIZARD_STEPS, type AssignMode, type WizardStep } from '@features/split-workspace/types';
 
@@ -36,7 +36,7 @@ export function Workspace() {
     useShallow((state) => ({ people: state.people, receipts: state.receipts })),
   );
   const activeReceipt = useReceiptStore(selectActiveReceipt);
-  const { consolidated } = useSplits();
+  const { totals } = useSplits();
 
   const {
     activeStep,
@@ -121,8 +121,9 @@ export function Workspace() {
             assignMode={assignMode}
             activePerson={activePerson}
             activePersonTotalCents={
-              activePerson ? consolidated.byPerson[activePerson.id].totalCents : 0
+              activePerson ? totals.split.byPerson[activePerson.id].totalCents : 0
             }
+            totalsCurrency={totals.currency}
             receiptTotalCents={computeReceiptTotals(activeReceipt, people).totalCents}
             receiptCurrency={activeReceipt.currency}
             peopleCount={people.length}
@@ -151,6 +152,7 @@ interface WorkspaceNavStatusProps {
   assignMode: AssignMode;
   activePerson: Person | undefined;
   activePersonTotalCents: number;
+  totalsCurrency: CurrencyCode;
   receiptTotalCents: number;
   receiptCurrency: CurrencyCode;
   peopleCount: number;
@@ -163,6 +165,7 @@ function WorkspaceNavStatus({
   assignMode,
   activePerson,
   activePersonTotalCents,
+  totalsCurrency,
   receiptTotalCents,
   receiptCurrency,
   peopleCount,
@@ -182,7 +185,7 @@ function WorkspaceNavStatus({
     return (
       <ClaimStatusReel
         label={`${firstName(activePerson.name)} owes`}
-        value={<CountUpAmount cents={activePersonTotalCents} currency={BASE_CURRENCY} />}
+        value={<CountUpAmount cents={activePersonTotalCents} currency={totalsCurrency} />}
         complete={justFinished}
       />
     );

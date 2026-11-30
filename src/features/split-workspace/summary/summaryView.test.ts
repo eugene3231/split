@@ -56,7 +56,16 @@ function makeInput(overrides: Partial<ResolveSummaryViewInput> = {}): ResolveSum
 describe('resolveSummaryView — every receipt combined', () => {
   it('totals the consolidated split in the base currency', () => {
     const consolidated = makeSplit(3000);
-    const view = resolveSummaryView(makeInput({ consolidated, activeTab: 'total' }));
+    const view = resolveSummaryView(
+      makeInput({
+        receiptSplits: [
+          { receipt: makeReceipt('r1'), split: makeSplit(1000) },
+          { receipt: makeReceipt('r2'), split: makeSplit(2000) },
+        ],
+        consolidated,
+        activeTab: 'total',
+      }),
+    );
     expect(view.scope).toBe('all');
     expect(view.total.split).toBe(consolidated);
     expect(view.total.baseSplit).toBe(consolidated);
@@ -186,7 +195,10 @@ describe('resolveSummaryView — every receipt combined', () => {
     const consolidated = makeSplit(1000);
     const view = resolveSummaryView(
       makeInput({
-        receiptSplits: [{ receipt: makeReceipt('r1'), split: makeSplit(1000) }],
+        receiptSplits: [
+          { receipt: makeReceipt('r1'), split: makeSplit(400) },
+          { receipt: makeReceipt('r2'), split: makeSplit(600) },
+        ],
         consolidated,
         activeTab: 'unknown-id',
       }),
