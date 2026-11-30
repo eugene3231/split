@@ -14,3 +14,7 @@ ts	phase	decision	why	evidence	result
 2026-11-30T16:29:28Z	prototype	supersedes the evidence on the three prototype rows	they pointed at PRs and source, not at the prototypes; screenshots are never committed here	local scratch, not kept: proto/cmp-items.png, proto/cmp-scan.png, proto/cmp-mixed.png	PR bodies hold the tradeoffs
 2026-11-30T16:29:28Z	verify	merged all seven branches locally and ran everything	branches that pass alone can break together	local merge 6fb7a57, not pushed; later commits changed only verify docs	937 tests and 20 journey runs passed
 2026-11-30T16:29:28Z	review	independent review by gpt-6.1-sol	a model that did not write the code	PRs 209-215	no proven findings; its full-suite reruns stalled and it ran no browser journeys
+2026-11-30T17:30:54Z	review	three gpt-6.2-sol reviews at high effort: all seven PRs, 212 alone, and 214 with 215	the owner asked for them; money and data loss carry the risk	PRs 209-215	nine findings fixed with failing tests or measurements, each on its own PR
+2026-11-30T17:30:54Z	review	did not fix whole-rupiah rounding or the scan races in this set	they already happen on main, and the rounding needs its own allocation design	src/shared/logic/core/money.ts	rounding filed as an issue
+2026-11-30T17:30:54Z	delivery	stacked 213 on 212	both now edit the same lines of the Items status bar	PR 213	merges without a conflict
+2026-11-30T17:30:54Z	verify	merged all seven again after the fixes	branches that pass alone can break together	local merge 59d2e1e, not pushed	951 tests and 20 journey runs passed
