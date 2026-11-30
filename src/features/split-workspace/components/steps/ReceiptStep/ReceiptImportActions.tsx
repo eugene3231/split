@@ -65,14 +65,16 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
   };
 
   const isScanned = receiptFile !== null && receiptFile === scan.scannedFile;
-  const fileNote = isScanned
-    ? 'Items filled in. Check them below.'
-    : `${previewUrl ? 'Photo' : 'File'} added. Scan it to fill in the items.`;
+  const fileNote = () => {
+    if (scan.isScanning) return 'Reading the items and charges.';
+    if (isScanned) return 'Items filled in. Check them below.';
+    return `${previewUrl ? 'Photo' : 'File'} added. Scan it to fill in the items.`;
+  };
 
   return (
     <div className="space-y-4 surface-card p-4 md:p-5">
       <p role="status" className="sr-only">
-        {receiptFile && `${receiptFile.name}. ${fileNote}`}
+        {receiptFile && `${receiptFile.name}. ${fileNote()}`}
       </p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="min-w-0">
@@ -87,7 +89,7 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
         <div className="grid shrink-0 grid-cols-2 gap-2">
           <label
             className={cn(
-              'flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors focus-within:ring-2 focus-within:ring-primary/30 focus-within:ring-offset-2',
+              'flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors focus-within:ring-2 focus-within:ring-primary/30 focus-within:ring-offset-2',
               receiptFile ? OUTLINED_BUTTON : SOLID_BUTTON,
             )}
           >
@@ -105,7 +107,7 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
           </label>
           <label
             className={cn(
-              'flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors focus-within:ring-2 focus-within:ring-primary/30',
+              'flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors focus-within:ring-2 focus-within:ring-primary/30',
               OUTLINED_BUTTON,
             )}
           >
@@ -163,10 +165,12 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
               <p
                 className={cn(
                   'text-sm',
-                  isScanned ? 'font-medium text-secondary' : 'text-on-surface-variant',
+                  isScanned && !scan.isScanning
+                    ? 'font-medium text-secondary'
+                    : 'text-on-surface-variant',
                 )}
               >
-                {fileNote}
+                {fileNote()}
               </p>
             </div>
             <button

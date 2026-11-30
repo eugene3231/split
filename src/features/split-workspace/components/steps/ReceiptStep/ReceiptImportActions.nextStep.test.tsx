@@ -119,6 +119,19 @@ describe('the next step after a photo is added', () => {
     expect(gemini).not.toHaveBeenCalled();
   });
 
+  it('says the photo is being read while it is scanned', async () => {
+    const pending = Promise.withResolvers<OcrResponse>();
+    gemini.mockReturnValue(pending.promise);
+    render(<ScanCard />);
+    addPhoto();
+
+    await scan();
+
+    expect(screen.getByRole('status')).toHaveTextContent(/reading/i);
+    expect(screen.getByTestId('scan-receipt-btn')).toBeDisabled();
+    await act(async () => pending.resolve(SCANNED));
+  });
+
   it('offers only another scan once this photo has been scanned', async () => {
     render(<ScanCard />);
     addPhoto();
