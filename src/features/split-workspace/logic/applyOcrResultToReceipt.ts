@@ -29,7 +29,9 @@ function isChargeChanged(charge: ChargeState, defaultCharge: ChargeState): boole
     charge.enabled !== defaultCharge.enabled ||
     charge.mode !== defaultCharge.mode ||
     charge.amountInput !== defaultCharge.amountInput ||
-    charge.percentInput !== defaultCharge.percentInput
+    charge.percentInput !== defaultCharge.percentInput ||
+    charge.detectedSource !== defaultCharge.detectedSource ||
+    charge.detectedConfidence !== defaultCharge.detectedConfidence
   );
 }
 
@@ -42,6 +44,7 @@ export function hasDataScanReplaces(receipt: ReceiptOcrReplacement): boolean {
   ];
   return (
     inputs.some((input) => input.trim() !== '') ||
+    receipt.items.some((item) => Object.keys(item.assignment.shares).length > 0) ||
     isChargeChanged(receipt.discount, defaultDiscountState) ||
     isChargeChanged(receipt.serviceCharge, defaultServiceChargeState) ||
     isChargeChanged(receipt.gst, defaultGstState)

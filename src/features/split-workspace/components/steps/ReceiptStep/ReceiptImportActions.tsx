@@ -24,7 +24,9 @@ interface Props {
 
 export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: Props) {
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [isConfirmingScan, setIsConfirmingScan] = useState(false);
+  const [scanToConfirm, setScanToConfirm] = useState<{ receiptId: string; file: File } | null>(
+    null,
+  );
   const scanButtonRef = useRef<HTMLButtonElement>(null);
 
   const hasApiKey = useGeminiStore((s) => s.geminiApiKeyInput.trim().length > 0);
@@ -75,13 +77,16 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
       setShowApiKeyModal(true);
       return;
     }
-    if (hasDataScanReplaces(selectActiveReceipt(useReceiptStore.getState()))) {
-      setIsConfirmingScan(true);
+    if (receiptFile && hasDataScanReplaces(selectActiveReceipt(useReceiptStore.getState()))) {
+      setScanToConfirm({ receiptId: activeReceiptId, file: receiptFile });
       return;
     }
     onScanReceipt();
   };
 
+  // The answer is only good for the receipt and photo the question was asked about.
+  const isConfirmingScan =
+    scanToConfirm?.receiptId === activeReceiptId && scanToConfirm.file === receiptFile;
   const isScanned = receiptFile !== null && scan.photo === 'read';
   const fileNote = () => {
     if (scan.isScanning && scan.photo) return 'Reading the items and charges.';
@@ -264,9 +269,9 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
           title="Replace this receipt's items?"
           confirmLabel="Scan and replace"
           tone="danger"
-          onCancel={() => setIsConfirmingScan(false)}
+          onCancel={() => setScanToConfirm(null)}
           onConfirm={() => {
-            setIsConfirmingScan(false);
+            setScanToConfirm(null);
             onScanReceipt();
           }}
         >
