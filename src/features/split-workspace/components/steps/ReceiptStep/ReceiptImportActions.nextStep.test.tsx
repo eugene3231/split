@@ -141,6 +141,16 @@ describe('the next step after a photo is added', () => {
     expect(screen.getByTestId('scan-receipt-btn')).toHaveAccessibleName('Scan receipt');
   });
 
+  it('shows the new photo when one photo replaces another', () => {
+    render(<ScanCard />);
+    addPhoto();
+
+    addPhoto(photo('drinks.jpg'));
+
+    expect(screen.getByText('drinks.jpg')).toBeInTheDocument();
+    expect(screen.queryByText('dinner.jpg')).not.toBeInTheDocument();
+  });
+
   it('keeps scanning as the next step when the scan fails', async () => {
     gemini.mockRejectedValue(new Error('Gemini is busy'));
     render(<ScanCard />);
