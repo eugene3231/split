@@ -32,7 +32,7 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
       const ss = getScanState(s.scanStateByReceipt, activeReceiptId);
       return {
         isScanning: ss.isScanning,
-        scannedFile: ss.scannedFile,
+        photo: ss.photo,
         scanError: ss.scanError,
         loadingMessage: ss.loadingMessage,
       };
@@ -64,9 +64,9 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
     });
   };
 
-  const isScanned = receiptFile !== null && receiptFile === scan.scannedFile;
+  const isScanned = receiptFile !== null && scan.photo === 'read';
   const fileNote = () => {
-    if (scan.isScanning) return 'Reading the items and charges.';
+    if (scan.isScanning && scan.photo) return 'Reading the items and charges.';
     if (isScanned) return 'Items filled in. Check them below.';
     return `${previewUrl ? 'Photo' : 'File'} added. Scan it to fill in the items.`;
   };
@@ -221,7 +221,11 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
               {!scan.isScanning && hasApiKey && (isScanned ? 'Scan again' : 'Scan receipt')}
             </span>
           </button>
-          {scan.scanError && <p className="text-xs font-medium text-error">{scan.scanError}</p>}
+          {scan.scanError && (
+            <p role="alert" className="text-xs font-medium text-error">
+              {scan.scanError}
+            </p>
+          )}
           <div className="space-y-1 text-xs text-on-surface-variant">
             <p>Existing items and charges are replaced only after a successful scan.</p>
             {hasApiKey && (
