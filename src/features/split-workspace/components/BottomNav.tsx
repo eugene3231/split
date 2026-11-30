@@ -115,7 +115,7 @@ export function BottomNav({
                 onClick={onNext}
                 disabled={!canContinue}
                 className={cn(
-                  'flex max-w-[60%] shrink-0 items-center justify-center gap-1 rounded-2xl px-5 py-3 text-sm font-semibold transition-all active:scale-95',
+                  'flex max-w-[60%] shrink-0 items-center justify-center gap-1 rounded-2xl px-5 py-3 text-sm font-semibold transition-all active:scale-95 max-[399px]:px-3.5',
                   canContinue
                     ? 'bg-white text-primary'
                     : 'cursor-not-allowed bg-white/15 text-white/50',

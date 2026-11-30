@@ -25,7 +25,11 @@ export default async function foreignTotals({ page, step, aria, save, assert, ev
     ]);
     const file = join(evidenceDir, `export-${name}-${download.suggestedFilename()}`);
     await download.saveAs(file);
-    assert.equal(readFileSync(file).subarray(1, 4).toString(), 'PNG', 'download is a PNG');
+    const bytes = readFileSync(file);
+    assert.equal(bytes.subarray(1, 4).toString(), 'PNG', 'download is a PNG');
+    // Width, then height, in the PNG header. Read the image itself for what it says.
+    assert.ok(bytes.readUInt32BE(16) > 400 && bytes.readUInt32BE(20) > 200, 'a full-size image');
+    assert.ok(bytes.length > 10_000, 'the image is not blank');
   };
 
   await step('add Dana and Eli', async () => {

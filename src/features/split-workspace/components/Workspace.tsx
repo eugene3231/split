@@ -185,7 +185,14 @@ function WorkspaceNavStatus({
     return (
       <ClaimStatusReel
         label={`${firstName(activePerson.name)} owes`}
-        value={<CountUpAmount cents={activePersonTotalCents} currency={totalsCurrency} />}
+        value={
+          <CountUpAmount
+            cents={activePersonTotalCents}
+            currency={totalsCurrency}
+            // Room for a rupiah amount beside the button on a 320px phone.
+            className="max-[399px]:text-base max-[359px]:text-sm"
+          />
+        }
         complete={justFinished}
       />
     );
