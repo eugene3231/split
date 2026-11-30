@@ -22,8 +22,9 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
   const scanButtonRef = useRef<HTMLButtonElement>(null);
 
   const hasApiKey = useGeminiStore((s) => s.geminiApiKeyInput.trim().length > 0);
+  // Not useShallow: a File has no keys of its own, so any two of them look equal to it.
   const receiptFile = useReceiptStore(
-    useShallow((s) => s.receipts.find((r) => r.id === s.activeReceiptId)?.receiptFile ?? null),
+    (s) => s.receipts.find((r) => r.id === s.activeReceiptId)?.receiptFile ?? null,
   );
   const activeReceiptId = useReceiptStore((s) => s.activeReceiptId);
   const scan = useScanStore(
