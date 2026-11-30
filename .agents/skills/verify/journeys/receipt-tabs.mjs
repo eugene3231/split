@@ -1,4 +1,4 @@
-export default async function receiptTabs({ page, step, aria, storage, assert }) {
+export default async function receiptTabs({ page, step, shot, aria, storage, assert }) {
   const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
   const press = (locator) => (touch ? locator.tap() : locator.click());
   const tabs = () =>
@@ -39,6 +39,12 @@ export default async function receiptTabs({ page, step, aria, storage, assert })
 
   await step('press X on the first receipt, which is not the open one', async () => {
     await press(page.getByRole('button', { name: 'Remove Receipt 1' }));
+    const dialog = page.getByRole('alertdialog', { name: 'Remove Receipt 1?' });
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    assert.deepEqual(await tabs(), ['Receipt 1', 'Receipt 2*', 'Receipt 3'], 'cancel keeps it');
+    await press(page.getByRole('button', { name: 'Remove Receipt 1' }));
+    await shot('remove-receipt-dialog');
+    await dialog.getByRole('button', { name: 'Remove receipt' }).click();
     await page.getByRole('tab').nth(2).waitFor({ state: 'detached' });
     assert.deepEqual(await tabs(), ['Receipt 2*', 'Receipt 3']);
     assert.deepEqual(await savedReceipts(), ['Receipt 2: Kopi', 'Receipt 3: Satay']);

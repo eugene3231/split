@@ -8,7 +8,7 @@ The Receipt step is where a user records what was on the bill: items and prices,
 - `receipt-charges` turns charges on or off and sets them as a percent or an amount. **Not yet driven.**
 - `receipt-currency` changes the receipt currency. **Not yet driven.**
 - `receipt-printed-total` enters the printed total and shows the reconciliation notice when it differs. **Not yet driven.**
-- `receipt-multi` adds receipts as tabs, removes one that is not open, and names each new one uniquely. **Proven by `receipt-tabs`.**
+- `receipt-multi` adds receipts as tabs, removes one that is not open after a confirm dialog, and names each new one uniquely. **Proven by `receipt-tabs`.**
 - `receipt-scan` uploads a photo and fills items and charges from Gemini. **Proven by `receipt-scan`.**
 
 ## How to get to it (user POV)
@@ -28,7 +28,7 @@ Preconditions:
 - **Currency.** Run `page.getByRole('combobox', { name: 'Receipt currency' }).selectOption('IDR')` (a native `select`). Prices re-render with that currency's symbol.
 - **Printed total.** Run `page.getByTestId('receipt-total-input').fill('20.00')`. A reconciliation notice appears when it differs from the computed total.
 - **Another receipt.** Run `page.getByRole('button', { name: 'Add receipt' }).click()` (`receipt-add-receipt-btn`). A new tab appears in the `Receipts` tab list, and the `Gemini API key` dialog opens again while no key is saved.
-- **Remove a receipt.** Run `page.getByRole('button', { name: 'Remove Receipt 1' })` with `.tap()` on a phone and `.click()` on desktop. The button is named after the receipt and exists only while there are two or more. The open tab is the one with `data-state="active"`.
+- **Remove a receipt.** Run `page.getByRole('button', { name: 'Remove Receipt 1' })` with `.tap()` on a phone and `.click()` on desktop. The button is named after the receipt and exists only while there are two or more. It opens the `Remove <name>?` dialog; confirm with `Remove receipt`. The open tab is the one with `data-state="active"`.
 - **Scan.** Copy `journeys/receipt-scan.mjs`. It answers Gemini with `page.route('https://generativelanguage.googleapis.com/**', …)` and a body `{ candidates: [{ content: { parts: [{ text: JSON.stringify(receipt) }] } }] }`, where `receipt` matches `geminiReceiptSchema` in `src/features/receipt-scanner/logic/gemini-schema.ts`. In the dialog, fill `getByRole('textbox', { name: 'API key', exact: true })` with any string and choose `Save`. Upload with `getByTestId('receipt-file-input').setInputFiles({ name, mimeType, buffer })`, then click `scan-receipt-btn`. `scan-shimmer` shows until the route answers, then the item rows hold the scanned items and each detected charge shows `Detected via <source>`.
 - **Proof.** `aria('receipt', page.getByTestId('wizard-step-panel'))` and `storage()['split:receipt-draft:v1'].receipts`.
 
