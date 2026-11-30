@@ -422,7 +422,10 @@ describe('ReceiptSplitterPage integration', () => {
       clickContinue(); // → receipt
       clickContinue(); // → items
       fireEvent.click(screen.getByRole('button', { name: 'Split all evenly' }));
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      const dialog = screen.getByRole('alertdialog');
+      expect(dialog).not.toHaveTextContent(/replaces/i);
+      expect(useReceiptStore.getState().receipts[0].items[0].assignment).toEqual(NOBODY);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Split evenly' }));
 
       expectActiveStepNav('items');
       expect(
@@ -470,6 +473,9 @@ describe('ReceiptSplitterPage integration', () => {
           name: 'Split all evenly',
         }),
       );
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Split evenly' }),
+      );
 
       expectActiveStepNav('items');
       expect(useReceiptStore.getState().receipts[0].items[0].assignment).toEqual(
@@ -491,6 +497,7 @@ describe('ReceiptSplitterPage integration', () => {
       fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i1'));
       const original = useReceiptStore.getState().receipts;
       fireEvent.click(screen.getByRole('button', { name: 'Split all evenly' }));
+      expect(screen.getByRole('alertdialog')).toHaveTextContent(/replaces/i);
       fireEvent.click(
         within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }),
       );
