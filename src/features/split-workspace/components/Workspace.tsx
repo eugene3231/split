@@ -15,6 +15,7 @@ import { TopAppBar } from '@features/split-workspace/components/TopAppBar';
 import { WorkspaceMenu } from '@features/split-workspace/components/WorkspaceMenu';
 import { BottomNav, BottomNavStatus } from '@features/split-workspace/components/BottomNav';
 import { AppFooter } from '@features/split-workspace/components/AppFooter';
+import { PersonAvatar } from '@features/split-workspace/components/shared/PersonAvatar';
 import { SlideIn } from '@features/split-workspace/components/shared/SlideIn';
 import { ClaimStatusReel } from '@features/split-workspace/components/ClaimStatusReel';
 import { CountUpAmount } from '@features/split-workspace/components/shared/CountUpAmount';
@@ -120,6 +121,7 @@ export function Workspace() {
             activeStep={activeStep}
             assignMode={assignMode}
             activePerson={activePerson}
+            activePersonIndex={people.findIndex((person) => person.id === activePersonId)}
             activePersonTotalCents={
               activePerson ? consolidated.byPerson[activePerson.id].totalCents : 0
             }
@@ -150,6 +152,7 @@ interface WorkspaceNavStatusProps {
   activeStep: WizardStep;
   assignMode: AssignMode;
   activePerson: Person | undefined;
+  activePersonIndex: number;
   activePersonTotalCents: number;
   receiptTotalCents: number;
   receiptCurrency: CurrencyCode;
@@ -162,6 +165,7 @@ function WorkspaceNavStatus({
   activeStep,
   assignMode,
   activePerson,
+  activePersonIndex,
   activePersonTotalCents,
   receiptTotalCents,
   receiptCurrency,
@@ -181,6 +185,13 @@ function WorkspaceNavStatus({
   if (activeStep === 'items' && activePerson) {
     return (
       <ClaimStatusReel
+        leading={
+          <PersonAvatar
+            name={activePerson.name}
+            colorIndex={activePersonIndex}
+            className="h-4 w-4 text-[10px]"
+          />
+        }
         label={`${firstName(activePerson.name)} owes`}
         value={<CountUpAmount cents={activePersonTotalCents} currency={BASE_CURRENCY} />}
         complete={justFinished}

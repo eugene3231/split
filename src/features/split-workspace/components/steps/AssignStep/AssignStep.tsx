@@ -82,6 +82,7 @@ export function AssignStep({ mode, onModeChange, activePersonId, onSelectPerson 
               sections={view.sections.filter((section) => section.items.length > 0)}
               activePerson={view.activePerson}
               people={view.people}
+              direction={direction}
               onCommand={applyCommand}
             />
           ),
