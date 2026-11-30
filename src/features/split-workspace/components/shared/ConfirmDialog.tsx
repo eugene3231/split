@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import { AlertDialog } from 'radix-ui';
 import { cn } from '@shared/utils/cn';
@@ -19,11 +20,23 @@ export function ConfirmDialog({
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
+  const openerRef = useRef<Element | null>(null);
+
   return (
     <AlertDialog.Root open onOpenChange={(open) => !open && onCancel()}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-[70] bg-on-surface/40 motion-safe:animate-fade-in" />
-        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-outline-variant bg-surface-container-lowest p-6 text-on-surface shadow-xl motion-safe:animate-rise-in">
+        <AlertDialog.Content
+          // Radix returns focus to its own Trigger, which this dialog does not have.
+          onOpenAutoFocus={() => {
+            openerRef.current = document.activeElement;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (openerRef.current instanceof HTMLElement) openerRef.current.focus();
+          }}
+          className="fixed top-1/2 left-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-outline-variant bg-surface-container-lowest p-6 text-on-surface shadow-xl motion-safe:animate-rise-in"
+        >
           <AlertDialog.Title className="font-headline text-xl font-bold">{title}</AlertDialog.Title>
           <AlertDialog.Description asChild>
             <div className="mt-3 text-sm text-on-surface-variant">{children}</div>
