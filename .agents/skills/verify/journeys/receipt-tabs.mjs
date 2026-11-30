@@ -65,4 +65,16 @@ export default async function receiptTabs({ page, step, shot, aria, storage, ass
       'Receipt 4: Teh',
     ]);
   });
+
+  await step('a new receipt starts in the currency of the open one', async () => {
+    const currency = page.getByRole('combobox', { name: 'Receipt currency' });
+    await currency.selectOption('MYR');
+    await addReceipt('Milo');
+    assert.equal(await currency.inputValue(), 'MYR');
+    const { receipts } = (await storage())['split:receipt-draft:v1'];
+    assert.deepEqual(
+      receipts.map((receipt) => receipt.currency),
+      ['SGD', 'SGD', 'MYR', 'MYR'],
+    );
+  });
 }

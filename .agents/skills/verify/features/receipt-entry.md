@@ -6,7 +6,7 @@ The Receipt step is where a user records what was on the bill: items and prices,
 
 - `receipt-items` types item names and prices, and adds more rows. **Proven by `manual-split`.**
 - `receipt-charges` turns charges on or off and sets them as a percent or an amount. **Not yet driven.**
-- `receipt-currency` changes the receipt currency. **Not yet driven.**
+- `receipt-currency` changes the receipt currency, and a new receipt starts in the open one's. **Proven by `receipt-tabs`.**
 - `receipt-printed-total` enters the printed total and shows the reconciliation notice when it differs. **Not yet driven.**
 - `receipt-multi` adds receipts as tabs, removes one that is not open after a confirm dialog, and names each new one uniquely. **Proven by `receipt-tabs`.**
 - `receipt-scan` uploads a photo and fills items and charges from Gemini. **Proven by `receipt-scan`.**

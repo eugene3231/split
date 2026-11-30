@@ -33,7 +33,7 @@ interface ApplyReceiptScanArgs {
   payload: OcrResponse;
 }
 
-function createBlankReceipt(name: string): Receipt {
+function createBlankReceipt(name: string, currency: CurrencyCode): Receipt {
   return {
     id: createId(),
     name,
@@ -43,7 +43,7 @@ function createBlankReceipt(name: string): Receipt {
     gst: { ...defaultGstState },
     receiptTotalInput: '',
     roundingInput: '',
-    currency: BASE_CURRENCY,
+    currency,
     exchangeRateOverride: null,
   };
 }
@@ -57,7 +57,7 @@ function nextReceiptName(receipts: Receipt[]): string {
 }
 
 function blankWorkspace(): WorkspaceState {
-  const receipt = createBlankReceipt('Receipt 1');
+  const receipt = createBlankReceipt('Receipt 1', BASE_CURRENCY);
   return { people: [], receipts: [receipt], activeReceiptId: receipt.id, payerMobile: '' };
 }
 
@@ -106,6 +106,7 @@ interface ReceiptStoreActions {
   removePerson: (personId: string) => void;
   removeAllPeople: () => void;
 
+  /** The new receipt starts in the open receipt's currency. */
   addReceipt: () => void;
   /** The last receipt stays: a workspace always has one. */
   removeReceipt: (receiptId: string) => void;
@@ -181,7 +182,10 @@ export const useReceiptStore = create<ReceiptStore>((set) => ({
 
   addReceipt: () => {
     set((state) => {
-      const receipt = createBlankReceipt(nextReceiptName(state.receipts));
+      const receipt = createBlankReceipt(
+        nextReceiptName(state.receipts),
+        selectActiveReceipt(state).currency,
+      );
       return { receipts: [...state.receipts, receipt], activeReceiptId: receipt.id };
     });
   },
