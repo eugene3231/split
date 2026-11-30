@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyzeReceiptWithGemini } from '@features/receipt-scanner/api/geminiApi';
+import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import type { OcrResponse } from '@shared/types';
@@ -173,6 +174,45 @@ describe('the next step after a photo is added', () => {
 
     expect(screen.getByText('Gemini is busy')).toBeInTheDocument();
     expect(screen.getByTestId('scan-receipt-btn')).toHaveAccessibleName('Scan receipt');
+  });
+
+  it('does not say a new photo is being read while the replaced one still is', async () => {
+    let answer: (payload: OcrResponse) => void = () => {};
+    gemini.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    render(<ScanCard />);
+    addPhoto();
+    await scan();
+
+    addPhoto(photo('drinks.jpg'));
+
+    expect(screen.getByRole('status')).not.toHaveTextContent(/reading/i);
+    await act(async () => answer(SCANNED));
+    expect(screen.getByRole('status')).toHaveTextContent(/drinks\.jpg.*scan it/i);
+  });
+
+  it('announces why a scan failed', async () => {
+    gemini.mockRejectedValue(new Error('Gemini is busy'));
+    render(<ScanCard />);
+    addPhoto();
+
+    await scan();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Gemini is busy');
+  });
+
+  it('does not keep the photo of a receipt that was removed', async () => {
+    render(<ScanCard />);
+    const { activeReceiptId, addReceipt, removeReceipt } = useReceiptStore.getState();
+    addPhoto();
+    await scan();
+
+    act(() => {
+      addReceipt();
+      removeReceipt(activeReceiptId);
+    });
+
+    const kept = Object.values(useScanStore.getState().scanStateByReceipt).flatMap(Object.values);
+    expect(kept.filter((value) => value instanceof File)).toEqual([]);
   });
 });
 
