@@ -113,7 +113,7 @@ describe('ClaimItemRow', () => {
     const alice = {
       id: 'a',
       name: 'Alice',
-      firstName: 'Alice',
+      shortName: 'Alice',
       colorIndex: 0,
       totalCents: 0,
       isActive: true,

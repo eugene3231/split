@@ -7,7 +7,7 @@ const person = (id: string): ClaimPerson => ({
   id,
   name: id,
   colorIndex: 0,
-  firstName: id,
+  shortName: id,
   totalCents: 0,
   isActive: false,
 });

@@ -9,12 +9,13 @@ import { useWizard } from '@features/split-workspace/hooks/useWizard';
 import { useSlideDirection } from '@features/split-workspace/hooks/useSlideDirection';
 import { useReceiptSplitterController } from '@features/split-workspace/hooks/useReceiptSplitterController';
 import { useAllAssignedMoment } from '@features/split-workspace/hooks/useAllAssignedMoment';
-import { countItems, countItemsLeft, firstName } from '@features/split-workspace/logic/claim';
+import { countItems, countItemsLeft, shortName } from '@features/split-workspace/logic/claim';
 import { computeReceiptTotals } from '@features/split-workspace/logic/reconciliation';
 import { TopAppBar } from '@features/split-workspace/components/TopAppBar';
 import { WorkspaceMenu } from '@features/split-workspace/components/WorkspaceMenu';
 import { BottomNav, BottomNavStatus } from '@features/split-workspace/components/BottomNav';
 import { AppFooter } from '@features/split-workspace/components/AppFooter';
+import { PersonAvatar } from '@features/split-workspace/components/shared/PersonAvatar';
 import { SlideIn } from '@features/split-workspace/components/shared/SlideIn';
 import { ClaimStatusReel } from '@features/split-workspace/components/ClaimStatusReel';
 import { CountUpAmount } from '@features/split-workspace/components/shared/CountUpAmount';
@@ -125,6 +126,8 @@ export function Workspace() {
             activeStep={activeStep}
             assignMode={assignMode}
             activePerson={activePerson}
+            activePersonName={activePerson ? shortName(activePerson, people) : ''}
+            activePersonIndex={people.findIndex((person) => person.id === activePersonId)}
             activePersonTotalCents={
               activePerson ? totals.split.byPerson[activePerson.id].totalCents : 0
             }
@@ -156,6 +159,8 @@ interface WorkspaceNavStatusProps {
   activeStep: WizardStep;
   assignMode: AssignMode;
   activePerson: Person | undefined;
+  activePersonName: string;
+  activePersonIndex: number;
   activePersonTotalCents: number;
   totalsCurrency: CurrencyCode;
   receiptTotalCents: number;
@@ -169,6 +174,8 @@ function WorkspaceNavStatus({
   activeStep,
   assignMode,
   activePerson,
+  activePersonName,
+  activePersonIndex,
   activePersonTotalCents,
   totalsCurrency,
   receiptTotalCents,
@@ -189,7 +196,14 @@ function WorkspaceNavStatus({
   if (activeStep === 'items' && activePerson) {
     return (
       <ClaimStatusReel
-        label={`${firstName(activePerson.name)} owes`}
+        leading={
+          <PersonAvatar
+            name={activePerson.name}
+            colorIndex={activePersonIndex}
+            className="h-4 w-4 text-[10px]"
+          />
+        }
+        label={`${activePersonName} owes`}
         value={
           <CountUpAmount
             cents={activePersonTotalCents}

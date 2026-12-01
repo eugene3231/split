@@ -70,7 +70,7 @@ export function ClaimPeopleRail({ people, onSelect, layout, currency, className 
                 layout === 'row' && 'max-w-32',
               )}
             >
-              {layout === 'row' ? person.firstName : person.name}
+              {layout === 'row' ? person.shortName : person.name}
             </span>
             <CountUpAmount
               cents={person.totalCents}

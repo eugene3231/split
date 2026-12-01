@@ -6,6 +6,7 @@ import {
 } from '@features/split-workspace/logic/claim';
 import { ItemClaimRow } from './ItemClaimRow';
 import { ReceiptClaimSection } from './ReceiptClaimSection';
+import { ReceiptLeftPill } from './ReceiptLeftPill';
 
 interface OpenRow {
   itemId: string;
@@ -30,11 +31,18 @@ export function ItemClaimList({ sections, onCommand }: Props) {
       key={section.receiptId}
       receiptId={section.receiptId}
       name={section.name}
-      leftCount={section.leftCount}
       leading={
         <span aria-hidden className="material-symbols-outlined text-on-surface-variant">
           receipt_long
         </span>
+      }
+      heading={
+        <>
+          <h2 className="min-w-0 flex-1 truncate font-headline text-lg font-bold">
+            {section.name}
+          </h2>
+          <ReceiptLeftPill receiptId={section.receiptId} leftCount={section.leftCount} />
+        </>
       }
     >
       {section.items.map((item) => {

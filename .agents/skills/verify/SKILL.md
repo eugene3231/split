@@ -44,6 +44,7 @@ Read-only, and it needs nothing beyond Node, so it runs on macOS and Linux. For 
 Shipped journeys, all proven:
 
 - `manual-split` adds two people, types two receipt items, assigns them By person, and checks the summary totals and the saved draft.
+- `items-active-person` scrolls the Items step at several widths, with long names and after a change of person, and checks that the active person stays on screen.
 - `test-split-summary` loads `Lunch for 3` from the header menu, walks to the summary, checks each card's total, copies the text summary, saves the PNG, and reloads to prove persistence.
 - `foreign-totals` bills one receipt in MYR beside a blank SGD one, and checks that the Items rail, the bottom bar, the summary, the copied text and both PNGs stay in MYR.
 - `receipt-scan` saves a Gemini key, uploads a photo, answers Gemini with a fixture through `page.route`, and checks the request, the filled items, the detected charges, and the saved draft.

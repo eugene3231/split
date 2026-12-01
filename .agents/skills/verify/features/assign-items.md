@@ -5,6 +5,7 @@ The Items step is where a user says who had what. By person, they pick a person 
 ## Sub-features
 
 - `assign-by-person` ticks items for one person, then moves to the next with `Next: <name>`. **Proven by `manual-split` and `test-split-summary`.**
+- `assign-active-person` keeps the active person's name and avatar on screen while the list is scrolled, in the sticky receipt header and the bottom bar. **Proven by `items-active-person`.**
 - `assign-by-item` opens an item and ticks everyone who shared it. **Not yet driven.**
 - `assign-shares` sets an uneven share with the stepper or by typing an amount or percent. **Not yet driven.**
 - `assign-split-all` splits every item on one receipt evenly with `Split all evenly`, after a confirm dialog that warns when it replaces earlier choices. **Proven by `confirm-destructive`.**
@@ -23,6 +24,7 @@ Preconditions:
 - People and at least one priced item exist, or a test split is loaded.
 
 - **By person.** The rail `getByRole('group', { name: 'Whose items' })` holds one button per person, with the active one `aria-pressed`. Tick an item with `page.getByRole('checkbox', { name: 'Laksa', exact: true }).click()`. The bottom bar reads `Next: <name>` until the last person, then `See summary`, or `Split N left evenly` when items are still left.
+- **Whose items.** Each receipt is `getByRole('region', { name: <receipt> })`. By person, its level 2 heading reads `Alice's items` with the accessible name `Alice's items on <receipt>`, and the receipt's name is the smaller line below. By item, the heading is the receipt's name.
 - **By item.** Switch with `page.getByRole('radio', { name: 'By item' }).click()`. Open a row with its `item-claim-toggle-<itemId>` checkbox, tick people, and go on with `item-claim-next-<itemId>`.
 - **Shares.** On the active person's item, the stepper and share field sit on the second line (`claim-item-actions-<itemId>`).
 - **Split leftovers.** With items left, choose the bottom bar `Split N left evenly`. A dialog lists them in `split-leftovers-list`. Confirming assigns them and the bar moves on.
@@ -37,3 +39,6 @@ Preconditions:
 - The bottom bar's label changes after each tick. Wait for the label you expect before clicking, as the shipped journeys do with `waitForFunction`.
 - An item other people already have in full stays in the list but fades. It is still clickable.
 - Uneven shares are set By person only.
+- The full-page shot after a step moves the sticky headers. To show a scrolled screen, take `page.screenshot()` of the viewport as `items-active-person` does.
+- Loading a fully assigned test split plays `All assigned` over the bottom bar for 1.6 seconds. Wait for `claim-all-assigned` to be detached before reading `<name> owes`.
+- `text-wrap: pretty` on `p` in `src/index.css` beats `truncate`, so a `<p>` that must stay on one line wraps. Use a `<span>` or `<div>`.

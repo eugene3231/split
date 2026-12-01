@@ -74,13 +74,14 @@ export function AssignStep({ mode, onModeChange, activePersonId, onSelectPerson 
         }
       : view.activePerson && {
           key: view.activePerson.id,
-          title: `What did ${view.activePerson.firstName} have?`,
+          title: `What did ${view.activePerson.shortName} have?`,
           description: 'Tap every item they had, even shared ones.',
           list: (
             <PersonClaimList
               sections={view.sections.filter((section) => section.items.length > 0)}
               activePerson={view.activePerson}
               people={view.people}
+              direction={direction}
               onCommand={applyCommand}
             />
           ),
