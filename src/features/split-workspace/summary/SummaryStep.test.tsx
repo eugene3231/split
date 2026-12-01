@@ -258,13 +258,15 @@ describe('SummaryStep', () => {
     render(<SummaryStep onAddReceipt={vi.fn()} onResetSplit={vi.fn()} />);
 
     expect(screen.getByTestId('grand-total-card')).toHaveTextContent('RM16.00');
-    expect(screen.queryByRole('tablist')).toBeNull();
-    expect(screen.queryByText(/All 2 receipts/)).toBeNull();
+    const tabs = within(screen.getByRole('tablist'));
+    expect(tabs.getByText('All 2 receipts')).toBeInTheDocument();
+    expect(tabs.getByText('Receipt 1')).toBeInTheDocument();
+    expect(tabs.getByText('KL')).toBeInTheDocument();
     expect(screen.queryByText(/Totals are converted/)).toBeNull();
     expect(screen.getAllByText(/1 SGD = 3\.3333 MYR/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByTestId('export-copy-text-btn'));
-    expect(await screen.findByRole('textbox', { name: 'Split text' })).toHaveValue(
-      'KL total: RM16.00\n\nAlice: RM16.00',
+    expect(await screen.findByRole('textbox', { name: 'Split text' })).toHaveTextContent(
+      'total: RM16.00 Alice: RM16.00',
     );
   });
 

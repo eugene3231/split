@@ -30,7 +30,7 @@ Steps live in `components/steps/`, apart from the summary. A step stays a flat f
 
 `summary/` holds the step's entry component, its hooks, and both ways each view is drawn.
 
-- `summaryView.ts` — `resolveSummaryView` turns the splits and the summary's controls into one `SummaryView`: the receipts in view, each with its amounts as displayed and in the base currency, and their total. A receipt's own tab is the one-receipt case of the same shape (`scope: 'one'`). Only billed receipts are in view, so one billed receipt beside a blank one is also `scope: 'one'`, and the view names the tabs to offer and the one that is showing.
+- `summaryView.ts` — `resolveSummaryView` turns the splits and the summary's controls into one `SummaryView`: the receipts in view, each with its amounts as displayed and in the base currency, and their total. A receipt's own tab is the one-receipt case of the same shape (`scope: 'one'`). A blank receipt is listed and has its tab like any other; it only has no say in the currency of the combined total.
 - `breakdown/` — the By person view. `resolveSummaryBreakdown` decides what each person's card holds, as a body of receipt totals, receipt sections or an empty message, with each section a list of rows. `PersonBreakdownCard.tsx` renders it; `personBreakdownImage.ts` draws it for the PNG from the layout in `personBreakdownLayout.ts`.
 - `overview/` — the who-had-what table. `resolveSummaryOverview` lists every row of every section; `OverviewTable.tsx` and `overviewImage.ts` render them.
 - `canvas/` — the colours, fonts and drawing helpers both images use.

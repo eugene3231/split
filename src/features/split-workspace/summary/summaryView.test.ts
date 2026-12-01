@@ -56,16 +56,7 @@ function makeInput(overrides: Partial<ResolveSummaryViewInput> = {}): ResolveSum
 describe('resolveSummaryView — every receipt combined', () => {
   it('totals the consolidated split in the base currency', () => {
     const consolidated = makeSplit(3000);
-    const view = resolveSummaryView(
-      makeInput({
-        receiptSplits: [
-          { receipt: makeReceipt('r1'), split: makeSplit(1000) },
-          { receipt: makeReceipt('r2'), split: makeSplit(2000) },
-        ],
-        consolidated,
-        activeTab: 'total',
-      }),
-    );
+    const view = resolveSummaryView(makeInput({ consolidated, activeTab: 'total' }));
     expect(view.scope).toBe('all');
     expect(view.total.split).toBe(consolidated);
     expect(view.total.baseSplit).toBe(consolidated);
@@ -195,10 +186,7 @@ describe('resolveSummaryView — every receipt combined', () => {
     const consolidated = makeSplit(1000);
     const view = resolveSummaryView(
       makeInput({
-        receiptSplits: [
-          { receipt: makeReceipt('r1'), split: makeSplit(400) },
-          { receipt: makeReceipt('r2'), split: makeSplit(600) },
-        ],
+        receiptSplits: [{ receipt: makeReceipt('r1'), split: makeSplit(1000) }],
         consolidated,
         activeTab: 'unknown-id',
       }),
@@ -283,49 +271,29 @@ describe('resolveSummaryView — one receipt', () => {
   });
 });
 
-describe('resolveSummaryView — receipts that charge nothing', () => {
+describe('resolveSummaryView — a blank receipt beside billed ones', () => {
   const blank = { receipt: makeReceipt('blank'), split: makeSplit(0) };
-  const kl = { receipt: { ...makeReceipt('kl', 'USD'), name: '' }, split: makeSplit(1600) };
+  const kl = { receipt: makeReceipt('kl', 'USD'), split: makeSplit(1600) };
   const bar = { receipt: makeReceipt('bar', 'USD'), split: makeSplit(400) };
 
-  it('shows one billed receipt beside a blank one as a single-receipt summary', () => {
-    const view = resolveSummaryView(makeInput({ receiptSplits: [blank, kl] }));
+  it.each([
+    ['one billed receipt', [blank, kl] as const, 1600],
+    ['two billed receipts', [kl, blank, bar] as const, 2000],
+  ])('totals as billed and still lists every receipt, with %s', (_, [first, ...rest], cents) => {
+    const view = resolveSummaryView(makeInput({ receiptSplits: [first, ...rest] }));
 
-    expect(view.scope).toBe('one');
-    expect(view.activeTab).toBe('kl');
-    expect(soleReceipt(view)).toBe(kl.receipt);
-    expect(view.tabs).toEqual([{ id: 'kl', name: 'Receipt 2' }]);
+    expect(view.scope).toBe('all');
+    expect(view.receipts).toHaveLength(1 + rest.length);
     expect(view.total.currency).toBe('USD');
-    expect(view.total.split.totals.totalCents).toBe(1600);
+    expect(view.total.split.totals.totalCents).toBe(cents);
     expect(view.billedCurrencies).toEqual(['USD']);
+    expect(view.total.rate).toBe(view.receipts.find((r) => r.receipt.id === 'kl')?.rate);
   });
 
-  it('leaves the blank receipt out of the combined view and keeps the others numbered', () => {
-    const view = resolveSummaryView(makeInput({ receiptSplits: [blank, kl, bar] }));
+  it('still shows the blank receipt on its own tab', () => {
+    const view = resolveSummaryView(makeInput({ receiptSplits: [blank, kl], activeTab: 'blank' }));
 
-    expect(view.scope).toBe('all');
-    expect(view.activeTab).toBe('total');
-    expect(view.receipts.map(({ name }) => name)).toEqual(['Receipt 2', 'Receipt bar']);
-    expect(view.tabs.map(({ id }) => id)).toEqual(['kl', 'bar']);
-    expect(view.total.currency).toBe('USD');
-    expect(view.total.split.totals.totalCents).toBe(2000);
-  });
-
-  it('shows the combined view when the open tab is a receipt that is no longer billed', () => {
-    const view = resolveSummaryView(
-      makeInput({ receiptSplits: [blank, kl, bar], activeTab: 'blank' }),
-    );
-
-    expect(view.scope).toBe('all');
-    expect(view.activeTab).toBe('total');
-  });
-
-  it('keeps every receipt when none of them charges anything', () => {
-    const view = resolveSummaryView(
-      makeInput({ receiptSplits: [blank, { receipt: makeReceipt('r1'), split: makeSplit(0) }] }),
-    );
-
-    expect(view.scope).toBe('all');
-    expect(view.tabs.map(({ id }) => id)).toEqual(['blank', 'r1']);
+    expect(soleReceipt(view)).toBe(blank.receipt);
+    expect(view.total.currency).toBe('SGD');
   });
 });

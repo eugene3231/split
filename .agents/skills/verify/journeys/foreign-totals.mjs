@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** One foreign receipt beside a blank one: every total stays in the billed currency. */
+/** One foreign receipt beside a blank one: every total stays in the billed currency, and the
+ * blank receipt keeps its tab. */
 export default async function foreignTotals({ page, step, aria, save, assert, evidenceDir }) {
   const continueTo = async (label) => {
     await page.waitForFunction(
@@ -71,16 +72,19 @@ export default async function foreignTotals({ page, step, aria, save, assert, ev
     await aria('items');
   });
 
-  await step('the summary totals RM19.18 as one receipt', async () => {
+  await step('the summary totals RM19.18 and keeps both receipt tabs', async () => {
     await continueTo('Next: Eli');
     await continueTo('See summary');
     await page.getByTestId('grand-total-card').waitFor();
     assert.match(await page.getByTestId('grand-total-card').textContent(), /RM19\.18/);
     assert.match(await page.locator('footer').first().textContent(), /Total\s*RM19\.18/);
     const text = await page.getByRole('main').last().innerText();
-    assert.doesNotMatch(text, /All 2 receipts/, 'the blank receipt is not counted');
     assert.doesNotMatch(text, /Totals (in|are converted to) SGD/, 'nothing was converted');
-    assert.equal(await page.getByRole('tab').count(), 0, 'one billed receipt needs no tabs');
+    assert.deepEqual(await page.getByRole('tab').allInnerTexts(), [
+      'All 2 receipts',
+      'Receipt 1',
+      'Receipt 2',
+    ]);
     await aria('summary');
   });
 
@@ -94,11 +98,12 @@ export default async function foreignTotals({ page, step, aria, save, assert, ev
 
   await step('save the By person image', () => saveImage('by-person'));
 
-  await step('the overview lists only the billed receipt, and saves', async () => {
+  await step('the overview totals in MYR and lists both receipts, and saves', async () => {
     await page.getByRole('radio', { name: 'Overview' }).click();
     const table = await page.getByTestId('overview-table-scroll').innerText();
     assert.match(table, /Nasi Lemak/);
-    assert.doesNotMatch(table, /Receipt 1/, 'the blank receipt has no section');
+    assert.match(table, /Receipt 1 total\s*\$0\.00/, 'the blank receipt is still listed');
+    assert.match(table, /Owes\s*of RM19\.18/);
     await saveImage('overview');
   });
 }

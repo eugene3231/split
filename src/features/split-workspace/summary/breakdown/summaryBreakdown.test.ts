@@ -59,16 +59,12 @@ function receiptView(
   };
 }
 
-const tabOf = (entry: ReceiptView) => ({ id: entry.receipt.id, name: entry.name });
-
 function oneReceipt(entry: ReceiptView): SummaryView {
   return {
     scope: 'one',
     receipts: [entry],
     total: entry,
     billedCurrencies: [entry.receipt.currency],
-    tabs: [tabOf(entry)],
-    activeTab: entry.receipt.id,
   };
 }
 
@@ -79,8 +75,6 @@ function allReceipts(total: Pick<ViewAmounts, 'split'>, receipts: ReceiptView[])
     receipts: [first, ...rest],
     total: { baseSplit: total.split, currency: 'SGD', rate: null, ...total },
     billedCurrencies: [...new Set(receipts.map((entry) => entry.receipt.currency))],
-    tabs: [tabOf(first), ...rest.map(tabOf)],
-    activeTab: 'total',
   };
 }
 
@@ -120,8 +114,9 @@ describe('resolveSummaryBreakdown', () => {
         showBaseCurrency: false,
       });
       const breakdowns = resolveSummaryBreakdown({ people, view }).personBreakdowns;
-      // One billed receipt is shown on its own, whichever tab is asked for.
-      const conversions = breakdowns.map((person) => person.conversion);
+      const conversions = breakdowns.map((person) =>
+        activeTab === 'total' ? sectionsOf(person)[0].conversion : person.conversion,
+      );
       expect(view.total.baseSplit.byPerson).toMatchObject({
         alice: { totalCents: 1352 },
         bob: { totalCents: 1351 },
