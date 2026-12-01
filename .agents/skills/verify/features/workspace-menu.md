@@ -7,7 +7,7 @@ The header's three-dot menu loads a ready-made test split, saves the whole split
 - `menu-test-split` loads a test split and lands on Items. **Proven by `test-split-summary`.**
 - `persist-reload` keeps people, receipts, assignments, and the current step across a reload. **Proven by `test-split-summary` and `manual-split`.**
 - `menu-replace-confirm` asks before a load replaces entered work. **Not yet driven.**
-- `menu-reset` empties the split after asking, on any step. **Proven from Items by `reset-split`.**
+- `menu-reset` empties the split after asking, on any step. **Proven from Items by `reset-split`.** Cancel, Escape and confirm return focus to the menu button.
 - `menu-export-file` downloads the split as `.json`. **Not yet driven.**
 - `menu-import-file` reads a `.json` export back, and rejects a file that is not one. **Not yet driven.**
 

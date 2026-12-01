@@ -29,6 +29,7 @@ export function WorkspaceMenu({ onLoadWorkspace, onResetSplit }: WorkspaceMenuPr
   const [isOpen, setIsOpen] = useState(false);
   const [importFailed, setImportFailed] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const closeMenu = () => {
@@ -85,6 +86,7 @@ export function WorkspaceMenu({ onLoadWorkspace, onResetSplit }: WorkspaceMenuPr
     <div className="shrink-0">
       <DropdownMenu.Root open={isOpen} onOpenChange={handleOpenChange}>
         <DropdownMenu.Trigger
+          ref={triggerRef}
           data-testid="workspace-menu-btn"
           aria-label="Split menu"
           className="flex h-9 w-9 items-center justify-center rounded-xl text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface active:scale-95 data-[state=open]:bg-surface-container-low data-[state=open]:text-on-surface"
@@ -160,6 +162,7 @@ export function WorkspaceMenu({ onLoadWorkspace, onResetSplit }: WorkspaceMenuPr
         <ConfirmDialog
           title="Replace this split?"
           confirmLabel="Replace split"
+          returnFocusRef={triggerRef}
           onCancel={() => setConfirmation(null)}
           onConfirm={() => {
             setConfirmation(null);
@@ -173,6 +176,7 @@ export function WorkspaceMenu({ onLoadWorkspace, onResetSplit }: WorkspaceMenuPr
 
       {confirmation?.kind === 'reset' && (
         <ResetSplitDialog
+          returnFocusRef={triggerRef}
           onCancel={() => setConfirmation(null)}
           onConfirm={() => {
             setConfirmation(null);

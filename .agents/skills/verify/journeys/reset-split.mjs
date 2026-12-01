@@ -16,6 +16,11 @@ export default async function resetSplit({ page, step, shot, aria, storage, asse
     await assertFitsWidth(dialog, 'the dialog');
   };
 
+  const assertFocusOnMenuButton = () =>
+    page.waitForFunction(
+      () => document.activeElement?.getAttribute('data-testid') === 'workspace-menu-btn',
+    );
+
   let before;
 
   await step('load Lunch for 3 and land on Items', async () => {
@@ -52,6 +57,7 @@ export default async function resetSplit({ page, step, shot, aria, storage, asse
   await step('Cancel keeps the people, the receipts and the step', async () => {
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await dialog.waitFor({ state: 'detached' });
+    await assertFocusOnMenuButton();
     await page.getByTestId('wizard-step-panel').getByText('Truffle Fries').first().waitFor();
     const after = (await storage())[DRAFT_KEY];
     assert.deepEqual(after.people, before.people);
@@ -62,6 +68,7 @@ export default async function resetSplit({ page, step, shot, aria, storage, asse
     await openDialogFromMenu();
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });
+    await assertFocusOnMenuButton();
     const after = (await storage())[DRAFT_KEY];
     assert.deepEqual(after.people, before.people);
     assert.deepEqual(after.receipts, before.receipts);
@@ -71,6 +78,7 @@ export default async function resetSplit({ page, step, shot, aria, storage, asse
     await openDialogFromMenu();
     await dialog.getByRole('button', { name: 'Reset split' }).click();
     await dialog.waitFor({ state: 'detached' });
+    await assertFocusOnMenuButton();
     await page.getByTestId('people-input').waitFor();
     assert.ok(
       await page.getByTestId('wizard-continue-btn').isDisabled(),
