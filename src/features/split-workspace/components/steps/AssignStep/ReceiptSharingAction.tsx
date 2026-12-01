@@ -33,10 +33,7 @@ export function ReceiptSharingAction({ receiptId }: Props) {
       <button
         type="button"
         disabled={!canSplitEvenly(receipt.items, people)}
-        onClick={() => {
-          if (hasReceiptSelections(receipt.items)) setConfirming(true);
-          else splitEvenly();
-        }}
+        onClick={() => setConfirming(true)}
         className="flex min-h-9 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
       >
         <span aria-hidden="true" className="material-symbols-outlined text-base">
@@ -52,6 +49,8 @@ export function ReceiptSharingAction({ receiptId }: Props) {
           onConfirm={splitEvenly}
         >
           This splits all items on {receipt.name} evenly among all {people.length} people.
+          {hasReceiptSelections(receipt.items) &&
+            ' It replaces who had what on this receipt so far.'}
         </ConfirmDialog>
       )}
     </>

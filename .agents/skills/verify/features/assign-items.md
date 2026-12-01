@@ -7,6 +7,7 @@ The Items step is where a user says who had what. By person, they pick a person 
 - `assign-by-person` ticks items for one person, then moves to the next with `Next: <name>`. **Proven by `manual-split` and `test-split-summary`.**
 - `assign-by-item` opens an item and ticks everyone who shared it. **Not yet driven.**
 - `assign-shares` sets an uneven share with the stepper or by typing an amount or percent. **Not yet driven.**
+- `assign-split-all` splits every item on one receipt evenly with `Split all evenly`, after a confirm dialog that warns when it replaces earlier choices. **Proven by `confirm-destructive`.**
 - `assign-split-leftovers` splits every item still left evenly, after a confirm dialog. **Not yet driven.**
 
 ## How to get to it (user POV)
@@ -28,6 +29,7 @@ Preconditions:
 
 ## Gotchas
 
+- Each receipt section has its own `Split all evenly` button, so pick one with `.first()` or `.last()`. It always opens `Split all items evenly?`; confirm with `Split evenly`.
 - Item rows are Radix checkboxes. `getByRole('button', { name: 'Laksa' })` finds nothing.
 - The bottom bar's label changes after each tick. Wait for the label you expect before clicking, as the shipped journeys do with `waitForFunction`.
 - An item other people already have in full stays in the list but fades. It is still clickable.

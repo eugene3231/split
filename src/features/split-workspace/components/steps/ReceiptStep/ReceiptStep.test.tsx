@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Receipt } from '@shared/types';
 import {
@@ -197,10 +197,29 @@ describe('ReceiptStep', () => {
       fireEvent.click(button);
     }
 
+    function confirmRemoval() {
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove receipt' }),
+      );
+    }
+
+    it('asks first, naming the receipt, and keeps it on cancel', () => {
+      renderThreeReceipts();
+
+      press(screen.getByRole('button', { name: 'Remove Lunch' }));
+
+      const dialog = screen.getByRole('alertdialog', { name: 'Remove Lunch?' });
+      expect(useReceiptStore.getState().receipts).toHaveLength(3);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(useReceiptStore.getState().receipts).toHaveLength(3);
+    });
+
     it('removes exactly the pressed receipt and keeps the open one open', () => {
       renderThreeReceipts();
 
       press(screen.getByRole('button', { name: 'Remove Lunch' }));
+      confirmRemoval();
 
       const state = useReceiptStore.getState();
       expect(state.receipts.map((receipt) => receipt.name)).toEqual(['Dinner', 'Drinks']);
@@ -212,6 +231,7 @@ describe('ReceiptStep', () => {
       renderThreeReceipts();
 
       press(screen.getByRole('button', { name: 'Remove Lunch' }));
+      confirmRemoval();
 
       expect(screen.getByRole('tab', { selected: true })).toHaveFocus();
     });
