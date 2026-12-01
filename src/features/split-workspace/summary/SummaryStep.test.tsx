@@ -43,6 +43,27 @@ function seedDinner() {
 }
 
 describe('SummaryStep', () => {
+  it('opens the receipt on show before a receipt is added', () => {
+    const alice = makePerson('Alice');
+    const items = () => [makeItem({ amountInput: '10.00', assignment: equalShares([alice.id]) })];
+    const lunch = makeReceipt({ name: 'Lunch', items: items() });
+    const dinner = makeReceipt({ name: 'Dinner', items: items() });
+    seedStore([alice], [lunch, dinner]);
+    useReceiptStore.getState().setActiveReceiptId(lunch.id);
+    const openAtAdd = vi.fn();
+    render(
+      <SummaryStep
+        onAddReceipt={() => openAtAdd(useReceiptStore.getState().activeReceiptId)}
+        onResetSplit={vi.fn()}
+      />,
+    );
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /Dinner/ }));
+    fireEvent.click(screen.getByTestId('summary-add-receipt-btn'));
+
+    expect(openAtAdd).toHaveBeenCalledWith(dinner.id);
+  });
+
   it("lists each person's own items by default, everyone's on All items, and none on Totals", () => {
     const alice = makePerson('Alice');
     const bob = makePerson('Bob');
