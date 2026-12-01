@@ -52,6 +52,7 @@ Shipped journeys, all proven:
 - `confirm-destructive` proves `Remove all`, `Split all evenly` and removing a receipt each ask first, that Cancel changes nothing, and that the saved draft changes only after the confirm.
 - `separate-profiles` opens a second browser profile beside the first and proves each keeps its own saved split. Copy it for any flow with two people on two devices.
 - `scan-next-step` adds a photo with and without a key, checks that scanning is the card's one solid action and clear of the bottom bar at phone widths, and that the emphasis goes away after a successful scan.
+- `confirm-scan-replace` scans an untouched receipt, then checks that scanning over entered items asks first, sends nothing on cancel, and sends one request on confirm.
 
 To prove a change, write a journey that does what a user would do. A journey is a module whose default export receives:
 

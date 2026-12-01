@@ -215,3 +215,95 @@ describe('the next step after a photo is added', () => {
     expect(kept.filter((value) => value instanceof File)).toEqual([]);
   });
 });
+
+describe('scanning over entered data', () => {
+  function enterItem() {
+    const { receipts, updateItem } = useReceiptStore.getState();
+    updateItem(receipts[0].id, receipts[0].items[0].id, (item) => ({
+      ...item,
+      name: 'Typed by hand',
+      amountInput: '8.00',
+    }));
+  }
+  const itemNames = () => useReceiptStore.getState().receipts[0].items.map((item) => item.name);
+
+  it('scans an untouched receipt straight away', async () => {
+    render(<ScanCard />);
+    addPhoto();
+
+    await scan();
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(gemini).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks first, and sends nothing when the answer is no', async () => {
+    enterItem();
+    render(<ScanCard />);
+    addPhoto();
+
+    await scan();
+    expect(
+      screen.getByRole('alertdialog', { name: "Replace this receipt's items?" }),
+    ).toHaveAccessibleDescription(/who had what/i);
+    expect(gemini).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' })));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(gemini).not.toHaveBeenCalled();
+    expect(itemNames()).toEqual(['Typed by hand']);
+  });
+
+  it('scans once when the answer is yes', async () => {
+    enterItem();
+    render(<ScanCard />);
+    addPhoto();
+
+    await scan();
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Scan and replace' })),
+    );
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(gemini).toHaveBeenCalledTimes(1);
+    expect(itemNames()).toEqual(['Laksa']);
+  });
+
+  it('asks before scanning over an earlier scan', async () => {
+    render(<ScanCard />);
+    addPhoto();
+    await scan();
+
+    await scan();
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(gemini).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for a key before asking about replacing', async () => {
+    useGeminiStore.setState({ geminiApiKeyInput: '' });
+    enterItem();
+    render(<ScanCard />);
+    addPhoto();
+
+    await scan();
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(useGeminiStore.getState().showApiKeyModal).toBe(true);
+  });
+
+  it.each([
+    ['the photo', () => addPhoto(photo('drinks.jpg'))],
+    ['the open receipt', () => act(() => useReceiptStore.getState().addReceipt())],
+  ])('takes the question back when %s changes', async (_, change) => {
+    enterItem();
+    render(<ScanCard />);
+    addPhoto();
+    await scan();
+
+    change();
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(gemini).not.toHaveBeenCalled();
+  });
+});

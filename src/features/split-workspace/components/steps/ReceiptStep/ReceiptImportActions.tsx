@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useShallow } from 'zustand/shallow';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
+import { hasDataScanReplaces } from '@features/split-workspace/logic/applyOcrResultToReceipt';
+import {
+  selectActiveReceipt,
+  useReceiptStore,
+} from '@features/split-workspace/stores/receiptStore';
 import { useScanStore, getScanState } from '@features/receipt-scanner/stores/scanStore';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import { prefersMotion } from '@features/split-workspace/components/shared/motion';
@@ -19,6 +24,9 @@ interface Props {
 
 export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: Props) {
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [scanToConfirm, setScanToConfirm] = useState<{ receiptId: string; file: File } | null>(
+    null,
+  );
   const scanButtonRef = useRef<HTMLButtonElement>(null);
 
   const hasApiKey = useGeminiStore((s) => s.geminiApiKeyInput.trim().length > 0);
@@ -64,6 +72,21 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
     });
   };
 
+  const handleScanClick = () => {
+    if (!hasApiKey) {
+      setShowApiKeyModal(true);
+      return;
+    }
+    if (receiptFile && hasDataScanReplaces(selectActiveReceipt(useReceiptStore.getState()))) {
+      setScanToConfirm({ receiptId: activeReceiptId, file: receiptFile });
+      return;
+    }
+    onScanReceipt();
+  };
+
+  // The answer is only good for the receipt and photo the question was asked about.
+  const isConfirmingScan =
+    scanToConfirm?.receiptId === activeReceiptId && scanToConfirm.file === receiptFile;
   const isScanned = receiptFile !== null && scan.photo === 'read';
   const fileNote = () => {
     if (scan.isScanning && scan.photo) return 'Reading the items and charges.';
@@ -192,7 +215,7 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
             ref={scanButtonRef}
             type="button"
             data-testid="scan-receipt-btn"
-            onClick={hasApiKey ? onScanReceipt : () => setShowApiKeyModal(true)}
+            onClick={handleScanClick}
             disabled={scan.isScanning}
             className={cn(
               'relative flex min-h-12 w-full scroll-mt-[calc(var(--app-bar-height)+1rem)] scroll-mb-32 items-center justify-center overflow-hidden rounded-xl py-3 text-sm font-semibold transition-all active:scale-[0.98]',
@@ -226,22 +249,35 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
               {scan.scanError}
             </p>
           )}
-          <div className="space-y-1 text-xs text-on-surface-variant">
-            <p>Existing items and charges are replaced only after a successful scan.</p>
-            {hasApiKey && (
-              <p>
-                Gemini API key set.{' '}
-                <button
-                  type="button"
-                  onClick={() => setShowApiKeyModal(true)}
-                  className="cursor-pointer font-semibold underline underline-offset-2 hover:text-primary"
-                >
-                  Edit
-                </button>
-              </p>
-            )}
-          </div>
+          {hasApiKey && (
+            <p className="text-xs text-on-surface-variant">
+              Gemini API key set.{' '}
+              <button
+                type="button"
+                onClick={() => setShowApiKeyModal(true)}
+                className="cursor-pointer font-semibold underline underline-offset-2 hover:text-primary"
+              >
+                Edit
+              </button>
+            </p>
+          )}
         </div>
+      )}
+
+      {isConfirmingScan && (
+        <ConfirmDialog
+          title="Replace this receipt's items?"
+          confirmLabel="Scan and replace"
+          tone="danger"
+          onCancel={() => setScanToConfirm(null)}
+          onConfirm={() => {
+            setScanToConfirm(null);
+            onScanReceipt();
+          }}
+        >
+          The scan replaces this receipt&apos;s items, charges, rounding and printed total,
+          including who had what. Nothing changes unless the scan succeeds.
+        </ConfirmDialog>
       )}
 
       {previewUrl && (

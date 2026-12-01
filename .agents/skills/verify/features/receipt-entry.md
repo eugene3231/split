@@ -11,6 +11,7 @@ The Receipt step is where a user records what was on the bill: items and prices,
 - `receipt-multi` adds receipts as tabs, removes one that is not open after a confirm dialog, and names each new one uniquely. **Proven by `receipt-tabs`.**
 - `receipt-scan` uploads a photo and fills items and charges from Gemini. **Proven by `receipt-scan`.**
 - `receipt-scan-next-step` makes scanning the one solid action on the card once a photo is there. Without a key that button reads `Add Gemini key to scan` and opens the key dialog. After a successful scan it drops to an outlined `Scan again`. **Proven by `scan-next-step`.**
+- `receipt-scan-replace` asks `Replace this receipt's items?` before a scan over anything it would replace: a named, priced or discounted item, a printed total, rounding, a changed charge, or an earlier scan. An untouched receipt scans straight away. **Proven by `confirm-scan-replace`.**
 
 ## How to get to it (user POV)
 
@@ -45,6 +46,8 @@ Preconditions:
 - `getByPlaceholder('AIza…')` and `getByLabel('API key')` both failed in past runs (a typed `…` never matches, and the label also matches the dialog's name). Use the exact textbox name above.
 - The draft keeps prices as text in `amountInput` (`'6.50'`), not as numbers.
 - `scan-receipt-btn` is one button with four states: `Add Gemini key to scan`, `Scan receipt`, scanning (disabled), and `Scan again`. Match by testid to click it and by name to check which state it is in.
+- Scanning a receipt that already holds something opens an `alertdialog`. Choose `Scan and replace` or `Cancel`. Gemini gets no request until it is confirmed.
+- Scan state is per receipt, so adding a second receipt gives an untouched one to scan. The confirm covers the active receipt only.
 - The note beside the photo, such as `Photo added. Scan it to fill in the items.`, is also in an `sr-only` status line with the file name in front, so `getByText` can match both. Use `.first()` or an exact file name.
 - A button's fill changes over a short transition. Poll a colour check, or it can read the old fill.
 - Make the fixture's `total` equal subtotal plus its charges, or the reconciliation notice appears.
