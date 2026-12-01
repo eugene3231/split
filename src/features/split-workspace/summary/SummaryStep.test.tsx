@@ -238,6 +238,62 @@ describe('SummaryStep', () => {
     expect(grandTotalLabel.closest('[contenteditable="true"]')).toBeNull();
   });
 
+  it('totals a foreign receipt as billed when the only other receipt is blank', async () => {
+    const alice = makePerson('Alice');
+    vi.stubGlobal('navigator', {});
+    seedStore(
+      [alice],
+      [
+        makeReceipt({ id: 'r1', name: '' }),
+        makeReceipt({
+          id: 'r2',
+          name: 'KL',
+          currency: 'MYR',
+          items: [makeItem({ amountInput: '16.00', assignment: equalShares([alice.id]) })],
+        }),
+      ],
+      { exchangeRates: { SGD: 1, MYR: 0.3 } },
+    );
+
+    render(<SummaryStep onAddReceipt={vi.fn()} onResetSplit={vi.fn()} />);
+
+    expect(screen.getByTestId('grand-total-card')).toHaveTextContent('RM16.00');
+    const tabs = within(screen.getByRole('tablist'));
+    expect(tabs.getByText('All 2 receipts')).toBeInTheDocument();
+    expect(tabs.getByText('Receipt 1')).toBeInTheDocument();
+    expect(tabs.getByText('KL')).toBeInTheDocument();
+    expect(screen.queryByText(/Totals are converted/)).toBeNull();
+    expect(screen.getAllByText(/1 SGD = 3\.3333 MYR/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByTestId('export-copy-text-btn'));
+    expect(await screen.findByRole('textbox', { name: 'Split text' })).toHaveTextContent(
+      'total: RM16.00 Alice: RM16.00',
+    );
+  });
+
+  it('says why the totals are converted when receipts are billed in different currencies', () => {
+    const alice = makePerson('Alice');
+    const assignment = equalShares([alice.id]);
+    seedStore(
+      [alice],
+      [
+        makeReceipt({
+          id: 'r1',
+          currency: 'MYR',
+          items: [makeItem({ amountInput: '16.00', assignment })],
+        }),
+        makeReceipt({ id: 'r2', items: [makeItem({ amountInput: '5.00', assignment })] }),
+      ],
+      { exchangeRates: { SGD: 1, MYR: 0.3 } },
+    );
+
+    render(<SummaryStep onAddReceipt={vi.fn()} onResetSplit={vi.fn()} />);
+
+    expect(screen.getByTestId('grand-total-card')).toHaveTextContent('$9.80');
+    expect(
+      screen.getByText('Totals are converted to SGD because your receipts mix MYR and SGD.'),
+    ).toBeInTheDocument();
+  });
+
   it('shows the selected foreign receipt discrepancy in its native currency', () => {
     const alice = makePerson('Alice');
     const assignment = equalShares([alice.id]);
@@ -352,7 +408,7 @@ describe('SummaryStep', () => {
 
       const grandTotal = screen.getByTestId('grand-total-card');
       expect(grandTotal.textContent?.includes('Rp')).toBe(totalsAsBilled);
-      expect(screen.queryByText(/Totals in SGD/) === null).toBe(totalsAsBilled);
+      expect(screen.queryByText(/Totals are converted to SGD/) === null).toBe(totalsAsBilled);
     },
   );
 
