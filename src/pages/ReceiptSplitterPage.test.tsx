@@ -1028,6 +1028,35 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.getByTestId('wizard-step-nav-final')).not.toBeDisabled();
     });
 
+    it('resets the split from Items, keeping it on cancel and landing on People once confirmed', () => {
+      seedDraft({});
+      render(<ReceiptSplitterPage />);
+      clickContinue(); // → receipt
+      clickContinue(); // → claim
+      expectActiveStepNav('items');
+
+      const openResetDialog = () => {
+        fireEvent.keyDown(screen.getByTestId('workspace-menu-btn'), { key: 'Enter' });
+        fireEvent.click(screen.getByTestId('workspace-reset-btn'));
+        return within(screen.getByRole('alertdialog', { name: 'Reset this split?' }));
+      };
+
+      fireEvent.click(openResetDialog().getByRole('button', { name: 'Cancel' }));
+      expectActiveStepNav('items');
+      expect(useReceiptStore.getState().people.map((person) => person.name)).toEqual([
+        'Alice',
+        'Bob',
+      ]);
+      expect(useReceiptStore.getState().receipts[0].items[0].name).toBe('Chicken Rice');
+
+      fireEvent.click(openResetDialog().getByRole('button', { name: 'Reset split' }));
+      expectActiveStepNav('people');
+      const { people, receipts } = useReceiptStore.getState();
+      expect(people).toEqual([]);
+      expect(receipts).toHaveLength(1);
+      expect(receipts[0].items.map((item) => item.name)).not.toContain('Chicken Rice');
+    });
+
     it('exports the workspace as a dated JSON file', () => {
       seedDraft({});
       render(<ReceiptSplitterPage />);
