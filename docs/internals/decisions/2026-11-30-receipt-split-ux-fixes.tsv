@@ -18,3 +18,4 @@ ts	phase	decision	why	evidence	result
 2026-11-30T17:30:54Z	review	did not fix whole-rupiah rounding or the scan races in this set	they already happen on main, and the rounding needs its own allocation design	src/shared/logic/core/money.ts	rounding filed as an issue
 2026-11-30T17:30:54Z	delivery	stacked 213 on 212	both now edit the same lines of the Items status bar	PR 213	merges without a conflict
 2026-11-30T17:30:54Z	verify	merged all seven again after the fixes	branches that pass alone can break together	local merge 59d2e1e, not pushed	951 tests and 20 journey runs passed
+2026-12-01T14:46:45Z	design	keep blank receipts in the summary; they only lose their say in the currency	the owner rejected hiding them: a tab disappeared without saying so	PR 212, foreign-totals journey	tabs match main; totals stay in MYR
