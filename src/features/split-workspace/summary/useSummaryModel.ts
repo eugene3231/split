@@ -77,6 +77,7 @@ export function useSummaryModel({
   detail = 'their-items',
 }: UseSummaryModelProps) {
   const people = useReceiptStore((s) => s.people);
+  const receipts = useReceiptStore((s) => s.receipts);
   const renameReceipt = useReceiptStore((s) => s.renameReceipt);
   const payerMobile = useReceiptStore((s) => s.payerMobile);
   const exchangeRates = useCurrencyStore((s) => s.exchangeRates);
@@ -102,6 +103,7 @@ export function useSummaryModel({
 
   return {
     people,
+    receipts,
     renameReceipt,
     reconciliation,
     view,

@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { ReceiptImportActions } from './ReceiptImportActions';
+import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
 import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
 import { LineItemCard } from '@features/split-workspace/components/shared/LineItemCard';
 import { GlobalChargesPanel } from '@features/split-workspace/components/shared/GlobalChargesPanel';
@@ -47,6 +49,8 @@ export function ReceiptStep({ onAddReceipt }: Props) {
   const { handleReceiptFileChange, handleScanReceipt } = useReceiptImport({
     activeReceiptId: receipt.id,
   });
+  const [removingReceiptId, setRemovingReceiptId] = useState<string | null>(null);
+  const removingReceipt = receipts.find((candidate) => candidate.id === removingReceiptId);
   const { items, currency } = receipt;
   const hasItems = items.length > 0;
 
@@ -70,10 +74,24 @@ export function ReceiptStep({ onAddReceipt }: Props) {
             value={tab.id}
             label={tab.name}
             onRename={(name) => renameReceipt(tab.id, name)}
-            onRemove={receipts.length > 1 ? () => removeReceipt(tab.id) : undefined}
+            onRemove={receipts.length > 1 ? () => setRemovingReceiptId(tab.id) : undefined}
           />
         ))}
       </ReceiptTabs>
+      {removingReceipt && (
+        <ConfirmDialog
+          title={`Remove ${removingReceipt.name}?`}
+          confirmLabel="Remove receipt"
+          tone="danger"
+          onCancel={() => setRemovingReceiptId(null)}
+          onConfirm={() => {
+            removeReceipt(removingReceipt.id);
+            setRemovingReceiptId(null);
+          }}
+        >
+          This removes the receipt, its items and who had each one, and can&apos;t be undone.
+        </ConfirmDialog>
+      )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:gap-8">
         <div className="space-y-6 xl:col-span-8">

@@ -1,4 +1,4 @@
-import type { SummaryTab } from '@features/split-workspace/summary/summaryView';
+import type { Receipt } from '@shared/types';
 import {
   AddReceiptButton,
   ReceiptTab,
@@ -6,7 +6,7 @@ import {
 } from '@features/split-workspace/components/shared/ReceiptTabs';
 
 interface Props {
-  tabs: SummaryTab[];
+  receipts: Receipt[];
   activeTab: string;
   onTabChange: (id: string) => void;
   onRenameReceipt: (id: string, name: string) => void;
@@ -15,7 +15,7 @@ interface Props {
 }
 
 export function SummaryTabs({
-  tabs,
+  receipts,
   activeTab,
   onTabChange,
   onRenameReceipt,
@@ -33,19 +33,19 @@ export function SummaryTabs({
         )
       }
     >
-      {tabs.length > 1 && (
+      {receipts.length > 1 && (
         <ReceiptTab
           value="total"
-          label={`All ${tabs.length} receipts`}
+          label={`All ${receipts.length} receipts`}
           data-testid="summary-tab-total"
         />
       )}
-      {tabs.map((tab, index) => (
+      {receipts.map((receipt, index) => (
         <ReceiptTab
-          key={tab.id}
-          value={tab.id}
-          label={tab.name}
-          onRename={(name) => onRenameReceipt(tab.id, name)}
+          key={receipt.id}
+          value={receipt.id}
+          label={receipt.name || `Receipt ${index + 1}`}
+          onRename={(name) => onRenameReceipt(receipt.id, name)}
           data-testid={`summary-tab-receipt-${index}`}
         />
       ))}

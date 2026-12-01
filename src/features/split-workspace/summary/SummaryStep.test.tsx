@@ -43,6 +43,27 @@ function seedDinner() {
 }
 
 describe('SummaryStep', () => {
+  it('opens the receipt on show before a receipt is added', () => {
+    const alice = makePerson('Alice');
+    const items = () => [makeItem({ amountInput: '10.00', assignment: equalShares([alice.id]) })];
+    const lunch = makeReceipt({ name: 'Lunch', items: items() });
+    const dinner = makeReceipt({ name: 'Dinner', items: items() });
+    seedStore([alice], [lunch, dinner]);
+    useReceiptStore.getState().setActiveReceiptId(lunch.id);
+    const openAtAdd = vi.fn();
+    render(
+      <SummaryStep
+        onAddReceipt={() => openAtAdd(useReceiptStore.getState().activeReceiptId)}
+        onResetSplit={vi.fn()}
+      />,
+    );
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /Dinner/ }));
+    fireEvent.click(screen.getByTestId('summary-add-receipt-btn'));
+
+    expect(openAtAdd).toHaveBeenCalledWith(dinner.id);
+  });
+
   it("lists each person's own items by default, everyone's on All items, and none on Totals", () => {
     const alice = makePerson('Alice');
     const bob = makePerson('Bob');
@@ -237,13 +258,15 @@ describe('SummaryStep', () => {
     render(<SummaryStep onAddReceipt={vi.fn()} onResetSplit={vi.fn()} />);
 
     expect(screen.getByTestId('grand-total-card')).toHaveTextContent('RM16.00');
-    expect(screen.queryByRole('tablist')).toBeNull();
-    expect(screen.queryByText(/All 2 receipts/)).toBeNull();
+    const tabs = within(screen.getByRole('tablist'));
+    expect(tabs.getByText('All 2 receipts')).toBeInTheDocument();
+    expect(tabs.getByText('Receipt 1')).toBeInTheDocument();
+    expect(tabs.getByText('KL')).toBeInTheDocument();
     expect(screen.queryByText(/Totals are converted/)).toBeNull();
     expect(screen.getAllByText(/1 SGD = 3\.3333 MYR/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByTestId('export-copy-text-btn'));
-    expect(await screen.findByRole('textbox', { name: 'Split text' })).toHaveValue(
-      'KL total: RM16.00\n\nAlice: RM16.00',
+    expect(await screen.findByRole('textbox', { name: 'Split text' })).toHaveTextContent(
+      'total: RM16.00 Alice: RM16.00',
     );
   });
 

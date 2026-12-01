@@ -8,6 +8,7 @@ The Items step is where a user says who had what. By person, they pick a person 
 - `assign-active-person` keeps the active person's name and avatar on screen while the list is scrolled, in the sticky receipt header and the bottom bar. **Proven by `items-active-person`.**
 - `assign-by-item` opens an item and ticks everyone who shared it. **Not yet driven.**
 - `assign-shares` sets an uneven share with the stepper or by typing an amount or percent. **Not yet driven.**
+- `assign-split-all` splits every item on one receipt evenly with `Split all evenly`, after a confirm dialog that warns when it replaces earlier choices. **Proven by `confirm-destructive`.**
 - `assign-split-leftovers` splits every item still left evenly, after a confirm dialog. **Not yet driven.**
 - `assign-totals-currency` shows each person's running total, in the rail and in the bottom bar's `<name> owes`, in the currency the bill totals in. **Proven by `foreign-totals`.**
 
@@ -31,6 +32,7 @@ Preconditions:
 
 ## Gotchas
 
+- Each receipt section has its own `Split all evenly` button, so pick one with `.first()` or `.last()`. It always opens `Split all items evenly?`; confirm with `Split evenly`.
 - Item rows are Radix checkboxes. `getByRole('button', { name: 'Laksa' })` finds nothing.
 - The rail and `<name> owes` amounts count up over a moment. Wait for the final figure with `waitForFunction` before asserting on it or citing the screenshot.
 - A new receipt has a 10% service charge and 9% GST on by default, so a 16.00 item totals 19.18.

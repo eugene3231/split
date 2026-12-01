@@ -78,7 +78,12 @@ export function Workspace() {
         activeStep={activeStep}
         stepReachability={stepReachability}
         onStepSelect={withScrollToTop(handleStepSelect)}
-        actions={<WorkspaceMenu onLoadWorkspace={withScrollToTop(handleLoadWorkspace)} />}
+        actions={
+          <WorkspaceMenu
+            onLoadWorkspace={withScrollToTop(handleLoadWorkspace)}
+            onResetSplit={withScrollToTop(handleResetSplit)}
+          />
+        }
       />
 
       <main className="mx-auto w-full max-w-7xl flex-grow px-6 pt-4 pb-6 md:px-8 md:pt-10 md:pb-10">
