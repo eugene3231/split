@@ -422,7 +422,10 @@ describe('ReceiptSplitterPage integration', () => {
       clickContinue(); // → receipt
       clickContinue(); // → items
       fireEvent.click(screen.getByRole('button', { name: 'Split all evenly' }));
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      const dialog = screen.getByRole('alertdialog');
+      expect(dialog).not.toHaveTextContent(/replaces/i);
+      expect(useReceiptStore.getState().receipts[0].items[0].assignment).toEqual(NOBODY);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Split evenly' }));
 
       expectActiveStepNav('items');
       expect(
@@ -470,6 +473,9 @@ describe('ReceiptSplitterPage integration', () => {
           name: 'Split all evenly',
         }),
       );
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Split evenly' }),
+      );
 
       expectActiveStepNav('items');
       expect(useReceiptStore.getState().receipts[0].items[0].assignment).toEqual(
@@ -491,6 +497,7 @@ describe('ReceiptSplitterPage integration', () => {
       fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i1'));
       const original = useReceiptStore.getState().receipts;
       fireEvent.click(screen.getByRole('button', { name: 'Split all evenly' }));
+      expect(screen.getByRole('alertdialog')).toHaveTextContent(/replaces/i);
       fireEvent.click(
         within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }),
       );
@@ -1019,6 +1026,35 @@ describe('ReceiptSplitterPage integration', () => {
       expectActiveStepNav('items');
       expect(useReceiptStore.getState().people).toHaveLength(12);
       expect(screen.getByTestId('wizard-step-nav-final')).not.toBeDisabled();
+    });
+
+    it('resets the split from Items, keeping it on cancel and landing on People once confirmed', () => {
+      seedDraft({});
+      render(<ReceiptSplitterPage />);
+      clickContinue(); // → receipt
+      clickContinue(); // → claim
+      expectActiveStepNav('items');
+
+      const openResetDialog = () => {
+        fireEvent.keyDown(screen.getByTestId('workspace-menu-btn'), { key: 'Enter' });
+        fireEvent.click(screen.getByTestId('workspace-reset-btn'));
+        return within(screen.getByRole('alertdialog', { name: 'Reset this split?' }));
+      };
+
+      fireEvent.click(openResetDialog().getByRole('button', { name: 'Cancel' }));
+      expectActiveStepNav('items');
+      expect(useReceiptStore.getState().people.map((person) => person.name)).toEqual([
+        'Alice',
+        'Bob',
+      ]);
+      expect(useReceiptStore.getState().receipts[0].items[0].name).toBe('Chicken Rice');
+
+      fireEvent.click(openResetDialog().getByRole('button', { name: 'Reset split' }));
+      expectActiveStepNav('people');
+      const { people, receipts } = useReceiptStore.getState();
+      expect(people).toEqual([]);
+      expect(receipts).toHaveLength(1);
+      expect(receipts[0].items.map((item) => item.name)).not.toContain('Chicken Rice');
     });
 
     it('exports the workspace as a dated JSON file', () => {

@@ -48,6 +48,14 @@ function createBlankReceipt(name: string): Receipt {
   };
 }
 
+/** The next `Receipt N` that no receipt is already called, whatever its case. */
+function nextReceiptName(receipts: Receipt[]): string {
+  const taken = new Set(receipts.map((receipt) => receipt.name.trim().toLowerCase()));
+  let number = receipts.length + 1;
+  while (taken.has(`receipt ${number}`)) number += 1;
+  return `Receipt ${number}`;
+}
+
 function blankWorkspace(): WorkspaceState {
   const receipt = createBlankReceipt('Receipt 1');
   return { people: [], receipts: [receipt], activeReceiptId: receipt.id, payerMobile: '' };
@@ -173,7 +181,7 @@ export const useReceiptStore = create<ReceiptStore>((set) => ({
 
   addReceipt: () => {
     set((state) => {
-      const receipt = createBlankReceipt(`Receipt ${state.receipts.length + 1}`);
+      const receipt = createBlankReceipt(nextReceiptName(state.receipts));
       return { receipts: [...state.receipts, receipt], activeReceiptId: receipt.id };
     });
   },

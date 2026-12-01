@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { useSavedGroupsStore } from '@features/split-workspace/stores/savedGroupsStore';
@@ -174,6 +174,15 @@ describe('PeopleStep saved groups', () => {
     fireEvent.change(screen.getByTestId('people-input'), { target: { value: 'Dee' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove all' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }),
+    );
+    expect(peopleNames()).toEqual(['Ana', 'Ben']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove all' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove all' }),
+    );
 
     expect(peopleNames()).toEqual([]);
     expect(screen.getByTestId('people-input')).toHaveValue('Dee');

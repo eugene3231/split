@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Children, useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { Tabs } from 'radix-ui';
 import { cn } from '@shared/utils/cn';
@@ -32,6 +32,16 @@ export function ReceiptTabs({
     if (start < strip.scrollLeft) strip.scrollLeft = start;
     else if (end > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = end - strip.clientWidth;
   }, [value]);
+
+  // Removing a tab takes the focused remove button with it, which would drop focus to the page.
+  const tabCount = Children.count(children);
+  const previousTabCount = useRef(tabCount);
+  useEffect(() => {
+    const removedTab = tabCount < previousTabCount.current;
+    previousTabCount.current = tabCount;
+    if (!removedTab || document.activeElement !== document.body) return;
+    listRef.current?.querySelector<HTMLElement>('[data-state="active"]')?.focus();
+  }, [tabCount]);
 
   return (
     <Tabs.Root
@@ -144,8 +154,9 @@ function TabIconButton({
   return (
     <button
       type="button"
-      // Keeps the press from also selecting the tab underneath.
+      // Keeps the press, and the focus it brings, from also selecting the tab underneath.
       onMouseDown={(e) => e.stopPropagation()}
+      onFocus={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation();

@@ -46,6 +46,8 @@ Shipped journeys, all proven:
 - `manual-split` adds two people, types two receipt items, assigns them By person, and checks the summary totals and the saved draft.
 - `test-split-summary` loads `Lunch for 3` from the header menu, walks to the summary, checks each card's total, copies the text summary, saves the PNG, and reloads to prove persistence.
 - `receipt-scan` saves a Gemini key, uploads a photo, answers Gemini with a fixture through `page.route`, and checks the request, the filled items, the detected charges, and the saved draft.
+- `receipt-tabs` adds three receipts, removes one that is not open with a real press and a confirm, and checks the open receipt stays open, focus lands on its tab, and the next new receipt gets an unused name.
+- `confirm-destructive` proves `Remove all`, `Split all evenly` and removing a receipt each ask first, that Cancel changes nothing, and that the saved draft changes only after the confirm.
 - `separate-profiles` opens a second browser profile beside the first and proves each keeps its own saved split. Copy it for any flow with two people on two devices.
 
 To prove a change, write a journey that does what a user would do. A journey is a module whose default export receives:
@@ -122,6 +124,7 @@ Proof standards:
 - `innerText` includes icon names and avatar initials: the continue button reads `Next: Bob\narrow_forward`, and a person chip includes the initial and `close`. Match with `/^Next: Bob/` or `includes`, or assert on the ARIA tree.
 - Going from People to Receipt opens the `Gemini API key` dialog on first visit, and it blocks every click. Choose `Skip` unless you are scanning.
 - Loading a test split over entered work opens `Replace this split?`. Confirm with `Replace split`.
+- Removing a receipt, `Remove all` people and `Split all evenly` each open a confirm dialog (`getByRole('alertdialog')`) before anything changes.
 - The By person flow walks every person before `See summary` (`Next: Bob`, `Next: Charlie`, then `See summary`).
 - Full-page screenshots draw sticky bars (app bar, bottom bar) where they sat in the viewport, which can be mid-page. That is the capture, not a layout bug.
 - A three-person split hides wasted space on wide screens. To judge desktop layout, also load `Dinner for 12`.

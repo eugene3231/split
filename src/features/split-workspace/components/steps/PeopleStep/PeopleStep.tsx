@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/shallow';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
 import { PersonAvatar } from '@features/split-workspace/components/shared/PersonAvatar';
+import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
 import { usePersonRemoval } from '@features/split-workspace/hooks/usePersonRemoval';
 import { cn } from '@shared/utils/cn';
 import { SavedGroups } from './SavedGroups';
@@ -18,6 +19,7 @@ export function PeopleStep() {
     })),
   );
   const [peopleInput, setPeopleInput] = useState('');
+  const [confirmingRemoveAll, setConfirmingRemoveAll] = useState(false);
   const { leavingIds, startRemoval, finishRemoval } = usePersonRemoval(removePerson);
 
   const addTypedPeople = () => {
@@ -91,7 +93,7 @@ export function PeopleStep() {
               <SaveGroupForm />
               <button
                 type="button"
-                onClick={removeAllPeople}
+                onClick={() => setConfirmingRemoveAll(true)}
                 className="ml-auto min-h-11 rounded-xl px-3 text-sm font-medium text-outline transition-colors hover:bg-error-container/60 hover:text-error"
               >
                 Remove all
@@ -130,6 +132,21 @@ export function PeopleStep() {
             ))}
           </div>
         </section>
+      )}
+      {confirmingRemoveAll && (
+        <ConfirmDialog
+          title="Remove everyone?"
+          confirmLabel="Remove all"
+          tone="danger"
+          onCancel={() => setConfirmingRemoveAll(false)}
+          onConfirm={() => {
+            removeAllPeople();
+            setConfirmingRemoveAll(false);
+          }}
+        >
+          This removes everyone from the split, and what each of them had on every receipt. Saved
+          groups stay.
+        </ConfirmDialog>
       )}
     </div>
   );
