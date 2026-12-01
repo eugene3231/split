@@ -274,6 +274,31 @@ describe('receipt management', () => {
     ]);
   });
 
+  it('addReceipt starts in the currency of the open receipt, at the automatic rate', () => {
+    const firstId = useReceiptStore.getState().receipts[0].id;
+    useReceiptStore.getState().setReceiptCurrency(firstId, 'MYR');
+    useReceiptStore.getState().patchReceipt(firstId, { exchangeRateOverride: 0.31 });
+
+    useReceiptStore.getState().addReceipt();
+
+    const added = useReceiptStore.getState().receipts[1];
+    expect(added.currency).toBe('MYR');
+    expect(added.exchangeRateOverride).toBeNull();
+  });
+
+  it('addReceipt follows the open receipt, not the last one', () => {
+    const firstId = useReceiptStore.getState().receipts[0].id;
+    useReceiptStore.getState().setReceiptCurrency(firstId, 'MYR');
+    useReceiptStore.getState().addReceipt();
+    const second = useReceiptStore.getState().receipts[1];
+    useReceiptStore.getState().setReceiptCurrency(second.id, 'IDR');
+    useReceiptStore.getState().setActiveReceiptId(firstId);
+
+    useReceiptStore.getState().addReceipt();
+
+    expect(useReceiptStore.getState().receipts[2].currency).toBe('MYR');
+  });
+
   it('addReceipt skips a name a receipt was renamed to, whatever its case', () => {
     const firstId = useReceiptStore.getState().receipts[0].id;
     useReceiptStore.getState().renameReceipt(firstId, 'receipt 2');
