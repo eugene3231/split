@@ -19,6 +19,7 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
   const handleReceiptFileChange = (file: File | null) => {
     patchReceipt(activeReceiptId, { receiptFile: file });
     useScanStore.getState().clearScanFeedback(activeReceiptId);
+    useScanStore.getState().setPhotoState(activeReceiptId, undefined);
   };
 
   const handleScanReceipt = async () => {
@@ -26,6 +27,9 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
     const receipt = receipts.find((candidate) => candidate.id === activeReceiptId);
     if (!receipt) return;
     const scannedFile = receipt.receiptFile ?? null;
+    const { scanStateByReceipt, setPhotoState } = useScanStore.getState();
+    // A photo read once stays read, even if reading it again fails.
+    if (!scanStateByReceipt[receipt.id]?.photo) setPhotoState(receipt.id, 'sent');
 
     const payload = await scanReceipt({
       receiptId: activeReceiptId,
@@ -49,6 +53,10 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
     }
 
     const result = useReceiptStore.getState().applyReceiptScan({ receipt, people, payload });
+    if (result.kind === 'applied') {
+      useScanStore.getState().setPhotoState(receipt.id, 'read');
+      return;
+    }
     if (result.kind === 'removed') {
       useScanStore.getState().clearScanFeedback(receipt.id);
       return;

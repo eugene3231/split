@@ -5,6 +5,8 @@ export type ReceiptScanState = {
   isScanning: boolean;
   scanError: string | null;
   scanWarnings: string[];
+  /** How far the receipt's current photo has got. Left out until it is sent to be read. */
+  photo?: 'sent' | 'read';
   loadingMessage: string;
   loadingMessageIndex: number;
 };
@@ -39,6 +41,7 @@ type ScanStore = {
   scanStateByReceipt: Record<string, ReceiptScanState>;
   setScanError: (receiptId: string, scanError: string | null) => void;
   setScanWarnings: (receiptId: string, scanWarnings: string[]) => void;
+  setPhotoState: (receiptId: string, photo: ReceiptScanState['photo']) => void;
   clearScanFeedback: (receiptId: string) => void;
   startScan: (receiptId: string) => void;
   advanceLoadingMessage: () => void;
@@ -58,6 +61,11 @@ export const useScanStore = create<ScanStore>((set) => ({
   setScanWarnings: (receiptId, scanWarnings) =>
     set((state) => ({
       scanStateByReceipt: updateScanState(state.scanStateByReceipt, receiptId, { scanWarnings }),
+    })),
+
+  setPhotoState: (receiptId, photo) =>
+    set((state) => ({
+      scanStateByReceipt: updateScanState(state.scanStateByReceipt, receiptId, { photo }),
     })),
 
   clearScanFeedback: (receiptId) =>
