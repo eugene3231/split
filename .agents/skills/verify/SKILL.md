@@ -5,7 +5,7 @@ description: Drive the Split bill-splitting web app in a real Chromium the way a
 
 # Verify Split
 
-Split is a browser-only React app served by Vite. There is no backend. All state lives in `localStorage`, so every drive runs in a fresh browser context and starts from an empty split. The kit is one script, `.agents/skills/verify/scripts/verify.mjs`, plus journey files in `journeys/`. Run every command from the repo root. The skill lives in `.agents/skills/verify/` so any harness can read it. `.claude/skills/verify` is a symlink to it, so edit the `.agents/` copy.
+Split is a browser-only React app served by Vite. There is no backend. The split and saved groups live in `localStorage` and the Gemini key in `sessionStorage`, so every drive runs in a fresh browser context and starts from an empty split. The kit is one script, `.agents/skills/verify/scripts/verify.mjs`, plus journey files in `journeys/`. Run every command from the repo root. The skill lives in `.agents/skills/verify/` so any harness can read it. `.claude/skills/verify` is a symlink to it, so edit the `.agents/` copy.
 
 The feature map in [features/README.md](features/README.md) lists what users can do and how to drive each one. Read the matching feature file before you drive it.
 
@@ -53,6 +53,7 @@ Shipped journeys, all proven:
 - `separate-profiles` opens a second browser profile beside the first and proves each keeps its own saved split. Copy it for any flow with two people on two devices.
 - `scan-next-step` adds a photo with and without a key, checks that scanning is the card's one solid action and clear of the bottom bar at phone widths, and that the emphasis goes away after a successful scan.
 - `confirm-scan-replace` scans an untouched receipt, then checks that scanning over entered items asks first, sends nothing on cancel, and sends one request on confirm.
+- `reset-split` opens `Reset split` from the header menu on Items, checks that Cancel and Escape keep the split, and that confirming empties it, lands on People and survives a reload.
 
 To prove a change, write a journey that does what a user would do. A journey is a module whose default export receives:
 
