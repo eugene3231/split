@@ -28,7 +28,7 @@ Preconditions:
 - **Copy text.** Run `page.getByTestId('export-copy-text-btn').click()`, then read `navigator.clipboard.readText()` in the page. The run grants clipboard permissions.
 - **Save image.** Run `Promise.all([page.waitForEvent('download'), page.getByTestId('export-save-image-btn').click()])` and `download.saveAs(join(evidenceDir, ...))`. Read the saved PNG and compare it with the screen.
 - **Overview.** Run `page.getByRole('radio', { name: 'Overview' }).click()`. The table scrolls in `overview-table-scroll`, with the people row in `overview-pinned-people`.
-- **Detail.** Run `page.getByRole('radio', { name: 'Totals' }).click()` inside the `Show on each card` group.
+- **Detail.** Run `page.getByRole('radio', { name: 'Totals' }).click()` inside `getByRole('radiogroup', { name: 'Show on each card' })`. Radix gives every single-choice toggle this role.
 - **PayNow.** Choose the `PayNow` button on the grand total card and type a number such as `9123 4567`. The card shows `PayNow QR codes ready`.
 - **Wide list.** Run with `--viewport desktop`. The `person-total-<personId>` entries appear only there.
 - **Proof.** The `summary` ARIA snapshot, `clipboard.txt`, and the downloaded `export-*.png`.
