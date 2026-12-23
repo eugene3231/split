@@ -331,7 +331,7 @@ describe('SummaryStep', () => {
 
     render(<SummaryStep onAddReceipt={vi.fn()} onResetSplit={vi.fn()} />);
 
-    expect(screen.getByRole('group', { name: 'Currency' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Currency' })).toBeInTheDocument();
     expect(screen.queryByText(/12048\.\d/)).toBeNull();
     expect(screen.getAllByText(/1 SGD = 12,048 IDR/).length).toBeGreaterThan(1);
   });
@@ -462,7 +462,7 @@ describe('SummaryStep', () => {
     fireEvent.click(overviewToggle);
 
     expect(overviewToggle).toHaveAttribute('aria-checked', 'true');
-    expect(screen.queryByRole('group', { name: 'Show on each card' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Show on each card' })).toBeNull();
     const table = within(screen.getByRole('region', { name: 'Who had what' }));
     expect(table.getByRole('rowheader', { name: /Laksa/ })).toHaveTextContent('$10.00');
     expect(table.getByRole('rowheader', { name: /Owes/ })).toHaveTextContent('of $12.20');
@@ -475,7 +475,7 @@ describe('SummaryStep', () => {
     fireEvent.click(byPerson);
 
     expect(screen.queryByRole('region', { name: 'Who had what' })).toBeNull();
-    expect(screen.getByRole('group', { name: 'Show on each card' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Show on each card' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'PayNow' })).toBeInTheDocument();
   });
 
