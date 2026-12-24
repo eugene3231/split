@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Person, Receipt } from '@shared/types';
+import { SlipTotal } from './SlipTotal';
 import { formatMoneyAmount, getCurrencySymbol } from '@shared/logic/core/money';
 import { ReceiptNameField } from '@features/split-workspace/components/shared/ReceiptNameField';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
@@ -39,7 +40,7 @@ export function GrandTotalCard({
   return (
     <div
       data-testid="grand-total-card"
-      className="rounded-card bg-primary px-4 py-3.5 text-left text-on-primary sm:px-5 sm:py-4"
+      className="@container slip mb-2 px-4 pt-4 pb-3 text-left text-on-primary [--slip:var(--color-primary)] sm:px-6 sm:pt-5 sm:pb-4"
     >
       <div className="flex items-center justify-between gap-3">
         <span className="min-w-0 flex-1 text-sm font-semibold text-white/80">
@@ -70,15 +71,15 @@ export function GrandTotalCard({
           PayNow
         </button>
       </div>
-      <p className="mt-1 flex items-baseline gap-1">
-        <span className="text-lg font-semibold text-white/60">
+      <p className="mt-2 flex items-start gap-1.5">
+        <span className="double-height text-2xl leading-none text-white/70 md:text-3xl">
           {getCurrencySymbol(displayCurrency)}
         </span>
-        <span className="font-headline text-[2rem] leading-none font-bold tracking-tight text-white tabular-nums">
+        <SlipTotal className="text-white [--fit-inset:5.5rem] [--fit-size:4.5rem] md:[--fit-size:6rem]">
           {formatMoneyAmount(grandTotal, displayCurrency)}
-        </span>
+        </SlipTotal>
       </p>
-      <p className="mt-2 flex items-center gap-1.5 text-sm text-white/70">
+      <p className="mt-3 flex items-center gap-1.5 text-sm text-white/70">
         <span
           aria-hidden="true"
           className="material-symbols-outlined !text-base"

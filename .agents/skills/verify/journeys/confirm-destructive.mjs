@@ -2,11 +2,6 @@ export default async function confirmDestructive({ page, step, shot, storage, as
   const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
   const press = (locator) => (touch ? locator.tap() : locator.click());
   const dialog = page.getByRole('alertdialog');
-  const skipKeyDialog = () =>
-    page
-      .getByRole('dialog', { name: 'Gemini API key' })
-      .getByRole('button', { name: 'Skip' })
-      .click();
   const owners = async () => {
     const draft = (await storage())['split:receipt-draft:v1'];
     const names = Object.fromEntries(draft.people.map((person) => [person.id, person.name]));
@@ -32,11 +27,9 @@ export default async function confirmDestructive({ page, step, shot, storage, as
 
   await step('two receipts with one item each', async () => {
     await page.getByTestId('wizard-continue-btn').click();
-    await skipKeyDialog();
     await page.getByPlaceholder('Item name').last().fill('Laksa');
     await page.getByRole('textbox', { name: 'Price' }).last().fill('12.00');
     await press(page.getByTestId('receipt-add-receipt-btn'));
-    await skipKeyDialog();
     await page.getByPlaceholder('Item name').last().fill('Kopi');
     await page.getByRole('textbox', { name: 'Price' }).last().fill('3.00');
   });
@@ -75,7 +68,7 @@ export default async function confirmDestructive({ page, step, shot, storage, as
     );
     await press(page.getByRole('button', { name: 'Remove all' }));
     await dialog.getByRole('button', { name: 'Remove all' }).click();
-    await page.getByTestId('people-empty-state').waitFor();
+    await page.getByTestId('people-list').waitFor({ state: 'detached' });
     assert.deepEqual(await owners(), [['Laksa: '], ['Kopi: ']]);
   });
 }

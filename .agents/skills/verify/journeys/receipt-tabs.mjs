@@ -14,14 +14,8 @@ export default async function receiptTabs({ page, step, shot, aria, storage, ass
     (await storage())['split:receipt-draft:v1'].receipts.map(
       (receipt) => `${receipt.name}: ${receipt.items.map((item) => item.name).join('+')}`,
     );
-  const skipKeyDialog = () =>
-    page
-      .getByRole('dialog', { name: 'Gemini API key' })
-      .getByRole('button', { name: 'Skip' })
-      .click();
   const addReceipt = async (item) => {
     await press(page.getByTestId('receipt-add-receipt-btn'));
-    await skipKeyDialog();
     await page.getByPlaceholder('Item name').last().fill(item);
   };
 
@@ -29,7 +23,6 @@ export default async function receiptTabs({ page, step, shot, aria, storage, ass
     await page.getByTestId('people-input').fill('Dana, Eli');
     await page.getByTestId('people-add-btn').click();
     await page.getByTestId('wizard-continue-btn').click();
-    await skipKeyDialog();
     await page.getByPlaceholder('Item name').last().fill('Laksa');
     await addReceipt('Kopi');
     await addReceipt('Satay');

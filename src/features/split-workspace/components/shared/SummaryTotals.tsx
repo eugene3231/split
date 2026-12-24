@@ -72,7 +72,7 @@ export function SummaryTotals({ totals, charges, currency, onRemoveRounding, cla
       ))}
       <div className="flex items-baseline justify-between border-t border-dashed border-surface-container-highest pt-3">
         <span className="text-base font-semibold text-on-surface">Total</span>
-        <span className="font-headline text-2xl font-bold text-on-surface tabular-nums">
+        <span className="double-height text-[1.75rem] leading-none text-on-surface">
           {formatCurrencyFromCents(totals.totalCents, currency)}
         </span>
       </div>

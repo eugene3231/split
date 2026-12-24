@@ -16,13 +16,20 @@ import {
 } from '@features/split-workspace/summary/breakdown/breakdownFormat';
 import {
   canvasToBlob,
-  drawCardShell,
   drawPersonAvatar,
-  drawRoundedRect,
+  drawSlip,
   drawTitle,
   ellipsizeText,
+  loadHeadlineFont,
 } from '@features/split-workspace/summary/canvas/draw';
-import { FONT, INK, MUTED, PAGE, SUCCESS } from '@features/split-workspace/summary/canvas/theme';
+import {
+  FONT,
+  HEADLINE_FONT,
+  INK,
+  MUTED,
+  PAGE,
+  SUCCESS,
+} from '@features/split-workspace/summary/canvas/theme';
 import { chooseGridLayout } from '@features/split-workspace/summary/breakdown/gridLayout';
 import {
   CARD_PAD,
@@ -50,11 +57,11 @@ const RULE = '#e4e8ed';
 const DASHED_RULE = '#e0e4e9';
 
 const PAD = 48;
-const COLUMN_GAP = 24;
+const COLUMN_GAP = 32;
 const MAX_COLUMNS = 4;
 const TITLE_H = 96;
-const BAND_H = 112;
-const BAND_AFTER_GAP = 28;
+const BAND_H = 124;
+const BAND_AFTER_GAP = 40;
 const AVATAR_RADIUS = 24;
 
 // `PersonBreakdownCard.tsx` renders the same breakdown on screen. Where the two look
@@ -67,6 +74,7 @@ export async function generatePersonBreakdownImage({
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Unable to initialize canvas renderer.');
 
+  await loadHeadlineFont();
   const qrImages = await preloadQrImages(summaryBreakdown);
   const cards = summaryBreakdown.personBreakdowns.map((breakdown) => layoutCard(ctx, breakdown));
 
@@ -124,20 +132,18 @@ function drawGrandTotalBand(
   width: number,
   summaryBreakdown: SummaryBreakdown,
 ): void {
-  ctx.fillStyle = INK;
-  drawRoundedRect(ctx, PAD, y, width, BAND_H, 24);
-  ctx.fill();
+  drawSlip(ctx, PAD, y, width, BAND_H, INK);
 
   ctx.fillStyle = 'rgba(255,255,255,0.70)';
   ctx.font = `600 20px ${FONT}`;
   ctx.fillText(summaryBreakdown.totalLabel, PAD + CARD_PAD, y + 38);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = `800 48px ${FONT}`;
+  ctx.font = `700 condensed 72px ${HEADLINE_FONT}`;
   ctx.fillText(
     formatCurrencyFromCents(summaryBreakdown.totalCents, summaryBreakdown.currency),
     PAD + CARD_PAD,
-    y + 90,
+    y + 102,
   );
 
   // The same "Split across" line as the total card on screen.
@@ -149,7 +155,7 @@ function drawGrandTotalBand(
   ctx.fillText(
     `Split across ${peopleCount} ${peopleCount === 1 ? 'person' : 'people'}`,
     right,
-    y + 90,
+    y + 102,
   );
 
   // Image only: the cards on screen each keep their rate, but side by side in one image
@@ -172,7 +178,7 @@ function drawPersonCard(
   card: CardLayout,
   { x, y, height, qrImage }: CardPlacement,
 ): void {
-  drawCardShell(ctx, x, y, COLUMN_WIDTH, height);
+  drawSlip(ctx, x, y, COLUMN_WIDTH, height, '#ffffff');
 
   const innerX = x + CARD_PAD;
   drawPersonHeader(ctx, card.breakdown, innerX, y + CARD_PAD);
@@ -194,12 +200,12 @@ function drawPersonHeader(
   ctx.textAlign = 'right';
   ctx.fillStyle = MUTED;
   ctx.font = `500 18px ${FONT}`;
-  ctx.fillText(breakdown.headerLabel, right, y + 18);
+  ctx.fillText(breakdown.headerLabel, right, y + 10);
   const labelWidth = ctx.measureText(breakdown.headerLabel).width;
 
   ctx.fillStyle = INK;
-  ctx.font = `700 36px ${FONT}`;
-  ctx.fillText(total, right, y + 56);
+  ctx.font = `700 condensed 60px ${HEADLINE_FONT}`;
+  ctx.fillText(total, right, y + 62);
   const totalWidth = ctx.measureText(total).width;
 
   let conversionWidth = 0;
@@ -208,7 +214,7 @@ function drawPersonHeader(
     const conversion = formatConversionAmount(breakdown.conversion);
     ctx.fillStyle = MUTED;
     ctx.font = `500 22px ${FONT}`;
-    ctx.fillText(conversion, right, y + 56 + HEADER_CONVERSION_H);
+    ctx.fillText(conversion, right, y + 62 + HEADER_CONVERSION_H);
     conversionWidth = ctx.measureText(conversion).width;
   }
   ctx.textAlign = 'left';

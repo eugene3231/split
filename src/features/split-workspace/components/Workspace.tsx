@@ -6,17 +6,24 @@ import {
 } from '@features/split-workspace/stores/receiptStore';
 import { useSplits } from '@features/split-workspace/hooks/useSplits';
 import { useWizard } from '@features/split-workspace/hooks/useWizard';
+import { useFlood } from '@features/split-workspace/hooks/useFlood';
 import { useSlideDirection } from '@features/split-workspace/hooks/useSlideDirection';
 import { useReceiptSplitterController } from '@features/split-workspace/hooks/useReceiptSplitterController';
 import { useAllAssignedMoment } from '@features/split-workspace/hooks/useAllAssignedMoment';
 import { countItems, countItemsLeft, shortName } from '@features/split-workspace/logic/claim';
-import { computeReceiptTotals } from '@features/split-workspace/logic/reconciliation';
+import { resolveGround } from '@features/split-workspace/logic/ground';
+import {
+  computeReceiptTotals,
+  resolveReconciliation,
+} from '@features/split-workspace/logic/reconciliation';
 import { TopAppBar } from '@features/split-workspace/components/TopAppBar';
 import { WorkspaceMenu } from '@features/split-workspace/components/WorkspaceMenu';
 import { BottomNav, BottomNavStatus } from '@features/split-workspace/components/BottomNav';
 import { AppFooter } from '@features/split-workspace/components/AppFooter';
 import { PersonAvatar } from '@features/split-workspace/components/shared/PersonAvatar';
+import { FloodLayer } from '@features/split-workspace/components/shared/FloodLayer';
 import { SlideIn } from '@features/split-workspace/components/shared/SlideIn';
+import { useTapOrigin } from '@features/split-workspace/components/shared/tapOrigin';
 import { ClaimStatusReel } from '@features/split-workspace/components/ClaimStatusReel';
 import { CountUpAmount } from '@features/split-workspace/components/shared/CountUpAmount';
 import { PeopleStep } from '@features/split-workspace/components/steps/PeopleStep/PeopleStep';
@@ -31,6 +38,7 @@ import { WIZARD_STEPS, type AssignMode, type WizardStep } from '@features/split-
 
 export function Workspace() {
   useReceiptSplitterController();
+  useTapOrigin();
   const [finalActionSlot, setFinalActionSlot] = useState<HTMLDivElement | null>(null);
 
   const { people, receipts } = useReceiptStore(
@@ -59,8 +67,11 @@ export function Workspace() {
     cancelSplitLeftovers,
   } = useWizard(activeReceipt.items, people, receipts);
 
-  const activePerson = people.find((person) => person.id === activePersonId);
+  const activePersonIndex = people.findIndex((person) => person.id === activePersonId);
+  const activePerson = activePersonIndex < 0 ? undefined : people[activePersonIndex];
   const stepDirection = useSlideDirection(WIZARD_STEPS.indexOf(activeStep));
+
+  const flood = useFlood(resolveGround({ activeStep, assignMode, activePersonIndex }));
 
   const withScrollToTop =
     <Args extends unknown[]>(action: (...args: Args) => void) =>
@@ -71,10 +82,12 @@ export function Workspace() {
 
   return (
     <div
-      className="flex min-h-dvh flex-col overflow-x-clip bg-surface font-body text-on-surface"
+      className="isolate flex min-h-dvh flex-col overflow-x-clip bg-surface font-body text-on-surface"
       data-testid="workspace"
     >
+      <FloodLayer flood={flood} className="fixed" />
       <TopAppBar
+        background={<FloodLayer flood={flood} className="absolute" />}
         activeStep={activeStep}
         stepReachability={stepReachability}
         onStepSelect={withScrollToTop(handleStepSelect)}
@@ -88,7 +101,9 @@ export function Workspace() {
 
       <main className="mx-auto w-full max-w-7xl flex-grow px-6 pt-4 pb-6 md:px-8 md:pt-10 md:pb-10">
         <SlideIn key={activeStep} direction={stepDirection} data-testid="wizard-step-panel">
-          {activeStep === 'people' && <PeopleStep />}
+          {activeStep === 'people' && (
+            <PeopleStep onLoadWorkspace={withScrollToTop(handleLoadWorkspace)} />
+          )}
 
           {activeStep === 'receipt' && <ReceiptStep onAddReceipt={handleAddReceipt} />}
 
@@ -127,12 +142,13 @@ export function Workspace() {
             assignMode={assignMode}
             activePerson={activePerson}
             activePersonName={activePerson ? shortName(activePerson, people) : ''}
-            activePersonIndex={people.findIndex((person) => person.id === activePersonId)}
+            activePersonIndex={activePersonIndex}
             activePersonTotalCents={
               activePerson ? totals.split.byPerson[activePerson.id].totalCents : 0
             }
             totalsCurrency={totals.currency}
             receiptTotalCents={computeReceiptTotals(activeReceipt, people).totalCents}
+            mismatchCents={resolveReconciliation(activeReceipt, people).cents ?? 0}
             receiptCurrency={activeReceipt.currency}
             peopleCount={people.length}
           />
@@ -164,6 +180,8 @@ interface WorkspaceNavStatusProps {
   activePersonTotalCents: number;
   totalsCurrency: CurrencyCode;
   receiptTotalCents: number;
+  /** How far the open receipt is from its printed total, either way. */
+  mismatchCents: number;
   receiptCurrency: CurrencyCode;
   peopleCount: number;
 }
@@ -179,6 +197,7 @@ function WorkspaceNavStatus({
   activePersonTotalCents,
   totalsCurrency,
   receiptTotalCents,
+  mismatchCents,
   receiptCurrency,
   peopleCount,
 }: WorkspaceNavStatusProps) {
@@ -206,6 +225,7 @@ function WorkspaceNavStatus({
         label={`${activePersonName} owes`}
         value={
           <CountUpAmount
+            key={activePerson.id}
             cents={activePersonTotalCents}
             currency={totalsCurrency}
             // Room for a rupiah amount beside the button on a 320px phone.
@@ -213,6 +233,19 @@ function WorkspaceNavStatus({
           />
         }
         complete={justFinished}
+      />
+    );
+  }
+
+  if (activeStep === 'receipt' && receiptTotalCents > 0 && mismatchCents !== 0) {
+    return (
+      <BottomNavStatus
+        label="Mismatch"
+        value={
+          <span className="text-error-container">
+            {formatCurrencyFromCents(Math.abs(mismatchCents), receiptCurrency)}
+          </span>
+        }
       />
     );
   }

@@ -28,7 +28,7 @@ export function ChargeToggle({ label, value, onChange, currency }: Props) {
   return (
     <div>
       <div className="flex min-h-12 items-center gap-2 sm:gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <Switch.Root
             aria-label={label}
             checked={isEnabled}
@@ -39,7 +39,7 @@ export function ChargeToggle({ label, value, onChange, currency }: Props) {
           </Switch.Root>
           <span
             className={cn(
-              'min-w-0 flex-1 text-sm leading-tight font-semibold whitespace-nowrap',
+              'min-w-0 flex-1 text-sm leading-tight font-semibold',
               isEnabled ? 'text-on-surface' : 'text-on-surface-variant',
             )}
           >

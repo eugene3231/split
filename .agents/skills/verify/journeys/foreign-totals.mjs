@@ -14,11 +14,6 @@ export default async function foreignTotals({ page, step, aria, save, assert, ev
     );
     await page.getByTestId('wizard-continue-btn').click();
   };
-  const skipGeminiKey = () =>
-    page
-      .getByRole('dialog', { name: 'Gemini API key' })
-      .getByRole('button', { name: 'Skip' })
-      .click();
   const saveImage = async (name) => {
     const [download] = await Promise.all([
       page.waitForEvent('download'),
@@ -37,12 +32,10 @@ export default async function foreignTotals({ page, step, aria, save, assert, ev
     await page.getByTestId('people-input').fill('Dana, Eli');
     await page.getByTestId('people-add-btn').click();
     await continueTo('');
-    await skipGeminiKey();
   });
 
   await step('leave Receipt 1 blank and bill Receipt 2 in MYR', async () => {
     await page.getByTestId('receipt-add-receipt-btn').click();
-    await skipGeminiKey();
     await page.getByRole('combobox', { name: 'Receipt currency' }).selectOption('MYR');
     await page.getByPlaceholder('Item name').last().fill('Nasi Lemak');
     await page.getByRole('textbox', { name: 'Price' }).last().fill('16');

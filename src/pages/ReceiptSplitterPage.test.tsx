@@ -144,7 +144,7 @@ describe('ReceiptSplitterPage integration', () => {
     it('renders the people step as the initial step with continue disabled', () => {
       render(<ReceiptSplitterPage />);
       expect(screen.getByTestId('workspace')).toBeInTheDocument();
-      expect(screen.getByTestId('people-empty-state')).toBeInTheDocument();
+      expect(screen.queryByTestId('people-list')).not.toBeInTheDocument();
       expect(screen.getByTestId('wizard-continue-btn')).toBeDisabled();
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     });
@@ -158,7 +158,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       addPeople('Alice, Bob');
       expect(screen.getByTestId('people-list')).toBeInTheDocument();
-      expect(screen.queryByTestId('people-empty-state')).not.toBeInTheDocument();
       expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled();
     });
 
@@ -170,7 +169,7 @@ describe('ReceiptSplitterPage integration', () => {
       expect(chips).toHaveLength(3);
     });
 
-    it('removes a person when their chip is clicked', () => {
+    it('removes a person with the button beside their name', () => {
       render(<ReceiptSplitterPage />);
       addPeople('Alice, Bob');
       expect(screen.getByTestId('people-list').querySelectorAll('button')).toHaveLength(2);
@@ -178,12 +177,11 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.getByTestId('people-list').querySelectorAll('button')).toHaveLength(1);
     });
 
-    it('removing all people shows the empty state and disables continue', () => {
+    it('removing the last person takes the list away and disables continue', () => {
       render(<ReceiptSplitterPage />);
       addPeople('Alice');
-      expect(screen.queryByTestId('people-empty-state')).not.toBeInTheDocument();
       fireEvent.click(screen.getByTestId('people-list').querySelector('button')!);
-      expect(screen.getByTestId('people-empty-state')).toBeInTheDocument();
+      expect(screen.queryByTestId('people-list')).not.toBeInTheDocument();
       expect(screen.getByTestId('wizard-continue-btn')).toBeDisabled();
     });
 
@@ -942,34 +940,89 @@ describe('ReceiptSplitterPage integration', () => {
     });
   });
 
+  describe('Amounts in the bottom bar', () => {
+    it('switches straight to the next person’s amount, without counting from the last one’s', async () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      try {
+        seedDraft({
+          receipts: [
+            makeReceipt({
+              id: 'r1',
+              items: [
+                {
+                  id: 'i1',
+                  name: 'Laksa',
+                  amountInput: '10.00',
+                  discountPercentInput: '',
+                  assignment: equalShares(['p1']),
+                },
+              ],
+            }),
+          ],
+        });
+        render(<ReceiptSplitterPage />);
+        await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
+        clickContinue();
+        clickContinue();
+        const status = screen.getByTestId('wizard-status');
+        expect(status).toHaveTextContent('Alice owes');
+
+        clickContinue();
+
+        expect(status).toHaveTextContent('Bob owes$0.00');
+        expect(status.querySelector('[data-counting]')).toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
+  describe('Printed total in the bottom bar', () => {
+    it('shows how far off the items are until they match', async () => {
+      seedDraft({
+        receipts: [makeReceipt({ id: 'r1', receiptTotalInput: '10.40' })],
+      });
+      render(<ReceiptSplitterPage />);
+      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
+      clickContinue();
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent('Mismatch$0.40');
+      expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled();
+
+      fireEvent.click(screen.getByTestId('add-rounding-reconcile-btn'));
+
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent('Receipt total$10.40');
+    });
+  });
+
   describe('GeminiApiKeyModal', () => {
     beforeEach(() => {
       useGeminiStore.setState({ geminiApiKeyInput: '' });
     });
 
-    it('shows the modal when navigating from people to receipt without an API key', async () => {
-      seedDraft({});
+    // A receipt with nothing on it yet, so the scan card is at full size and offers the key.
+    async function openKeyDialog() {
+      seedDraft({ receipts: [makeReceipt({ id: 'r1', items: [] })] });
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
       clickContinue();
+      expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Add key' }));
+    }
+
+    it('opens from the scan card, and never by itself', async () => {
+      await openKeyDialog();
       expect(screen.getByLabelText('API key')).toBeInTheDocument();
     });
 
-    it('skip closes the modal without saving a key', async () => {
-      seedDraft({});
-      render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
-      fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    it('Not now closes the modal without saving a key', async () => {
+      await openKeyDialog();
+      fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
       expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
       expect(useGeminiStore.getState().geminiApiKeyInput).toBe('');
     });
 
     it('saving a key closes the modal and persists the value in the store', async () => {
-      seedDraft({});
-      render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
+      await openKeyDialog();
       fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'my-gemini-key' } });
       fireEvent.click(screen.getByRole('button', { name: /Save/i }));
       expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
@@ -978,14 +1031,15 @@ describe('ReceiptSplitterPage integration', () => {
 
     it('shows the current Gemini model and saves model selection changes', async () => {
       useGeminiStore.setState({ geminiApiKeyInput: '', geminiModel: GEMINI_MODELS[1] });
-      seedDraft({});
-      render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
+      await openKeyDialog();
 
-      expect(screen.getByLabelText(/Model/i)).toHaveValue(GEMINI_MODELS[1]);
+      expect(screen.getByRole('combobox', { name: 'Model', hidden: true })).toHaveValue(
+        GEMINI_MODELS[1],
+      );
 
-      fireEvent.change(screen.getByLabelText(/Model/i), { target: { value: GEMINI_MODELS[3] } });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Model', hidden: true }), {
+        target: { value: GEMINI_MODELS[3] },
+      });
       fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'my-gemini-key' } });
       fireEvent.click(screen.getByRole('button', { name: /Save/i }));
 
@@ -993,15 +1047,6 @@ describe('ReceiptSplitterPage integration', () => {
       expect(window.localStorage.getItem(LOCAL_STORAGE_OCR_SETTINGS_KEY)).toContain(
         GEMINI_MODELS[3],
       );
-    });
-
-    it('does not show the modal when an API key is already set', async () => {
-      useGeminiStore.setState({ geminiApiKeyInput: 'existing-key' });
-      seedDraft({});
-      render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
-      expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
     });
   });
 
@@ -1021,10 +1066,10 @@ describe('ReceiptSplitterPage integration', () => {
       clickBack(); // → receipt
       clickBack(); // → people
 
-      fireEvent.click(screen.getByTestId('person-chip-p1'));
-      fireEvent.click(screen.getByTestId('person-chip-p2'));
+      fireEvent.click(screen.getByTestId('remove-person-p1'));
+      fireEvent.click(screen.getByTestId('remove-person-p2'));
 
-      expect(screen.getByTestId('people-empty-state')).toBeInTheDocument();
+      expect(screen.queryByTestId('people-list')).not.toBeInTheDocument();
       expect(screen.getByTestId('wizard-continue-btn')).toBeDisabled();
     });
 
@@ -1190,7 +1235,7 @@ it('completes a person removal when navigating away before the exit finishes', (
     addPeople('Alice, Bob');
     const alice = useReceiptStore.getState().people.find((person) => person.name === 'Alice');
     if (!alice) throw new Error('Alice was not added');
-    fireEvent.click(screen.getByTestId(`person-chip-${alice.id}`));
+    fireEvent.click(screen.getByTestId(`remove-person-${alice.id}`));
     clickContinue();
     clickBack();
     expect(useReceiptStore.getState().people.map((person) => person.name)).toEqual(['Bob']);

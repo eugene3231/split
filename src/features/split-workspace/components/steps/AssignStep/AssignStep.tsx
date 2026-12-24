@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { useShallow } from 'zustand/shallow';
 import { applyAssignmentCommand } from '@features/split-workspace/logic/assignmentInteraction';
 import type { AssignmentCommand } from '@features/split-workspace/logic/assignmentInteraction';
@@ -15,6 +16,7 @@ import type { AssignMode } from '@features/split-workspace/types';
 import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
 import { SlideIn } from '@features/split-workspace/components/shared/SlideIn';
 import { SegmentedToggle } from '@features/split-workspace/components/shared/SegmentedToggle';
+import { personColor } from '@shared/utils/personColors';
 import { ClaimPeopleRail } from './ClaimPeopleRail';
 import { ItemClaimList } from './ItemClaimList';
 import { PersonClaimList } from './PersonClaimList';
@@ -93,7 +95,7 @@ export function AssignStep({ mode, onModeChange, activePersonId, onSelectPerson 
   return (
     <>
       {/* The header spans the page, so the People panel starts level with the first receipt. */}
-      <header className="mb-4 md:mb-6">
+      <header className="mb-5 md:mb-8">
         <SegmentedToggle
           label="Assign items"
           options={MODE_OPTIONS}
@@ -106,7 +108,7 @@ export function AssignStep({ mode, onModeChange, activePersonId, onSelectPerson 
           onSelect={onSelectPerson}
           layout="row"
           currency={view.totalsCurrency}
-          className="-mx-6 overflow-x-auto mask-r-from-[calc(100%-4rem)] px-6 py-1 md:-mx-8 md:px-8 xl:hidden"
+          className="-mx-6 fade-more-right overflow-x-auto px-6 py-1 md:-mx-8 md:px-8 xl:hidden"
         />
         <SlideIn key={content.key} direction={direction} className="mt-5 xl:mt-0">
           <StepHeader title={content.title} description={content.description} />
@@ -114,7 +116,17 @@ export function AssignStep({ mode, onModeChange, activePersonId, onSelectPerson 
       </header>
 
       <div className="xl:grid xl:grid-cols-12 xl:gap-8">
-        <SlideIn key={view.mode} direction={direction} className="min-w-0 space-y-4 xl:col-span-8">
+        {/* Ticks and tints on the receipts take the active person's colour. */}
+        <SlideIn
+          key={view.mode}
+          direction={direction}
+          className="min-w-0 space-y-7 pb-2 xl:col-span-8"
+          style={
+            view.mode === 'person' && view.activePerson
+              ? ({ '--color-primary': personColor(view.activePerson.colorIndex) } as CSSProperties)
+              : undefined
+          }
+        >
           {content.list}
         </SlideIn>
 

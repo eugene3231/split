@@ -18,6 +18,7 @@ export function GlobalChargesPanel({ receipt }: Props) {
   const people = useReceiptStore((state) => state.people);
   const patchReceipt = useReceiptStore((state) => state.patchReceipt);
   const { id, discount, serviceCharge, gst, currency } = receipt;
+  const hasPrintedTotal = receipt.receiptTotalInput.trim() !== '';
 
   // Below xl the card spans the page, so the switches and the totals sit side by side.
   return (
@@ -34,7 +35,7 @@ export function GlobalChargesPanel({ receipt }: Props) {
 
       <div className="space-y-2">
         <ChargeToggle
-          label="Global Discount"
+          label="Bill discount"
           value={discount}
           onChange={(next) => patchReceipt(id, { discount: next })}
           currency={currency}
@@ -53,24 +54,28 @@ export function GlobalChargesPanel({ receipt }: Props) {
         />
       </div>
 
-      <SummaryTotals
-        totals={computeReceiptTotals(receipt, people)}
-        charges={receipt}
-        currency={currency}
-        onRemoveRounding={() => patchReceipt(id, { roundingInput: '' })}
-        className="mt-4 mb-5 border-t border-surface-container-high pt-4 md:max-xl:my-0 md:max-xl:self-start md:max-xl:border-t-0 md:max-xl:pt-3"
-      />
-
-      <div className="space-y-3 border-t border-surface-container-high pt-5 md:max-xl:col-span-2 md:max-xl:mt-5 md:max-xl:grid md:max-xl:grid-cols-2 md:max-xl:items-end md:max-xl:space-y-0 md:max-xl:gap-x-10">
-        <div>
-          <label htmlFor="receipt-total-new" className="block section-label">
+      <div className="mt-4 space-y-3 border-t border-surface-container-high pt-4 md:max-xl:mt-0 md:max-xl:border-t-0 md:max-xl:pt-3">
+        <SummaryTotals
+          totals={computeReceiptTotals(receipt, people)}
+          charges={receipt}
+          currency={currency}
+          onRemoveRounding={() => patchReceipt(id, { roundingInput: '' })}
+        />
+        {/* Under the total and on its right edge, so the two amounts can be compared at a glance. */}
+        <div className="flex items-center justify-between gap-3">
+          <label
+            htmlFor="receipt-total-new"
+            className="min-w-0 text-base leading-tight font-semibold text-on-surface"
+          >
             Printed total
+            {!hasPrintedTotal && (
+              <span className="mt-0.5 block text-xs font-normal text-on-surface-variant">
+                From the receipt, to check the items against.
+              </span>
+            )}
           </label>
-          <p className="mb-2 text-xs text-on-surface-variant">
-            The total on the receipt, to check the items against.
-          </p>
-          <div className="flex h-12 items-center gap-2 field px-4">
-            <span className="text-on-surface-variant">{getCurrencySymbol(currency)}</span>
+          <div className="-mr-2.5 flex h-11 w-36 shrink-0 items-center gap-1 field px-2.5">
+            <span className="text-sm text-on-surface-variant">{getCurrencySymbol(currency)}</span>
             <FormattedNumberInput
               id="receipt-total-new"
               data-testid="receipt-total-input"
@@ -78,7 +83,7 @@ export function GlobalChargesPanel({ receipt }: Props) {
               format={(input) => formatMoneyInput(input, currency)}
               onValueChange={(value) => patchReceipt(id, { receiptTotalInput: value })}
               placeholder={formatMoneyAmount(0, currency)}
-              className="min-w-0 flex-1 border-none bg-transparent font-headline text-xl font-bold text-on-surface tabular-nums outline-none placeholder:text-outline"
+              className="w-full min-w-0 flex-1 border-none bg-transparent text-right double-height text-xl text-on-surface outline-none placeholder:text-outline"
             />
           </div>
         </div>

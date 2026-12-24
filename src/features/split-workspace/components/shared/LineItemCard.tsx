@@ -7,6 +7,7 @@ import {
   formatPercentInput,
   getCurrencySymbol,
 } from '@shared/logic/core/money';
+import { cn } from '@shared/utils/cn';
 import { FormattedNumberInput } from '@features/split-workspace/components/shared/FormattedNumberInput';
 
 interface Props {
@@ -21,6 +22,7 @@ export function LineItemCard({ item, discount, currency, onUpdate, onRemove }: P
   const formatPrice = (input: string) => formatMoneyInput(input, currency);
   const priceWidth = Math.max(formatPrice(item.amountInput).length, item.amountInput.length);
   const [showDiscount, setShowDiscount] = useState(!!item.discountPercentInput);
+  const [wasUsed, setWasUsed] = useState(false);
   const discountInputRef = useRef<HTMLInputElement>(null);
 
   const handleShowDiscount = () => {
@@ -35,10 +37,14 @@ export function LineItemCard({ item, discount, currency, onUpdate, onRemove }: P
 
   const discountVisible = showDiscount || !!item.discountPercentInput;
 
-  // On wide screens with a pointer, "+ Discount" waits in the item's own row until the row is
-  // hovered or focused, so each item stays one line. Elsewhere it sits on a second line.
+  // "+ Discount" waits until its row is used, so an item stays one line. On wide screens with a
+  // pointer it has a place in that line. Elsewhere it opens a second line, which then stays: closing
+  // it on blur would move the next button out from under the tap that caused the blur.
   return (
-    <li className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-4 py-2.5 md:px-5 md:[@media(hover:hover)]:grid-cols-[minmax(0,1fr)_auto_auto]">
+    <li
+      onFocus={() => setWasUsed(true)}
+      className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-2 pr-2 pl-4 md:px-5 md:[@media(hover:hover)]:grid-cols-[minmax(0,1fr)_auto_auto]"
+    >
       <input
         type="text"
         value={item.name}
@@ -47,7 +53,7 @@ export function LineItemCard({ item, discount, currency, onUpdate, onRemove }: P
         className="col-start-1 row-start-1 w-full min-w-0 border-none bg-transparent p-0 text-base font-medium text-on-surface outline-none placeholder:text-outline focus:ring-0"
       />
       <div className="col-start-2 row-start-1 flex items-center gap-1 md:[@media(hover:hover)]:col-start-3">
-        <div className="flex h-9 min-w-24 items-center justify-between gap-1 field px-2.5">
+        <div className="flex h-10 min-w-24 items-center justify-between gap-1 field px-2.5">
           <span className="text-sm text-on-surface-variant">{getCurrencySymbol(currency)}</span>
           <FormattedNumberInput
             aria-label="Price"
@@ -93,7 +99,10 @@ export function LineItemCard({ item, discount, currency, onUpdate, onRemove }: P
         <button
           type="button"
           onClick={handleShowDiscount}
-          className="col-start-1 row-start-2 -ml-1 flex items-center gap-0.5 justify-self-start rounded-md px-1 py-0.5 text-xs font-medium text-outline transition-[color,opacity] group-focus-within:opacity-100 group-hover:opacity-100 hover:text-on-surface focus-visible:opacity-100 md:[@media(hover:hover)]:col-start-2 md:[@media(hover:hover)]:row-start-1 md:[@media(hover:hover)]:opacity-0"
+          className={cn(
+            'col-start-1 row-start-2 -ml-1 min-h-8 items-center gap-0.5 justify-self-start rounded-md px-1 py-0.5 text-xs font-medium text-on-surface-variant transition-[color,opacity] group-focus-within:opacity-100 group-hover:opacity-100 hover:text-on-surface focus-visible:opacity-100 motion-safe:max-md:animate-fade-in md:[@media(hover:hover)]:col-start-2 md:[@media(hover:hover)]:row-start-1 md:[@media(hover:hover)]:flex md:[@media(hover:hover)]:opacity-0',
+            wasUsed ? 'flex' : 'hidden',
+          )}
         >
           <span aria-hidden="true" className="material-symbols-outlined text-sm!">
             add
@@ -125,7 +134,7 @@ function RemoveButton({ label, onClick }: RemoveButtonProps) {
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="flex h-8 w-8 items-center justify-center rounded-lg text-outline transition-colors hover:bg-error-container/50 hover:text-error focus-visible:text-error focus-visible:ring-2 focus-visible:ring-error/30 focus-visible:outline-none"
+      className="flex size-9 items-center justify-center rounded-lg text-outline transition-colors hover:bg-error-container/50 hover:text-error focus-visible:text-error focus-visible:ring-2 focus-visible:ring-error/30 focus-visible:outline-none"
     >
       <span aria-hidden="true" className="material-symbols-outlined text-lg!">
         close

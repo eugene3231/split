@@ -19,7 +19,6 @@ export function SummaryModeToggle({ mode, onModeChange }: Props) {
       options={MODES}
       value={mode}
       onValueChange={onModeChange}
-      className="grid w-full sm:inline-grid sm:w-auto"
     />
   );
 }

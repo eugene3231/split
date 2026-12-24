@@ -267,13 +267,19 @@ function describePreset(definition: PresetDefinition): string {
     .join(' · ');
 }
 
+function toPresetWorkspace(definition: PresetDefinition): PresetWorkspace {
+  return {
+    id: definition.id,
+    label: definition.label,
+    description: describePreset(definition),
+    build: () => buildPresetDraft(definition),
+  };
+}
+
+/** The sample the first screen offers someone new. */
+export const LUNCH_FOR_THREE_WORKSPACE = toPresetWorkspace(LUNCH_FOR_THREE);
+
 export const PRESET_WORKSPACES: PresetWorkspace[] = [
-  LUNCH_FOR_THREE,
-  DINNER_FOR_TWELVE,
-  BALI_TRIP_FOR_FIVE,
-].map((definition) => ({
-  id: definition.id,
-  label: definition.label,
-  description: describePreset(definition),
-  build: () => buildPresetDraft(definition),
-}));
+  LUNCH_FOR_THREE_WORKSPACE,
+  ...[DINNER_FOR_TWELVE, BALI_TRIP_FOR_FIVE].map(toPresetWorkspace),
+];
