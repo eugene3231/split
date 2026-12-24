@@ -116,9 +116,9 @@ describe('useReceiptImport', () => {
     const { receipts } = useReceiptStore.getState();
     expect(receipts).toHaveLength(1);
     expect(receipts[0].items.map((item) => item.name)).toEqual([
-      'Chicken Rice',
-      'Iced Lemon Tea',
+      'Avocado Toast',
       'Pasta Alfredo',
+      'Butter Croissant',
       'Truffle Fries',
     ]);
     expect(useScanStore.getState().scanStateByReceipt.r1?.isScanning ?? false).toBe(false);

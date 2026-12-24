@@ -27,7 +27,7 @@ This directory is the maintained source for verifying what a Split user can do. 
 
 | Id                   | Label           | People              | Receipts                                      |
 | -------------------- | --------------- | ------------------- | --------------------------------------------- |
-| `lunch-for-three`    | Lunch for 3     | Alice, Bob, Charlie | 1, 4 items, 10% service, 9% GST, total $47.48 |
+| `lunch-for-three`    | Lunch for 3     | Alice, Bob, Charlie | 1, 4 items, 10% service, 9% GST, total $61.15 |
 | `dinner-for-twelve`  | Dinner for 12   | 12                  | 1                                             |
 | `bali-trip-for-five` | Bali trip for 5 | 5                   | 3, all in IDR                                 |
 
