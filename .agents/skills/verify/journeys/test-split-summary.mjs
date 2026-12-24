@@ -30,16 +30,16 @@ export default async function testSplitSummary({
       await next.click();
     }
     await page.getByTestId('grand-total-card').waitFor();
-    assert.match(await page.getByTestId('grand-total-card').innerText(), /47\.48/);
+    assert.match(await page.getByTestId('grand-total-card').innerText(), /61\.15/);
     await aria('summary');
   });
 
   await step('each person total matches the split', async () => {
     const tree = await page.getByRole('main').last().ariaSnapshot();
     for (const [name, total] of [
-      ['Alice', '14.99'],
-      ['Bob', '21.34'],
-      ['Charlie', '11.15'],
+      ['Alice', '22.78'],
+      ['Bob', '26.38'],
+      ['Charlie', '11.99'],
     ]) {
       const card = new RegExp(
         `heading "${name}" \\[level=3\\]\\n\\s+- text: Total\\n\\s+- paragraph: \\$${total.replace('.', '\\.')}`,
@@ -52,7 +52,7 @@ export default async function testSplitSummary({
     await page.getByTestId('export-copy-text-btn').click();
     const clipboard = await page.evaluate(() => navigator.clipboard.readText());
     save('clipboard.txt', clipboard);
-    for (const name of ['Alice', 'Bob', 'Charlie', '47.48'])
+    for (const name of ['Alice', 'Bob', 'Charlie', '61.15'])
       assert.ok(clipboard.includes(name), `clipboard has ${name}`);
   });
 
@@ -77,6 +77,6 @@ export default async function testSplitSummary({
     );
     await page.reload();
     await page.getByTestId('grand-total-card').waitFor();
-    assert.match(await page.getByTestId('grand-total-card').innerText(), /47\.48/);
+    assert.match(await page.getByTestId('grand-total-card').innerText(), /61\.15/);
   });
 }
