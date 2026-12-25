@@ -26,6 +26,7 @@ export const SECTION_RULE_H = 18;
 const ITEM_H = 38;
 export const ITEM_WRAP_H = 28;
 const ITEM_MAX_LINES = 2;
+const ITEM_NOTE_H = 24;
 const RULE_H = 14;
 const CHARGE_H = 34;
 const EMPTY_H = 40;
@@ -139,7 +140,9 @@ function layoutSection(
 function rowHeight(ctx: CanvasRenderingContext2D, row: BreakdownRow): number {
   switch (row.kind) {
     case 'item':
-      return ITEM_H + (itemLabelLines(ctx, row).length - 1) * ITEM_WRAP_H;
+      return (
+        ITEM_H + (itemLabelLines(ctx, row).length - 1) * ITEM_WRAP_H + (row.note ? ITEM_NOTE_H : 0)
+      );
     case 'rule':
       return RULE_H;
     case 'charge':
