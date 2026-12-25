@@ -73,7 +73,7 @@ export default defineConfig({
         '**/canvas/draw.ts',
         '**/types.ts',
         '**/constants.ts',
-        '**/testHelpers.ts',
+        'src/tests/**',
         'src/main.tsx',
       ],
       thresholds: {
