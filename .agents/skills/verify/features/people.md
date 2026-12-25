@@ -12,7 +12,7 @@ The People step is where a user lists everyone sharing the bill. They can add se
 ## How to get to it (user POV)
 
 - From a receipt with a priced item, choose `Add people` in the bottom bar. With people already listed, that button reads `Who had what` and goes straight to Items.
-- From Items or the summary, choose `Back` in the bottom bar, or `Step 2: People` in the step nav. The step is titled "Who's splitting the bill?".
+- From Items, choose `Back` in the bottom bar. From any later step, choose `Step 2: People` in the step nav. The step is titled "Who's splitting the bill?".
 
 ## Driving it with verify.mjs
 
