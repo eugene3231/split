@@ -595,6 +595,12 @@ describe('a treated item', () => {
     expect(resolveClaimContinue('person', allTreats, people, 'p1').kind).toBe('see-summary');
   });
 
+  it('still goes to the next person when nothing has a price', () => {
+    const unpriced = [makeReceipt('r1', [makeItem('wine', '')])];
+
+    expect(resolveClaimContinue('person', unpriced, people, 'p1').label).toBe('Next: Mei');
+  });
+
   it('cannot be offered by someone splitting alone', () => {
     const alone = resolveClaimView({
       receipts: [makeReceipt('r1', [makeItem('rice', '4.00', equalShares(['p1']))])],

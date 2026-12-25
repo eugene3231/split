@@ -319,7 +319,8 @@ function drawItemRow(ctx: CanvasRenderingContext2D, row: BreakdownItemRow, x: nu
   if (row.note) {
     ctx.fillStyle = MUTED;
     ctx.font = `400 18px ${FONT}`;
-    ctx.fillText(row.note, x, y + 24 + lines.length * ITEM_WRAP_H);
+    const note = ellipsizeText(ctx, row.note, SECTION_INNER_WIDTH);
+    ctx.fillText(note, x, y + 24 + lines.length * ITEM_WRAP_H);
   }
 }
 

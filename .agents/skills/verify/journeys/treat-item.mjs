@@ -28,7 +28,7 @@ export default async function treatItem({ page, step, shot, assert, evidenceDir 
     assert.equal(await page.getByText('Pays Bob').count(), 2);
   });
 
-  await step('the image names the treat', async () => {
+  await step('the image downloads with the treat on it', async () => {
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByTestId('export-save-image-btn').click(),

@@ -371,6 +371,7 @@ describe('AssignStep', () => {
     expect(screen.getByTestId('claim-item-toggle-wine')).toBeDisabled();
     expect(screen.getByTestId('claim-item-wine')).toHaveTextContent("Alice's treat");
     expect(screen.queryByTestId('claim-item-amount-wine')).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Select all items on Receipt r1' })).toBeDisabled();
   });
 
   it('ends a treat with Only, and leaves the item with the person who was treating', () => {

@@ -250,14 +250,15 @@ export function resolveNextOpenItemId(
   return wrappedAfterFrom.find((item) => item.isLeft)?.id ?? null;
 }
 
-/** Everything has someone, and everyone has something or finds only treats they cannot join. */
 function isEveryoneDone(receipts: Receipt[], people: Person[], leftCount: number): boolean {
   if (leftCount > 0) return false;
   const priced = receipts
     .flatMap((receipt) => receipt.items)
     .filter((item) => resolveDiscountedAmountCents(item) !== null);
+  const isAllTreats =
+    priced.length > 0 && priced.every((item) => item.assignment.treatedBy !== undefined);
   return (
-    priced.every((item) => item.assignment.treatedBy !== undefined) ||
+    isAllTreats ||
     people.every((person) =>
       priced.some((item) => Object.hasOwn(item.assignment.shares, person.id)),
     )
