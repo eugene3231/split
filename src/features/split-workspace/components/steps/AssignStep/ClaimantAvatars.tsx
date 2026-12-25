@@ -2,6 +2,7 @@ import type { ClaimPerson } from '@features/split-workspace/logic/claim';
 import { PersonAvatar } from '@shared/components/PersonAvatar';
 import { HoverLabel } from '@features/split-workspace/components/shared/HoverLabel';
 import { ExitingClaimantAvatar } from './ExitingClaimantAvatar';
+import { flyFromTap } from './flyFromTap';
 import { useClaimantPresence } from './useClaimantPresence';
 import { cn } from '@shared/utils/cn';
 
@@ -35,12 +36,13 @@ export function ClaimantAvatars({ claimants, leftLabel, testId }: Props) {
           // collapse to move its neighbours smoothly.
           <span
             key={person.id}
+            ref={isEntering ? flyFromTap : undefined}
             aria-hidden={isExiting || undefined}
             data-testid={isExiting ? `claim-avatar-exiting-${person.id}` : undefined}
             className={cn(
               'flex w-[18px] shrink-0',
               isExiting && 'pointer-events-none motion-safe:animate-avatar-out',
-              isEntering && 'motion-safe:animate-avatar-in',
+              isEntering && 'relative z-20 motion-safe:animate-avatar-in',
             )}
           >
             {isExiting ? (

@@ -82,7 +82,7 @@ export function ItemClaimRow({
             testId={`item-claim-claimants-${item.id}`}
           />
         )}
-        <span className="flex shrink-0 justify-end text-on-surface-variant tabular-nums md:w-24">
+        <span className="flex shrink-0 justify-end text-on-surface-variant tabular-nums md:min-w-24">
           {item.priceLabel}
         </span>
       </button>

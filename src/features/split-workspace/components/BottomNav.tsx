@@ -116,7 +116,7 @@ export function BottomNav({
                 onClick={onNext}
                 disabled={!canContinue}
                 className={cn(
-                  'flex max-w-[60%] shrink-0 items-center justify-center gap-1 rounded-2xl px-5 py-3 text-sm font-semibold transition-all active:scale-95',
+                  'flex max-w-[60%] shrink-0 items-center justify-center gap-1 rounded-2xl px-5 py-3 text-sm font-semibold transition-all active:scale-95 max-[399px]:px-3.5',
                   canContinue
                     ? 'bg-white text-primary'
                     : 'cursor-not-allowed bg-white/15 text-white/50',
@@ -136,17 +136,22 @@ export function BottomNav({
 }
 
 interface BottomNavStatusProps {
+  /** What sits left of the label, such as a person's avatar. */
+  leading?: ReactNode;
   label: ReactNode;
   value: ReactNode;
   className?: string;
 }
 
-export function BottomNavStatus({ label, value, className }: BottomNavStatusProps) {
+export function BottomNavStatus({ leading, label, value, className }: BottomNavStatusProps) {
   return (
     <div className={cn('min-w-0', className)}>
-      <p aria-live="polite" className="h-4 truncate text-xs text-white/60">
-        {label}
-      </p>
+      <div className="flex h-4 items-center gap-1.5">
+        {leading}
+        <span aria-live="polite" className="min-w-0 truncate text-xs text-white/60">
+          {label}
+        </span>
+      </div>
       <p className="truncate font-headline text-xl leading-tight font-bold tabular-nums">{value}</p>
     </div>
   );

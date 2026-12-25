@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
+import { ResetSplitDialog } from '@features/split-workspace/components/ResetSplitDialog';
 import { cn } from '@shared/utils/cn';
 
 interface ResetSplitActionProps {
@@ -26,19 +26,13 @@ export function ResetSplitAction({ onConfirm, className }: ResetSplitActionProps
         Reset split
       </button>
       {showConfirmation && (
-        <ConfirmDialog
-          title="Reset this split?"
-          confirmLabel="Reset split"
-          tone="danger"
+        <ResetSplitDialog
           onCancel={() => setShowConfirmation(false)}
           onConfirm={() => {
             setShowConfirmation(false);
             onConfirm();
           }}
-        >
-          This removes everyone and every receipt, and can&apos;t be undone. To keep a copy, use
-          Export to file in the menu at the top, or Save image above.
-        </ConfirmDialog>
+        />
       )}
     </>
   );

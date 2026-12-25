@@ -211,12 +211,24 @@
   --animate-avatar-out: avatar-out 180ms ease-in forwards;
   --animate-avatar-in: avatar-in 200ms var(--ease-out-quart) backwards;
   --animate-pop-in: pop-in 200ms var(--ease-out-quart) backwards;
-  --animate-person-in: person-in 280ms var(--ease-out-quart) backwards;
-  --animate-shrink-out: shrink-out 240ms ease-in forwards;
+  --animate-row-in: row-in 260ms var(--ease-out-quart) backwards;
+  --animate-row-out: row-out 220ms ease-in-out forwards;
   --animate-nudge: nudge 420ms var(--ease-out-quart);
   --animate-scan-sweep: scan-sweep 1.4s ease-in-out infinite;
   --animate-status-reel: status-reel 1.6s var(--ease-out-quart) backwards;
   --animate-status-sparkle: status-sparkle 700ms ease-out 240ms both;
+
+  /* The new ground spreads from wherever was tapped. `useTapOrigin` sets the two properties. */
+  --animate-flood: flood 620ms cubic-bezier(0.3, 0, 0.2, 1) backwards;
+
+  @keyframes flood {
+    from {
+      clip-path: circle(0 at var(--tap-x, 50vw) var(--tap-y, 100vh));
+    }
+    to {
+      clip-path: circle(150vmax at var(--tap-x, 50vw) var(--tap-y, 100vh));
+    }
+  }
 
   @keyframes slide-in-forward {
     from {
@@ -245,25 +257,18 @@
     }
   }
 
-  @keyframes person-in {
+  /* The paper grows by a row, or closes up over one. */
+  @keyframes row-in {
     from {
+      height: 0;
       opacity: 0;
-      transform: translateY(0.625rem) scale(0.85);
-    }
-    70% {
-      opacity: 1;
-      transform: translateY(-0.0625rem) scale(1.04);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
     }
   }
 
-  @keyframes shrink-out {
+  @keyframes row-out {
     to {
+      height: 0;
       opacity: 0;
-      transform: translateY(-0.5rem) scale(0.6);
     }
   }
 
@@ -336,12 +341,133 @@
   }
 }
 
-/* The one card surface: white, a hairline border, no shadow. Shadow is for floating layers only
-   (the bottom bar, menus and dialogs). */
+/* The surface for controls and settings: white, a hairline border, no shadow. */
 @utility surface-card {
   border: 1px solid var(--color-surface-container-highest);
   border-radius: var(--radius-card);
   background-color: var(--color-surface-container-lowest);
+}
+
+/* A piece of the receipt: square-cut at the top, torn along the bottom by the printer's teeth.
+   The teeth hang below the box, so leave room under it. Set `--slip` for another paper colour. */
+@utility slip {
+  position: relative;
+  border-radius: 0.375rem 0.375rem 0 0;
+  background-color: var(--slip, var(--color-surface-container-lowest));
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: calc(100% - 0.5px);
+    height: 0.375rem;
+    background: conic-gradient(
+        from -45deg at bottom,
+        var(--slip, var(--color-surface-container-lowest)) 90deg,
+        transparent 0
+      )
+      0 0 / 0.75rem 0.375rem round no-repeat;
+    pointer-events: none;
+  }
+}
+
+/* Lifts a slip off the pale ground. The shadow follows the teeth. Not for a slip with a sticky
+   header: the filter would be redrawn on every frame of a scroll. */
+@utility slip-raised {
+  filter: drop-shadow(0 1px 1px rgb(27 33 48 / 0.06)) drop-shadow(0 8px 16px rgb(27 33 48 / 0.06));
+}
+
+/* Shrinks a headline total that would run off its slip. Needs an `@container` around it,
+   `--chars` for its length, `--fit-size` for the size it has otherwise and `--fit-inset` for the
+   width it can't use. 0.54em is a hair over the average character. */
+@utility fit-total {
+  font-size: min(var(--fit-size), calc((100cqi - var(--fit-inset)) / (var(--chars) * 0.54)));
+}
+
+/* A scanned receipt feeds out a line at a time. Set `--lines` to how many it has. A utility, not an
+   `--animate-*` token, because a token would look for `--lines` on the page root. */
+@utility print-out {
+  animation: print-out clamp(400ms, calc(var(--lines) * 90ms), 1400ms) steps(var(--lines)) backwards;
+}
+
+@keyframes print-out {
+  from {
+    clip-path: inset(0 -2rem 100%);
+  }
+  to {
+    clip-path: inset(0 -2rem -2rem);
+  }
+}
+
+/* Fades the right edge of a sideways scroller while there is more to scroll to. With nothing
+   hidden the timeline is inactive, so there is no fade; nor in a browser without scroll timelines. */
+@property --fade-more {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@utility fade-more-right {
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(to left, transparent, black var(--fade-more));
+    animation: fade-more linear;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+@keyframes fade-more {
+  0%,
+  80% {
+    --fade-more: 1.75rem;
+  }
+  100% {
+    --fade-more: 0px;
+  }
+}
+
+/* While an amount counts, the count is drawn over the real amount, which stays in the page for
+   screen readers and for copying. */
+[data-counting] {
+  position: relative;
+  -webkit-text-fill-color: transparent;
+  &::after {
+    content: attr(data-counting) / '';
+    position: absolute;
+    inset-inline: 0;
+    white-space: nowrap;
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+/* Scroll-linked, so they only move while the page does. A browser without scroll timelines
+   shows everything in place. Use both with motion-safe:. */
+@utility settle-on-scroll {
+  @supports (animation-timeline: view()) {
+    animation: settle linear backwards;
+    animation-timeline: view();
+    animation-range: entry 0% entry 60%;
+  }
+}
+
+@utility shrink-under-bar {
+  @supports (animation-timeline: view()) {
+    transform-origin: left bottom;
+    animation: shrink-under-bar linear both;
+    animation-timeline: view(block var(--app-bar-height) 0px);
+    animation-range: exit 0% exit 100%;
+  }
+}
+
+@keyframes settle {
+  from {
+    transform: translateY(1.5rem) scale(0.98);
+  }
+}
+
+@keyframes shrink-under-bar {
+  to {
+    opacity: 0;
+    transform: scale(0.8);
+  }
 }
 
 /* The one label style for a section or field. Sentence case, never uppercase. */

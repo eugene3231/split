@@ -34,7 +34,6 @@ export function useWizard(
   /** The steps this wizard walks, in order; a step left out is never shown. */
   steps: readonly WizardStep[] = WIZARD_STEPS,
 ) {
-  const geminiApiKeyInput = useGeminiStore((state) => state.geminiApiKeyInput);
   const setShowApiKeyModal = useGeminiStore((state) => state.setShowApiKeyModal);
   const addReceipt = useReceiptStore((state) => state.addReceipt);
   const resetSplit = useReceiptStore((state) => state.resetSplit);
@@ -100,7 +99,6 @@ export function useWizard(
 
     if (targetStep === 'receipt') {
       setActiveStep('receipt');
-      if (activeStep === 'people' && !geminiApiKeyInput.trim()) setShowApiKeyModal(true);
       return;
     }
 
@@ -116,7 +114,6 @@ export function useWizard(
     if (activeStep === 'people') {
       if (!isStepValid('people', { items, people })) return;
       setActiveStep('receipt');
-      if (!geminiApiKeyInput.trim()) setShowApiKeyModal(true);
       return;
     }
 
@@ -169,7 +166,6 @@ export function useWizard(
   const handleAddReceipt = () => {
     addReceipt();
     setActiveStep('receipt');
-    if (!geminiApiKeyInput.trim()) setShowApiKeyModal(true);
   };
 
   const selectPerson = (personId: string) => {

@@ -37,7 +37,7 @@ describe('PRESET_WORKSPACES', () => {
     expect((split.totals.totalCents / 100).toFixed(2)).toBe(receipt.receiptTotalInput);
   });
 
-  it('mixes solo, shared, and weighted shares', () => {
+  it('gives each person at lunch a main and shares the fries equally', () => {
     const { draft, receipt } = splitOf(lunch);
     const nameOf = (id: string) => draft.people.find((person) => person.id === id)?.name;
     const shares = receipt.items.map((item) => ({
@@ -47,11 +47,19 @@ describe('PRESET_WORKSPACES', () => {
     }));
 
     expect(shares).toEqual([
-      { name: 'Chicken Rice', people: ['Alice'], weights: [1] },
-      { name: 'Iced Lemon Tea', people: ['Bob'], weights: [1] },
-      { name: 'Pasta Alfredo', people: ['Bob', 'Charlie'], weights: [2, 1] },
+      { name: 'Avocado Toast', people: ['Alice'], weights: [1] },
+      { name: 'Pasta Alfredo', people: ['Bob'], weights: [1] },
+      { name: 'Butter Croissant', people: ['Charlie'], weights: [1] },
       { name: 'Truffle Fries', people: ['Alice', 'Bob', 'Charlie'], weights: [1, 1, 1] },
     ]);
+  });
+
+  it('keeps weighted shares at dinner', () => {
+    const { draft, receipt } = splitOf(dinner);
+    const idOf = (name: string) => draft.people.find((person) => person.name === name)?.id;
+    const porkBelly = receipt.items.find((item) => item.name === 'Grilled Pork Belly');
+
+    expect(porkBelly?.assignment.shares).toEqual({ [idOf('Leo')!]: 2, [idOf('Alice')!]: 1 });
   });
 
   it('leaves GST off the dinner and sets a payer mobile for the PayNow QR', () => {

@@ -1,10 +1,22 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useShallow } from 'zustand/shallow';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
+import { hasAnyValidReceiptItem } from '@features/split-workspace/logic/wizardValidation';
+import { hasDataScanReplaces } from '@features/split-workspace/logic/applyOcrResultToReceipt';
+import {
+  selectActiveReceipt,
+  useReceiptStore,
+  useWorkspaceStoreApi,
+} from '@features/split-workspace/stores/receiptStore';
 import { useScanStore, getScanState } from '@features/receipt-scanner/stores/scanStore';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
+import { prefersMotion } from '@features/split-workspace/components/shared/motion';
 import { Dialog } from 'radix-ui';
 import { cn } from '@shared/utils/cn';
+import { OUTLINED_BUTTON, SOLID_BUTTON } from './buttonStyles';
+import { FilePicker } from './FilePicker';
+import { ScanButton } from './ScanButton';
 
 interface Props {
   onReceiptFileSelected: (file: File | null) => void;
@@ -13,17 +25,27 @@ interface Props {
 
 export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: Props) {
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [scanToConfirm, setScanToConfirm] = useState<{ receiptId: string; file: File } | null>(
+    null,
+  );
+  const scanButtonRef = useRef<HTMLButtonElement>(null);
+  const store = useWorkspaceStoreApi();
 
   const hasApiKey = useGeminiStore((s) => s.geminiApiKeyInput.trim().length > 0);
+  // Not useShallow: a File has no keys of its own, so any two of them look equal to it.
   const receiptFile = useReceiptStore(
-    useShallow((s) => s.receipts.find((r) => r.id === s.activeReceiptId)?.receiptFile ?? null),
+    (s) => s.receipts.find((r) => r.id === s.activeReceiptId)?.receiptFile ?? null,
   );
   const activeReceiptId = useReceiptStore((s) => s.activeReceiptId);
+  const hasItems = useReceiptStore((s) => hasAnyValidReceiptItem(selectActiveReceipt(s).items));
+  // Read when the receipt opens, not as items are typed, or the page would jump under the typist.
+  const [startedWithItems, setStartedWithItems] = useState(hasItems);
   const scan = useScanStore(
     useShallow((s) => {
       const ss = getScanState(s.scanStateByReceipt, activeReceiptId);
       return {
         isScanning: ss.isScanning,
+        photo: ss.photo,
         scanError: ss.scanError,
         loadingMessage: ss.loadingMessage,
       };
@@ -47,156 +69,234 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
     const file = input.files?.[0] ?? null;
     input.value = '';
     setIsFullscreen(false);
-    onReceiptFileSelected(file);
+    // The scan button is only on the page once there is a file.
+    flushSync(() => onReceiptFileSelected(file));
+    scanButtonRef.current?.scrollIntoView?.({
+      behavior: prefersMotion() ? 'smooth' : 'auto',
+      block: 'nearest',
+    });
   };
 
-  return (
-    <div
-      className={cn(
-        'space-y-4 surface-card p-4 md:p-5',
-        receiptFile && !hasApiKey && 'ring-2 ring-error',
-      )}
-    >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-        <div className="min-w-0">
-          <h2 className="font-headline text-lg leading-tight font-bold text-on-surface">
-            Scan a receipt
-          </h2>
-          <p className="mt-0.5 text-sm text-on-surface-variant">
-            Gemini reads the items and charges for you.
-          </p>
-        </div>
+  const handleScanClick = () => {
+    if (!hasApiKey) {
+      setShowApiKeyModal(true);
+      return;
+    }
+    if (receiptFile && hasDataScanReplaces(selectActiveReceipt(store.getState()))) {
+      setScanToConfirm({ receiptId: activeReceiptId, file: receiptFile });
+      return;
+    }
+    onScanReceipt();
+  };
 
-        <div className="grid shrink-0 grid-cols-2 gap-2">
-          <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary transition-colors focus-within:ring-2 focus-within:ring-primary/30 focus-within:ring-offset-2 hover:bg-primary-container">
-            <span aria-hidden="true" className="material-symbols-outlined text-xl">
-              upload_file
-            </span>
-            Upload
-            <input
-              type="file"
-              accept="image/*,application/pdf"
-              data-testid="receipt-file-input"
-              className="sr-only"
-              onChange={handleFileChange}
-            />
-          </label>
-          <label className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 text-sm font-semibold text-on-surface transition-colors focus-within:ring-2 focus-within:ring-primary/30 hover:bg-surface-container-low">
-            <span aria-hidden="true" className="material-symbols-outlined text-xl">
-              photo_camera
-            </span>
-            Take photo
-            <input
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="sr-only"
-              onChange={handleFileChange}
-            />
-          </label>
+  // The answer is only good for the receipt and photo the question was asked about.
+  const isConfirmingScan =
+    scanToConfirm?.receiptId === activeReceiptId && scanToConfirm.file === receiptFile;
+  const isScanned = receiptFile !== null && scan.photo === 'read';
+  const isFirstStep = !receiptFile && !startedWithItems;
+  // With the items in, a scan is no longer what comes next.
+  const isSmall = !receiptFile && startedWithItems;
+  const fileNote = () => {
+    if (scan.isScanning && scan.photo) return 'Reading the items and charges.';
+    if (isScanned) return 'Items filled in. Check them below.';
+    return `${previewUrl ? 'Photo' : 'File'} added. Scan it to fill in the items.`;
+  };
+
+  const pickers = (
+    <>
+      <FilePicker
+        icon="upload_file"
+        label={receiptFile ? 'Replace' : isSmall ? 'Upload receipt' : 'Upload'}
+        accept="image/*,application/pdf"
+        data-testid="receipt-file-input"
+        onChange={handleFileChange}
+        // The camera is the way in on a phone, and a file is on a computer.
+        className={
+          isFirstStep
+            ? cn(
+                SOLID_BUTTON,
+                'pointer-coarse:border pointer-coarse:border-outline-variant pointer-coarse:bg-surface-container-lowest pointer-coarse:text-on-surface',
+              )
+            : cn(OUTLINED_BUTTON, isScanned && 'flex-1 max-sm:[&>span]:hidden!')
+        }
+      />
+      <FilePicker
+        icon="photo_camera"
+        label="Take photo"
+        accept="image/*"
+        capture="environment"
+        onChange={handleFileChange}
+        className={cn(
+          OUTLINED_BUTTON,
+          isScanned && 'flex-1 max-sm:[&>span]:hidden!',
+          isFirstStep &&
+            'pointer-coarse:border-transparent pointer-coarse:bg-primary pointer-coarse:text-on-primary',
+        )}
+      />
+    </>
+  );
+
+  return (
+    <div className={cn('surface-card', isSmall ? 'p-2' : 'space-y-4 p-4 md:p-5')}>
+      <p role="status" className="sr-only">
+        {receiptFile && `${receiptFile.name}. ${fileNote()}`}
+      </p>
+      {!isScanned && (
+        <div
+          className={cn(
+            'flex gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6',
+            !isSmall && 'flex-col',
+          )}
+        >
+          <div className={cn('min-w-0', isSmall && 'sr-only sm:not-sr-only sm:pl-3')}>
+            <h2
+              className={cn(
+                'font-headline leading-tight font-bold text-on-surface',
+                isSmall ? 'text-base' : 'text-lg',
+              )}
+            >
+              Scan a receipt
+            </h2>
+            {!isSmall && (
+              <p className="mt-0.5 text-sm text-on-surface-variant">
+                Gemini reads the items and charges for you.
+                {!hasApiKey && !receiptFile && (
+                  <>
+                    {' '}
+                    It needs a free API key.{' '}
+                    <button
+                      type="button"
+                      onClick={() => setShowApiKeyModal(true)}
+                      className="cursor-pointer font-semibold text-on-surface underline underline-offset-2"
+                    >
+                      Add key
+                    </button>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+
+          <div className={cn('grid shrink-0 grid-cols-2 gap-2', isSmall && 'flex-1 sm:flex-none')}>
+            {pickers}
+          </div>
         </div>
-      </div>
+      )}
 
       {receiptFile && (
-        <div className="space-y-3 border-t border-surface-container-high pt-3">
-          <div className="flex items-center gap-2 text-xs text-on-surface-variant">
+        <div
+          className={cn('space-y-3', !isScanned && 'border-t border-surface-container-high pt-4')}
+        >
+          <div className={cn('flex gap-3', isScanned ? 'items-center' : 'items-start sm:gap-4')}>
             {previewUrl ? (
               <button
                 type="button"
                 onClick={() => setIsFullscreen(true)}
-                className="h-8 w-8 flex-shrink-0 cursor-pointer overflow-hidden rounded-lg ring-1 ring-outline-variant/30 transition-all hover:ring-2 hover:ring-primary"
+                className={cn(
+                  'flex-shrink-0 cursor-pointer overflow-hidden rounded-lg bg-surface-container ring-1 ring-outline-variant transition-all hover:ring-2 hover:ring-primary',
+                  // Read already, so it only has to be there to check against.
+                  isScanned ? 'h-14 w-11' : 'h-36 w-28 sm:h-44 sm:w-36',
+                )}
               >
                 <img
                   src={previewUrl}
                   alt="Receipt preview"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover object-top"
                 />
               </button>
             ) : (
-              <span className="material-symbols-outlined text-sm text-secondary">description</span>
+              <span
+                aria-hidden="true"
+                className="material-symbols-outlined flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-surface-container text-on-surface-variant"
+              >
+                description
+              </span>
             )}
-            <button
-              type="button"
-              onClick={() => setIsFullscreen(true)}
-              aria-label={`Open fullscreen preview of ${receiptFile.name}`}
-              className="flex-1 cursor-pointer truncate text-left transition-colors hover:text-primary"
-            >
-              {receiptFile.name}
-            </button>
+            <div className={cn('min-w-0 flex-1 space-y-1', !isScanned && 'pt-1')}>
+              {previewUrl ? (
+                <button
+                  type="button"
+                  onClick={() => setIsFullscreen(true)}
+                  aria-label={`Open fullscreen preview of ${receiptFile.name}`}
+                  className="block max-w-full cursor-pointer truncate text-left text-sm font-semibold text-on-surface transition-colors hover:text-primary"
+                >
+                  {receiptFile.name}
+                </button>
+              ) : (
+                <p className="truncate text-sm font-semibold text-on-surface">{receiptFile.name}</p>
+              )}
+              <p
+                className={cn(
+                  'text-sm',
+                  isScanned && !scan.isScanning
+                    ? 'font-medium text-secondary'
+                    : 'text-on-surface-variant',
+                )}
+              >
+                {fileNote()}
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => {
                 setIsFullscreen(false);
+                setStartedWithItems(hasItems);
                 onReceiptFileSelected(null);
               }}
               aria-label="Remove upload"
-              className="flex-shrink-0 cursor-pointer text-on-surface-variant transition-colors hover:text-error"
+              className="-mr-2 flex h-10 w-10 flex-shrink-0 cursor-pointer items-center justify-center rounded-xl text-on-surface-variant transition-colors hover:text-error"
             >
-              <span className="material-symbols-outlined text-sm">close</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-xl">
+                close
+              </span>
             </button>
           </div>
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                'material-symbols-outlined text-sm',
-                hasApiKey ? 'text-secondary' : 'text-error',
-              )}
-            >
-              {hasApiKey ? 'key' : 'key_off'}
-            </span>
-            <p
-              className={cn(
-                'text-xs font-medium',
-                hasApiKey ? 'text-on-surface-variant' : 'text-error',
-              )}
-            >
-              {hasApiKey ? 'Gemini API key set' : 'Gemini API key required.'}
+          <div className="flex flex-wrap gap-2">
+            <ScanButton
+              ref={scanButtonRef}
+              onClick={handleScanClick}
+              isScanning={scan.isScanning}
+              loadingMessage={scan.loadingMessage}
+              hasApiKey={hasApiKey}
+              isScanned={isScanned}
+              className={isScanned && !scan.isScanning ? 'flex-1' : 'basis-full'}
+            />
+            {isScanned && pickers}
+          </div>
+          {scan.scanError && (
+            <p role="alert" className="text-xs font-medium text-error">
+              {scan.scanError}
             </p>
-            <button
-              type="button"
-              onClick={() => setShowApiKeyModal(true)}
-              className={cn(
-                'cursor-pointer text-xs font-semibold underline underline-offset-2',
-                hasApiKey ? 'text-on-surface-variant hover:text-primary' : 'text-error',
-              )}
-            >
-              {hasApiKey ? 'Edit' : 'Add key'}
-            </button>
-          </div>
-          <button
-            type="button"
-            data-testid="scan-receipt-btn"
-            onClick={onScanReceipt}
-            disabled={scan.isScanning || !hasApiKey}
-            className={cn(
-              'relative flex min-h-11 w-full items-center justify-center overflow-hidden rounded-xl py-3 text-sm font-semibold transition-all active:scale-[0.98]',
-              scan.isScanning ? 'flex-col gap-2 px-4 py-4' : 'gap-2',
-              scan.isScanning || !hasApiKey
-                ? 'cursor-not-allowed bg-surface-container-high text-on-surface-variant opacity-50'
-                : 'bg-primary text-on-primary hover:bg-primary-container',
-            )}
-          >
-            {scan.isScanning && (
-              <span
-                aria-hidden
-                data-testid="scan-shimmer"
-                className="absolute inset-0 hidden bg-linear-to-r from-transparent via-white/60 to-transparent motion-safe:block motion-safe:animate-scan-sweep"
-              />
-            )}
-            <span
-              className={cn('material-symbols-outlined text-sm', scan.isScanning && 'animate-spin')}
-            >
-              {scan.isScanning ? 'progress_activity' : 'document_scanner'}
-            </span>
-            <span className={cn(scan.isScanning && 'text-center text-xs')}>
-              {scan.isScanning ? scan.loadingMessage || 'Scanning…' : 'Scan receipt'}
-            </span>
-          </button>
-          <p className="text-xs text-on-surface-variant">
-            Existing items and charges are replaced only after a successful scan.
-          </p>
-          {scan.scanError && <p className="text-xs font-medium text-error">{scan.scanError}</p>}
+          )}
+          {hasApiKey && (
+            <p className="text-xs text-on-surface-variant">
+              Gemini API key set.{' '}
+              <button
+                type="button"
+                onClick={() => setShowApiKeyModal(true)}
+                className="cursor-pointer font-semibold underline underline-offset-2 hover:text-primary"
+              >
+                Edit
+              </button>
+            </p>
+          )}
         </div>
+      )}
+
+      {isConfirmingScan && (
+        <ConfirmDialog
+          title="Replace this receipt's items?"
+          confirmLabel="Scan and replace"
+          tone="danger"
+          onCancel={() => setScanToConfirm(null)}
+          onConfirm={() => {
+            setScanToConfirm(null);
+            onScanReceipt();
+          }}
+        >
+          The scan replaces this receipt&apos;s items, charges, rounding and printed total,
+          including who had what. Nothing changes unless the scan succeeds.
+        </ConfirmDialog>
       )}
 
       {previewUrl && (

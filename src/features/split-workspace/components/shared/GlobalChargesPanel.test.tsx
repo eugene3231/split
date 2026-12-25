@@ -41,11 +41,21 @@ it('shows a receipt mismatch in the receipt currency', () => {
   expect(screen.getByText('Mismatch found (¥1)')).toBeInTheDocument();
 });
 
+it('explains the printed total only until it is filled in', () => {
+  renderPanel({ receiptTotalInput: '' });
+  const field = screen.getByLabelText(/^Printed total/);
+  expect(screen.getByText(/to check the items against/)).toBeInTheDocument();
+
+  fireEvent.change(field, { target: { value: '5' } });
+
+  expect(screen.queryByText(/to check the items against/)).not.toBeInTheDocument();
+});
+
 it('lists the charge toggles in the order they are applied', () => {
   renderPanel();
 
   expect(screen.getAllByRole('switch').map((toggle) => toggle.getAttribute('aria-label'))).toEqual([
-    'Global Discount',
+    'Bill discount',
     'Service Charge',
     'GST / Tax',
   ]);

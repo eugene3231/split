@@ -1,4 +1,6 @@
+import type { CSSProperties } from 'react';
 import type { ClaimChip } from '@features/split-workspace/logic/claim';
+import { CheckIcon } from '@features/split-workspace/components/shared/CheckIcon';
 import { PersonAvatar } from '@shared/components/PersonAvatar';
 import { personColor } from '@shared/utils/personColors';
 import { cn } from '@shared/utils/cn';
@@ -9,9 +11,18 @@ interface Props {
   testId: string;
 }
 
+/** A faint tint and an outline in the person's colour. Tailwind can't build either from a runtime hex. */
+function selectedStyle(color: string): CSSProperties {
+  return {
+    backgroundColor: `color-mix(in oklab, ${color} 8%, var(--color-surface-container-lowest))`,
+    borderColor: `color-mix(in oklab, ${color} 55%, transparent)`,
+  };
+}
+
 /** Fills its grid cell, so a tap that adds or changes an amount never moves another chip. */
 export function PersonChip({ chip, onToggle, testId }: Props) {
   const { person, selected } = chip;
+  const color = personColor(person.colorIndex);
 
   return (
     <button
@@ -23,24 +34,29 @@ export function PersonChip({ chip, onToggle, testId }: Props) {
       className={cn(
         'flex h-12 min-w-0 items-center gap-2 rounded-xl border py-1 pr-2 pl-1 text-left transition-colors',
         selected
-          ? 'border-transparent text-white'
+          ? 'text-on-surface'
           : 'border-surface-container-highest bg-surface-container-lowest text-on-surface-variant hover:border-outline-variant hover:text-on-surface',
       )}
-      style={selected ? { backgroundColor: personColor(person.colorIndex) } : undefined}
+      style={selected ? selectedStyle(color) : undefined}
     >
       <PersonAvatar
         name={person.name}
         colorIndex={person.colorIndex}
-        className={cn('h-8 w-8 shrink-0', selected && 'bg-white/25!')}
+        className="h-8 w-8 shrink-0"
       />
-      <span className="min-w-0 leading-tight">
-        <span className="block truncate text-sm font-semibold">{person.firstName}</span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block truncate text-sm font-semibold">{person.shortName}</span>
         {chip.selected && (
-          <span className="block truncate text-xs tabular-nums opacity-85 motion-safe:animate-fade-in">
+          <span className="block truncate text-xs text-on-surface-variant tabular-nums motion-safe:animate-fade-in">
             {chip.amountLabel}
           </span>
         )}
       </span>
+      {selected && (
+        <span className="shrink-0 motion-safe:animate-pop-in" style={{ color }}>
+          <CheckIcon className="h-4 w-4" />
+        </span>
+      )}
     </button>
   );
 }

@@ -43,6 +43,27 @@ function seedDinner() {
 }
 
 describe('SummaryStep', () => {
+  it('opens the receipt on show before a receipt is added', () => {
+    const alice = makePerson('Alice');
+    const items = () => [makeItem({ amountInput: '10.00', assignment: equalShares([alice.id]) })];
+    const lunch = makeReceipt({ name: 'Lunch', items: items() });
+    const dinner = makeReceipt({ name: 'Dinner', items: items() });
+    seedStore([alice], [lunch, dinner]);
+    quickSplitStore.getState().setActiveReceiptId(lunch.id);
+    const openAtAdd = vi.fn();
+    render(
+      <SummaryStep
+        onAddReceipt={() => openAtAdd(quickSplitStore.getState().activeReceiptId)}
+        onResetSplit={vi.fn()}
+      />,
+    );
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /Dinner/ }));
+    fireEvent.click(screen.getByTestId('summary-add-receipt-btn'));
+
+    expect(openAtAdd).toHaveBeenCalledWith(dinner.id);
+  });
+
   it("lists each person's own items by default, everyone's on All items, and none on Totals", () => {
     const alice = makePerson('Alice');
     const bob = makePerson('Bob');
@@ -217,6 +238,62 @@ describe('SummaryStep', () => {
     expect(grandTotalLabel.closest('[contenteditable="true"]')).toBeNull();
   });
 
+  it('totals a foreign receipt as billed when the only other receipt is blank', async () => {
+    const alice = makePerson('Alice');
+    vi.stubGlobal('navigator', {});
+    seedStore(
+      [alice],
+      [
+        makeReceipt({ id: 'r1', name: '' }),
+        makeReceipt({
+          id: 'r2',
+          name: 'KL',
+          currency: 'MYR',
+          items: [makeItem({ amountInput: '16.00', assignment: equalShares([alice.id]) })],
+        }),
+      ],
+      { exchangeRates: { SGD: 1, MYR: 0.3 } },
+    );
+
+    render(<SummaryStep onAddReceipt={vi.fn()} onResetSplit={vi.fn()} />);
+
+    expect(screen.getByTestId('grand-total-card')).toHaveTextContent('RM16.00');
+    const tabs = within(screen.getByRole('tablist'));
+    expect(tabs.getByText('All 2 receipts')).toBeInTheDocument();
+    expect(tabs.getByText('Receipt 1')).toBeInTheDocument();
+    expect(tabs.getByText('KL')).toBeInTheDocument();
+    expect(screen.queryByText(/Totals are converted/)).toBeNull();
+    expect(screen.getAllByText(/1 SGD = 3\.3333 MYR/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByTestId('export-copy-text-btn'));
+    expect(await screen.findByRole('textbox', { name: 'Split text' })).toHaveTextContent(
+      'total: RM16.00 Alice: RM16.00',
+    );
+  });
+
+  it('says why the totals are converted when receipts are billed in different currencies', () => {
+    const alice = makePerson('Alice');
+    const assignment = equalShares([alice.id]);
+    seedStore(
+      [alice],
+      [
+        makeReceipt({
+          id: 'r1',
+          currency: 'MYR',
+          items: [makeItem({ amountInput: '16.00', assignment })],
+        }),
+        makeReceipt({ id: 'r2', items: [makeItem({ amountInput: '5.00', assignment })] }),
+      ],
+      { exchangeRates: { SGD: 1, MYR: 0.3 } },
+    );
+
+    render(<SummaryStep onAddReceipt={vi.fn()} onResetSplit={vi.fn()} />);
+
+    expect(screen.getByTestId('grand-total-card')).toHaveTextContent('$9.80');
+    expect(
+      screen.getByText('Totals are converted to SGD because your receipts mix MYR and SGD.'),
+    ).toBeInTheDocument();
+  });
+
   it('shows the selected foreign receipt discrepancy in its native currency', () => {
     const alice = makePerson('Alice');
     const assignment = equalShares([alice.id]);
@@ -254,7 +331,7 @@ describe('SummaryStep', () => {
 
     render(<SummaryStep onAddReceipt={vi.fn()} onResetSplit={vi.fn()} />);
 
-    expect(screen.getByRole('group', { name: 'Currency' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Currency' })).toBeInTheDocument();
     expect(screen.queryByText(/12048\.\d/)).toBeNull();
     expect(screen.getAllByText(/1 SGD = 12,048 IDR/).length).toBeGreaterThan(1);
   });
@@ -331,7 +408,7 @@ describe('SummaryStep', () => {
 
       const grandTotal = screen.getByTestId('grand-total-card');
       expect(grandTotal.textContent?.includes('Rp')).toBe(totalsAsBilled);
-      expect(screen.queryByText(/Totals in SGD/) === null).toBe(totalsAsBilled);
+      expect(screen.queryByText(/Totals are converted to SGD/) === null).toBe(totalsAsBilled);
     },
   );
 
@@ -385,7 +462,7 @@ describe('SummaryStep', () => {
     fireEvent.click(overviewToggle);
 
     expect(overviewToggle).toHaveAttribute('aria-checked', 'true');
-    expect(screen.queryByRole('group', { name: 'Show on each card' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Show on each card' })).toBeNull();
     const table = within(screen.getByRole('region', { name: 'Who had what' }));
     expect(table.getByRole('rowheader', { name: /Laksa/ })).toHaveTextContent('$10.00');
     expect(table.getByRole('rowheader', { name: /Owes/ })).toHaveTextContent('of $12.20');
@@ -398,7 +475,7 @@ describe('SummaryStep', () => {
     fireEvent.click(byPerson);
 
     expect(screen.queryByRole('region', { name: 'Who had what' })).toBeNull();
-    expect(screen.getByRole('group', { name: 'Show on each card' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Show on each card' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'PayNow' })).toBeInTheDocument();
   });
 

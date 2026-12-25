@@ -1,5 +1,4 @@
 import { cn } from '@shared/utils/cn';
-import { personColor } from '@shared/utils/personColors';
 import type { ClaimPerson } from '@features/split-workspace/logic/claim';
 import { PersonAvatar } from '@shared/components/PersonAvatar';
 import { CountUpAmount } from '@features/split-workspace/components/shared/CountUpAmount';
@@ -38,27 +37,14 @@ export function ClaimPeopleRail({ people, onSelect, layout, currency, className 
           aria-pressed={person.isActive}
           data-testid={`claim-person-${person.id}`}
           onClick={() => onSelect(person.id)}
-          style={
-            person.isActive && layout === 'row'
-              ? {
-                  borderColor: personColor(person.colorIndex),
-                  boxShadow: `0 0 0 1px ${personColor(person.colorIndex)}`,
-                }
-              : undefined
-          }
           className={cn(
-            'flex shrink-0 items-center gap-3 rounded-xl border pr-3.5 pl-1.5 text-left transition-colors',
-            layout === 'column' ? 'w-full py-1' : 'bg-surface-container-lowest py-1.5',
+            'flex shrink-0 items-center gap-3 rounded-xl py-1.5 pr-3.5 pl-1.5 text-left transition-[background-color,scale] active:scale-95',
+            layout === 'column' && 'w-full',
             person.isActive
-              ? layout === 'column'
-                ? 'border-transparent bg-surface-container'
-                : ''
-              : cn(
-                  'text-on-surface-variant hover:text-on-surface',
-                  layout === 'column'
-                    ? 'border-transparent hover:bg-surface-container-low'
-                    : 'border-surface-container-highest',
-                ),
+              ? layout === 'row'
+                ? 'bg-surface-container-lowest shadow-[0_1px_2px_rgb(27_33_48/0.08),0_6px_14px_-4px_rgb(27_33_48/0.14)]'
+                : 'bg-surface-container'
+              : 'text-on-surface-variant hover:bg-on-surface/5 hover:text-on-surface',
           )}
         >
           <PersonAvatar name={person.name} colorIndex={person.colorIndex} className="h-8 w-8" />
@@ -70,7 +56,7 @@ export function ClaimPeopleRail({ people, onSelect, layout, currency, className 
                 layout === 'row' && 'max-w-32',
               )}
             >
-              {layout === 'row' ? person.firstName : person.name}
+              {layout === 'row' ? person.shortName : person.name}
             </span>
             <CountUpAmount
               cents={person.totalCents}

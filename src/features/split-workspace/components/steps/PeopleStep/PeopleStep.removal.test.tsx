@@ -30,15 +30,15 @@ describe('PeopleStep removal', () => {
   it('finishes removing a person even if the browser never sends animationend', () => {
     vi.useFakeTimers();
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
-    render(<PeopleStep />);
-    fireEvent.click(screen.getByTestId('person-chip-p1'));
-    expect(screen.getByTestId('person-chip-p1')).toBeDisabled();
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('remove-person-p1'));
+    expect(screen.getByTestId('remove-person-p1')).toBeDisabled();
     expect(quickSplitStore.getState().people.map((person) => person.name)).toEqual([
       'Alice',
       'Bob',
     ]);
     act(() => vi.advanceTimersByTime(1000));
-    expect(screen.queryByTestId('person-chip-p1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('remove-person-p1')).not.toBeInTheDocument();
     expect(quickSplitStore.getState().people.map((person) => person.name)).toEqual(['Bob']);
   });
 
@@ -47,28 +47,28 @@ describe('PeopleStep removal', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     const { unmount } = render(
       <StrictMode>
-        <PeopleStep />
+        <PeopleStep onLoadWorkspace={vi.fn()} />
       </StrictMode>,
     );
-    fireEvent.click(screen.getByTestId('person-chip-p1'));
-    fireEvent.click(screen.getByTestId('person-chip-p2'));
+    fireEvent.click(screen.getByTestId('remove-person-p1'));
+    fireEvent.click(screen.getByTestId('remove-person-p2'));
     unmount();
     expect(quickSplitStore.getState().people).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('finishes only the chip whose exit animation completed', () => {
+  it('finishes only the row whose exit animation completed', () => {
     vi.useFakeTimers();
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
-    render(<PeopleStep />);
-    const aliceChip = screen.getByTestId('person-chip-p1');
-    fireEvent.click(aliceChip);
-    fireEvent.click(screen.getByTestId('person-chip-p2'));
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
+    const aliceRow = screen.getByTestId('person-row-p1');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Alice' }));
+    fireEvent.click(screen.getByTestId('remove-person-p2'));
     const end = new Event('webkitAnimationEnd', { bubbles: true });
-    Object.defineProperty(end, 'animationName', { value: 'shrink-out' });
-    fireEvent(aliceChip, end);
+    Object.defineProperty(end, 'animationName', { value: 'row-out' });
+    fireEvent(aliceRow, end);
     expect(quickSplitStore.getState().people.map((person) => person.name)).toEqual(['Bob']);
-    expect(screen.getByTestId('person-chip-p2')).toBeDisabled();
+    expect(screen.getByTestId('remove-person-p2')).toBeDisabled();
     expect(vi.getTimerCount()).toBe(1);
     act(() => vi.advanceTimersByTime(1000));
     expect(quickSplitStore.getState().people).toEqual([]);
@@ -78,9 +78,9 @@ describe('PeopleStep removal', () => {
   it('removes a person immediately when reduced motion is enabled', () => {
     vi.useFakeTimers();
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
-    render(<PeopleStep />);
-    fireEvent.click(screen.getByTestId('person-chip-p1'));
-    expect(screen.queryByTestId('person-chip-p1')).not.toBeInTheDocument();
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('remove-person-p1'));
+    expect(screen.queryByTestId('remove-person-p1')).not.toBeInTheDocument();
     expect(quickSplitStore.getState().people.map((person) => person.name)).toEqual(['Bob']);
     expect(vi.getTimerCount()).toBe(0);
   });

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ReconciliationNotice } from '@features/split-workspace/components/shared/ReconciliationNotice';
 import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
@@ -28,11 +28,13 @@ import { MixedCurrencyNote } from './MixedCurrencyNote';
 import { PersonBreakdownAnchor, PersonTotalsList } from './PersonTotalsList';
 import { cn } from '@shared/utils/cn';
 import { SummaryDetailToggle } from './SummaryDetailToggle';
+import { tearApart } from './tearApart';
 import type { SummaryDetail } from '@features/split-workspace/summary/breakdown/types';
 
 const TOTALS_LIST_MIN_PEOPLE = 5;
 
 export type SummaryStepProps = {
+  /** Where the bottom bar takes the step's primary action. */
   actionSlot?: HTMLDivElement | null;
   /** Takes the bottom bar's place of Save image. */
   primaryAction?: ReactNode;
@@ -56,16 +58,38 @@ export function SummaryStep({
   const [detail, setDetail] = useState<SummaryDetail>('their-items');
   const [showBaseCurrency, setShowBaseCurrency] = useState(false);
   const [mode, setMode] = useState<SummaryMode>('by-person');
+  // Cards that arrive by tearing apart don't also fade in. Later ones do.
+  const [isArriving, setIsArriving] = useState(true);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => tearApart(sheetRef.current), []);
+
+  const changeTab = (tab: string) => {
+    setIsArriving(false);
+    setActiveTab(tab);
+  };
+  const changeMode = (next: SummaryMode) => {
+    setIsArriving(false);
+    setMode(next);
+  };
 
   const model = useSummaryModel({ activeTab, showBaseCurrency, detail });
   const { people, receipts, renameReceipt, view, summaryBreakdown, summaryOverview } = model;
   const patchReceipt = useReceiptStore((state) => state.patchReceipt);
+  const setActiveReceiptId = useReceiptStore((state) => state.setActiveReceiptId);
   const { exportState, text, previewUrl, download, preview, share, closePreview } =
     useSummaryExport({ model, mode });
 
   const receiptForExport = soleReceipt(view);
   const nativeCurrency = receiptForExport?.currency ?? BASE_CURRENCY;
   const showCurrencyControls = view.billedCurrencies.some((currency) => currency !== BASE_CURRENCY);
+
+  // A new receipt takes after the open one, which is the one on show here.
+  const addReceipt =
+    onAddReceipt &&
+    (() => {
+      if (receiptForExport) setActiveReceiptId(receiptForExport.id);
+      onAddReceipt();
+    });
 
   const nativeShareSupported = getShareSupport() === 'native';
   const isOverview = mode === 'overview';
@@ -75,33 +99,27 @@ export function SummaryStep({
   return (
     <div>
       <div className="mb-4 md:mb-8">
-        <StepHeader
-          title="What everyone owes"
-          description="Check the totals, then save or share the split."
-          className="mb-4 md:mb-6"
-        />
+        <StepHeader title="What everyone owes" className="mb-4 md:mb-6" />
 
         {receipts.length > 1 && (
           <SummaryTabs
             receipts={receipts}
             activeTab={activeTab}
-            onTabChange={setActiveTab}
+            onTabChange={changeTab}
             onRenameReceipt={renameReceipt}
-            onAddReceipt={onAddReceipt}
+            onAddReceipt={addReceipt}
             className="mb-4"
           />
         )}
 
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <SummaryModeToggle mode={mode} onModeChange={setMode} />
-          {receipts.length === 1 && onAddReceipt && (
-            <div className="-ml-2 w-full sm:ml-0 sm:w-auto [&>button]:mb-0">
-              <AddReceiptButton
-                data-testid="summary-add-receipt-btn"
-                labelOnPhones
-                onClick={onAddReceipt}
-              />
-            </div>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 [&>button]:mb-0">
+          <SummaryModeToggle mode={mode} onModeChange={changeMode} />
+          {receipts.length === 1 && addReceipt && (
+            <AddReceiptButton
+              data-testid="summary-add-receipt-btn"
+              labelOnPhones
+              onClick={addReceipt}
+            />
           )}
         </div>
       </div>
@@ -180,8 +198,10 @@ export function SummaryStep({
           ) : (
             <div
               key={`by-person-${activeTab}`}
+              ref={sheetRef}
               className={cn(
-                'grid grid-cols-1 gap-4 motion-safe:animate-fade-in md:grid-cols-2',
+                'grid grid-cols-1 gap-x-4 gap-y-7 pb-2 md:grid-cols-2',
+                !isArriving && 'motion-safe:animate-fade-in',
                 showTotalsList ? detail === 'totals' && 'xl:grid-cols-3' : 'lg:grid-cols-3',
               )}
             >

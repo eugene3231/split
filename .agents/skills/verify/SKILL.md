@@ -5,7 +5,7 @@ description: Drive the Split bill-splitting web app in a real Chromium the way a
 
 # Verify Split
 
-Split is a React app served by Vite. Groups sync through Supabase when its env vars are set and through a fake server in `localStorage` otherwise, so with no env vars all state lives in `localStorage` and every drive runs in a fresh browser context, starting from an empty split. `/` is the home screen; every journey here drives the quick split wizard at `/split`. The kit is one script, `.agents/skills/verify/scripts/verify.mjs`, plus journey files in `journeys/`. Run every command from the repo root. The skill lives in `.agents/skills/verify/` so any harness can read it. `.claude/skills/verify` is a symlink to it, so edit the `.agents/` copy.
+Split is a React app served by Vite. Groups sync through Supabase when its env vars are set. Without them the dev server runs groups on a fake server in `localStorage`, and a production build leaves groups out. The split, the saved people and the groups live in `localStorage` and the Gemini key in `sessionStorage`, so every drive runs in a fresh browser context and starts from an empty split. On the dev server `/` is the home screen and the quick split is at `/split`, where the kit opens. The kit is one script, `.agents/skills/verify/scripts/verify.mjs`, plus journey files in `journeys/`. Run every command from the repo root. The skill lives in `.agents/skills/verify/` so any harness can read it. `.claude/skills/verify` is a symlink to it, so edit the `.agents/` copy.
 
 The feature map in [features/README.md](features/README.md) lists what users can do and how to drive each one. Read the matching feature file before you drive it.
 
@@ -44,9 +44,17 @@ Read-only, and it needs nothing beyond Node, so it runs on macOS and Linux. For 
 Shipped journeys, all proven:
 
 - `manual-split` adds two people, types two receipt items, assigns them By person, and checks the summary totals and the saved draft.
+- `items-active-person` scrolls the Items step at several widths, with long names and after a change of person, and checks that the active person stays on screen.
 - `test-split-summary` loads `Lunch for 3` from the header menu, walks to the summary, checks each card's total, copies the text summary, saves the PNG, and reloads to prove persistence.
+- `foreign-totals` bills one receipt in MYR beside a blank SGD one, and checks that the Items rail, the bottom bar, the summary, the copied text and both PNGs stay in MYR.
 - `receipt-scan` saves a Gemini key, uploads a photo, answers Gemini with a fixture through `page.route`, and checks the request, the filled items, the detected charges, and the saved draft.
+- `receipt-tabs` adds three receipts, removes one that is not open with a real press and a confirm, and checks the open receipt stays open, focus lands on its tab, and the next new receipt gets an unused name and the open receipt's currency.
+- `confirm-destructive` proves `Remove all`, `Split all evenly` and removing a receipt each ask first, that Cancel changes nothing, and that the saved draft changes only after the confirm.
 - `separate-profiles` opens a second browser profile beside the first and proves each keeps its own saved split. Copy it for any flow with two people on two devices.
+- `scan-next-step` adds a photo with and without a key, checks that scanning is the card's one solid action and clear of the bottom bar at phone widths, and that the emphasis goes away after a successful scan.
+- `confirm-scan-replace` scans an untouched receipt, then checks that scanning over entered items asks first, sends nothing on cancel, and sends one request on confirm.
+- `try-sample` taps the Lunch for 3 link on a blank first screen and lands on Items, after checking the link goes while someone is listed.
+- `reset-split` opens `Reset split` from the header menu on Items, checks that Cancel and Escape keep the split, and that confirming empties it, lands on People and survives a reload.
 
 To prove a change, write a journey that does what a user would do. A journey is a module whose default export receives:
 
@@ -119,9 +127,10 @@ Proof standards:
 
 ## Gotchas
 
-- `innerText` includes icon names and avatar initials: the continue button reads `Next: Bob\narrow_forward`, and a person chip includes the initial and `close`. Match with `/^Next: Bob/` or `includes`, or assert on the ARIA tree.
-- Going from People to Receipt opens the `Gemini API key` dialog on first visit, and it blocks every click. Choose `Skip` unless you are scanning.
+- `innerText` includes icon names and avatar initials: the continue button reads `Next: Bob\narrow_forward`, and a row in `people-list` includes the initial and `close`. Match with `/^Next: Bob/` or `includes`, or assert on the ARIA tree.
+- The `Gemini API key` dialog never opens by itself. Open it with `Add key` on the scan card of an empty receipt, or with `Add Gemini key to scan` once a photo is there.
 - Loading a test split over entered work opens `Replace this split?`. Confirm with `Replace split`.
+- Removing a receipt, `Remove all` people and `Split all evenly` each open a confirm dialog (`getByRole('alertdialog')`) before anything changes.
 - The By person flow walks every person before `See summary` (`Next: Bob`, `Next: Charlie`, then `See summary`).
 - Full-page screenshots draw sticky bars (app bar, bottom bar) where they sat in the viewport, which can be mid-page. That is the capture, not a layout bug.
 - A three-person split hides wasted space on wide screens. To judge desktop layout, also load `Dinner for 12`.

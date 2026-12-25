@@ -1,4 +1,3 @@
-import { useHoldAppUpdate } from '@shared/hooks/useHoldAppUpdate';
 import type { ReactNode } from 'react';
 import { useShallow } from 'zustand/shallow';
 import {
@@ -7,19 +6,28 @@ import {
 } from '@features/split-workspace/stores/receiptStore';
 import { useSplits } from '@features/split-workspace/hooks/useSplits';
 import type { Wizard } from '@features/split-workspace/hooks/useWizard';
+import { useFlood } from '@features/split-workspace/hooks/useFlood';
 import { useSlideDirection } from '@features/split-workspace/hooks/useSlideDirection';
 import { useAllAssignedMoment } from '@features/split-workspace/hooks/useAllAssignedMoment';
-import { countItems, countItemsLeft, firstName } from '@features/split-workspace/logic/claim';
-import { computeReceiptTotals } from '@features/split-workspace/logic/reconciliation';
+import { countItems, countItemsLeft, shortName } from '@features/split-workspace/logic/claim';
+import { resolveGround } from '@features/split-workspace/logic/ground';
+import {
+  computeReceiptTotals,
+  resolveReconciliation,
+} from '@features/split-workspace/logic/reconciliation';
 import { TopAppBar } from '@features/split-workspace/components/TopAppBar';
 import { BottomNav, BottomNavStatus } from '@features/split-workspace/components/BottomNav';
+import { FloodLayer } from '@features/split-workspace/components/shared/FloodLayer';
 import { SlideIn } from '@features/split-workspace/components/shared/SlideIn';
 import { withScrollToTop } from '@features/split-workspace/components/shared/scrollToTop';
+import { useTapOrigin } from '@features/split-workspace/components/shared/tapOrigin';
 import { ClaimStatusReel } from '@features/split-workspace/components/ClaimStatusReel';
 import { CountUpAmount } from '@features/split-workspace/components/shared/CountUpAmount';
 import { SplitLeftoversDialog } from '@features/split-workspace/components/steps/AssignStep/SplitLeftoversDialog';
+import { PersonAvatar } from '@shared/components/PersonAvatar';
+import { useHoldAppUpdate } from '@shared/hooks/useHoldAppUpdate';
 import { formatCurrencyFromCents } from '@shared/logic/core/money';
-import { BASE_CURRENCY, type CurrencyCode } from '@shared/constants';
+import type { CurrencyCode } from '@shared/constants';
 import type { Person } from '@shared/types';
 import type { AssignMode, WizardStep } from '@features/split-workspace/types';
 
@@ -41,22 +49,27 @@ export function WizardLayout({
 }: WizardLayoutProps) {
   // A picked receipt photo and a scan on its way live only in memory, so a reload loses them.
   useHoldAppUpdate();
+  useTapOrigin();
   const { people, receipts } = useReceiptStore(
     useShallow((state) => ({ people: state.people, receipts: state.receipts })),
   );
   const activeReceipt = useReceiptStore(selectActiveReceipt);
-  const { consolidated } = useSplits();
+  const { totals } = useSplits();
   const { steps, activeStep, activePersonId, assignMode, leftoversToSplit } = wizard;
 
-  const activePerson = people.find((person) => person.id === activePersonId);
+  const activePersonIndex = people.findIndex((person) => person.id === activePersonId);
+  const activePerson = activePersonIndex < 0 ? undefined : people[activePersonIndex];
   const stepDirection = useSlideDirection(steps.indexOf(activeStep));
+  const flood = useFlood(resolveGround({ activeStep, assignMode, activePersonIndex }));
 
   return (
     <div
-      className="flex min-h-dvh flex-col overflow-x-clip bg-surface font-body text-on-surface"
+      className="isolate flex min-h-dvh flex-col overflow-x-clip bg-surface font-body text-on-surface"
       data-testid="workspace"
     >
+      <FloodLayer flood={flood} className="fixed" />
       <TopAppBar
+        background={<FloodLayer flood={flood} className="absolute" />}
         steps={steps}
         activeStep={activeStep}
         stepReachability={wizard.stepReachability}
@@ -86,10 +99,14 @@ export function WizardLayout({
             activeStep={activeStep}
             assignMode={assignMode}
             activePerson={activePerson}
+            activePersonName={activePerson ? shortName(activePerson, people) : ''}
+            activePersonIndex={activePersonIndex}
             activePersonTotalCents={
-              activePerson ? consolidated.byPerson[activePerson.id].totalCents : 0
+              activePerson ? totals.split.byPerson[activePerson.id].totalCents : 0
             }
+            totalsCurrency={totals.currency}
             receiptTotalCents={computeReceiptTotals(activeReceipt, people).totalCents}
+            mismatchCents={resolveReconciliation(activeReceipt, people).cents ?? 0}
             receiptCurrency={activeReceipt.currency}
             peopleCount={people.length}
           />
@@ -116,8 +133,13 @@ interface WorkspaceNavStatusProps {
   activeStep: WizardStep;
   assignMode: AssignMode;
   activePerson: Person | undefined;
+  activePersonName: string;
+  activePersonIndex: number;
   activePersonTotalCents: number;
+  totalsCurrency: CurrencyCode;
   receiptTotalCents: number;
+  /** How far the open receipt is from its printed total, either way. */
+  mismatchCents: number;
   receiptCurrency: CurrencyCode;
   peopleCount: number;
 }
@@ -128,8 +150,12 @@ function WorkspaceNavStatus({
   activeStep,
   assignMode,
   activePerson,
+  activePersonName,
+  activePersonIndex,
   activePersonTotalCents,
+  totalsCurrency,
   receiptTotalCents,
+  mismatchCents,
   receiptCurrency,
   peopleCount,
 }: WorkspaceNavStatusProps) {
@@ -147,9 +173,37 @@ function WorkspaceNavStatus({
   if (activeStep === 'items' && activePerson) {
     return (
       <ClaimStatusReel
-        label={`${firstName(activePerson.name)} owes`}
-        value={<CountUpAmount cents={activePersonTotalCents} currency={BASE_CURRENCY} />}
+        leading={
+          <PersonAvatar
+            name={activePerson.name}
+            colorIndex={activePersonIndex}
+            className="h-4 w-4 text-[10px]"
+          />
+        }
+        label={`${activePersonName} owes`}
+        value={
+          <CountUpAmount
+            key={activePerson.id}
+            cents={activePersonTotalCents}
+            currency={totalsCurrency}
+            // Room for a rupiah amount beside the button on a 320px phone.
+            className="max-[399px]:text-base max-[359px]:text-sm"
+          />
+        }
         complete={justFinished}
+      />
+    );
+  }
+
+  if (activeStep === 'receipt' && receiptTotalCents > 0 && mismatchCents !== 0) {
+    return (
+      <BottomNavStatus
+        label="Mismatch"
+        value={
+          <span className="text-error-container">
+            {formatCurrencyFromCents(Math.abs(mismatchCents), receiptCurrency)}
+          </span>
+        }
       />
     );
   }

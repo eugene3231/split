@@ -41,7 +41,7 @@ export function WhoAreYou({ group }: { group: ReadyGroup }) {
                   disabled={taken}
                   onClick={() => act.claim(member.id)}
                   className={cn(
-                    'flex h-16 w-full items-center gap-3 rounded-2xl border px-3 text-left transition motion-safe:animate-person-in',
+                    'flex h-16 w-full items-center gap-3 rounded-2xl border px-3 text-left transition motion-safe:animate-pop-in',
                     taken
                       ? 'cursor-not-allowed border-dashed border-outline-variant bg-transparent text-on-surface-variant'
                       : 'border-surface-container-highest bg-surface-container-lowest hover:border-outline-variant active:scale-[0.98]',

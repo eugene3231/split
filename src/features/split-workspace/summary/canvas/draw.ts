@@ -1,5 +1,5 @@
 import { personColor } from '@shared/utils/personColors';
-import { FONT, INK, MUTED } from '@features/split-workspace/summary/canvas/theme';
+import { FONT, HEADLINE_FONT, INK, MUTED } from '@features/split-workspace/summary/canvas/theme';
 
 export function ellipsizeText(
   context: CanvasRenderingContext2D,
@@ -106,7 +106,7 @@ export function drawCardShell(
   w: number,
   h: number,
 ): void {
-  // Like `surface-card` on screen: white with a hairline. The radius matches the total band.
+  // Like `surface-card` on screen: white with a hairline.
   ctx.fillStyle = '#ffffff';
   drawRoundedRect(ctx, x, y, w, h, 24);
   ctx.fill();
@@ -114,6 +114,50 @@ export function drawCardShell(
   ctx.lineWidth = 2;
   drawRoundedRect(ctx, x + 1, y + 1, w - 2, h - 2, 23);
   ctx.stroke();
+}
+
+const TOOTH_W = 20;
+const TOOTH_H = 10;
+
+/** Mirrors `slip`: square-cut at the top, torn along the bottom, with the teeth below `h`. */
+export function drawSlip(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+): void {
+  const radius = 10;
+  const teeth = Math.round(w / TOOTH_W);
+  const step = w / teeth;
+  const bottom = y + h;
+
+  ctx.beginPath();
+  ctx.moveTo(x, bottom);
+  ctx.lineTo(x, y + radius);
+  ctx.arcTo(x, y, x + radius, y, radius);
+  ctx.lineTo(x + w - radius, y);
+  ctx.arcTo(x + w, y, x + w, y + radius, radius);
+  ctx.lineTo(x + w, bottom);
+  for (let tooth = teeth - 1; tooth >= 0; tooth--) {
+    ctx.lineTo(x + (tooth + 0.5) * step, bottom + TOOTH_H);
+    ctx.lineTo(x + tooth * step, bottom);
+  }
+  ctx.closePath();
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(27, 33, 48, 0.09)';
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetY = 10;
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+}
+
+/** A canvas draws with whatever is loaded, so the headline font has to be there first. */
+export async function loadHeadlineFont(): Promise<void> {
+  await document.fonts.load(`700 48px ${HEADLINE_FONT}`).catch(() => []);
 }
 
 export interface PersonAvatarArgs {
@@ -148,7 +192,7 @@ export function drawTitle(
   baseline: number,
 ): void {
   ctx.fillStyle = INK;
-  ctx.font = `700 44px ${FONT}`;
+  ctx.font = `700 52px ${HEADLINE_FONT}`;
   ctx.fillText(title, x, baseline);
 
   ctx.fillStyle = MUTED;

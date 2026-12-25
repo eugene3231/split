@@ -15,15 +15,17 @@ export function Workspace() {
   const [finalActionSlot, setFinalActionSlot] = useState<HTMLDivElement | null>(null);
   const wizard = useWorkspaceWizard();
   const { activeStep } = wizard;
+  const loadWorkspace = withScrollToTop(wizard.handleLoadWorkspace);
+  const resetSplit = withScrollToTop(wizard.handleResetSplit);
 
   return (
     <WizardLayout
       wizard={wizard}
-      actions={<WorkspaceMenu onLoadWorkspace={withScrollToTop(wizard.handleLoadWorkspace)} />}
+      actions={<WorkspaceMenu onLoadWorkspace={loadWorkspace} onResetSplit={resetSplit} />}
       finalActionRef={setFinalActionSlot}
       footer={<AppFooter />}
     >
-      {activeStep === 'people' && <PeopleStep />}
+      {activeStep === 'people' && <PeopleStep onLoadWorkspace={loadWorkspace} />}
 
       {activeStep === 'receipt' && <ReceiptStep onAddReceipt={wizard.handleAddReceipt} />}
 
@@ -40,7 +42,7 @@ export function Workspace() {
         <SummaryStep
           actionSlot={finalActionSlot}
           onAddReceipt={wizard.handleAddReceipt}
-          onResetSplit={withScrollToTop(wizard.handleResetSplit)}
+          onResetSplit={resetSplit}
         />
       )}
     </WizardLayout>

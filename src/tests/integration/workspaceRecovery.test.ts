@@ -142,7 +142,7 @@ describe('workspace recovery', () => {
         new File(['image'], 'old.jpg', { type: 'image/jpeg' }),
       ),
     );
-    let scanPromise: Promise<void> = Promise.resolve();
+    let scanPromise: Promise<unknown> = Promise.resolve();
     act(() => {
       scanPromise = result.current.receiptImport.handleScanReceipt();
     });

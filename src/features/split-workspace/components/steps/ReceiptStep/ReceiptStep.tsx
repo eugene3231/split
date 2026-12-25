@@ -1,4 +1,6 @@
+import { useState, type CSSProperties } from 'react';
 import { ReceiptImportActions } from './ReceiptImportActions';
+import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
 import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
 import { LineItemCard } from '@features/split-workspace/components/shared/LineItemCard';
 import { GlobalChargesPanel } from '@features/split-workspace/components/shared/GlobalChargesPanel';
@@ -15,7 +17,9 @@ import {
   selectActiveReceipt,
   useReceiptStore,
 } from '@features/split-workspace/stores/receiptStore';
+import { getDetectedItemsCount } from '@features/split-workspace/logic/wizardValidation';
 import { BASE_CURRENCY } from '@shared/constants';
+import { cn } from '@shared/utils/cn';
 
 type Props = {
   /** Left out, the workspace keeps to the one receipt it has. */
@@ -48,16 +52,17 @@ export function ReceiptStep({ onAddReceipt }: Props) {
   const { handleReceiptFileChange, handleScanReceipt } = useReceiptImport({
     activeReceiptId: receipt.id,
   });
+  const [removingReceiptId, setRemovingReceiptId] = useState<string | null>(null);
+  // Set by a scan that finishes while the receipt is open, so only that one prints.
+  const [printingReceiptId, setPrintingReceiptId] = useState<string | null>(null);
+  const removingReceipt = receipts.find((candidate) => candidate.id === removingReceiptId);
   const { items, currency } = receipt;
   const hasItems = items.length > 0;
+  const pricedCount = getDetectedItemsCount(items);
 
   return (
     <div>
-      <StepHeader
-        title="Add receipts"
-        description="Scan a receipt or enter the items and charges."
-        className="mb-6"
-      />
+      <StepHeader title="Add receipts" className="mb-4 md:mb-6" />
 
       <ReceiptTabs
         value={receipt.id}
@@ -75,28 +80,55 @@ export function ReceiptStep({ onAddReceipt }: Props) {
             value={tab.id}
             label={tab.name}
             onRename={(name) => renameReceipt(tab.id, name)}
-            onRemove={receipts.length > 1 ? () => removeReceipt(tab.id) : undefined}
+            onRemove={receipts.length > 1 ? () => setRemovingReceiptId(tab.id) : undefined}
           />
         ))}
       </ReceiptTabs>
+      {removingReceipt && (
+        <ConfirmDialog
+          title={`Remove ${removingReceipt.name}?`}
+          confirmLabel="Remove receipt"
+          tone="danger"
+          onCancel={() => setRemovingReceiptId(null)}
+          onConfirm={() => {
+            removeReceipt(removingReceipt.id);
+            setRemovingReceiptId(null);
+          }}
+        >
+          This removes the receipt, its items and who had each one, and can&apos;t be undone.
+        </ConfirmDialog>
+      )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:gap-8">
         <div className="space-y-6 xl:col-span-8">
           <ReceiptImportActions
+            key={receipt.id}
             onReceiptFileSelected={handleReceiptFileChange}
-            onScanReceipt={handleScanReceipt}
+            onScanReceipt={async () => {
+              if (await handleScanReceipt()) setPrintingReceiptId(receipt.id);
+            }}
           />
 
-          <section aria-labelledby="receipt-items-heading" className="overflow-hidden surface-card">
+          <section
+            aria-labelledby="receipt-items-heading"
+            onAnimationEnd={(event) => {
+              if (event.target === event.currentTarget) setPrintingReceiptId(null);
+            }}
+            className={cn(
+              'slip mb-2 slip-raised xl:mb-8',
+              printingReceiptId === receipt.id && 'motion-safe:print-out',
+            )}
+            style={{ '--lines': items.length + 2 } as CSSProperties}
+          >
             <header className="flex items-center justify-between gap-3 border-b border-surface-container-high px-4 py-3 md:px-5">
               <h2
                 id="receipt-items-heading"
                 className="font-headline text-lg leading-tight font-bold text-on-surface"
               >
                 Items{' '}
-                {hasItems && (
-                  <span className="ml-2 font-body text-sm font-medium text-on-surface-variant">
-                    {items.length}
+                {pricedCount > 0 && (
+                  <span className="ml-2 font-body text-sm font-medium text-on-surface-variant tabular-nums">
+                    {pricedCount}
                   </span>
                 )}
               </h2>

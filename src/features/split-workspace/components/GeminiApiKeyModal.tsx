@@ -74,7 +74,7 @@ function GeminiApiKeyModalContent({
               </Dialog.Close>
             </div>
             <Dialog.Description className="mt-2 font-body text-sm text-on-surface-variant">
-              Gemini reads the items, prices and charges from your receipt photo. Skip this to add
+              Gemini reads the items, prices and charges from your receipt photo. You can also add
               items yourself.
             </Dialog.Description>
           </div>
@@ -142,13 +142,20 @@ function GeminiApiKeyModalContent({
               </p>
             </div>
 
-            <div className="space-y-2">
-              <label htmlFor="new-modal-gemini-model" className="block section-label">
-                Model
-              </label>
-              <div className="relative flex items-center field">
+            <details className="group">
+              <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-md text-sm text-on-surface-variant [&::-webkit-details-marker]:hidden">
+                <span className="font-semibold">Model</span>
+                <span className="min-w-0 truncate">{localModel}</span>
+                <span
+                  aria-hidden="true"
+                  className="material-symbols-outlined text-lg! transition-transform group-open:rotate-180"
+                >
+                  expand_more
+                </span>
+              </summary>
+              <div className="relative mt-2 flex items-center field">
                 <select
-                  id="new-modal-gemini-model"
+                  aria-label="Model"
                   value={localModel}
                   onChange={(e) => setLocalModel(e.target.value)}
                   className="h-11 w-full cursor-pointer appearance-none bg-transparent pr-10 pl-4 font-body text-sm text-on-surface outline-none"
@@ -166,7 +173,7 @@ function GeminiApiKeyModalContent({
                   expand_more
                 </span>
               </div>
-            </div>
+            </details>
 
             <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
               <button
@@ -174,7 +181,7 @@ function GeminiApiKeyModalContent({
                 onClick={onClose}
                 className="h-11 rounded-xl px-5 text-sm font-semibold text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface"
               >
-                Skip
+                Not now
               </button>
               <button
                 type="button"

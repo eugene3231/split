@@ -297,6 +297,55 @@ describe('receipt management', () => {
     expect(state.receipts[1].name).toBe('Receipt 2');
   });
 
+  it('addReceipt never reuses a name another receipt has', () => {
+    quickSplitStore.getState().addReceipt();
+    quickSplitStore.getState().removeReceipt(quickSplitStore.getState().receipts[0].id);
+
+    quickSplitStore.getState().addReceipt();
+
+    expect(quickSplitStore.getState().receipts.map((receipt) => receipt.name)).toEqual([
+      'Receipt 2',
+      'Receipt 3',
+    ]);
+  });
+
+  it('addReceipt starts in the currency of the open receipt, at the automatic rate', () => {
+    const firstId = quickSplitStore.getState().receipts[0].id;
+    quickSplitStore.getState().setReceiptCurrency(firstId, 'MYR');
+    quickSplitStore.getState().patchReceipt(firstId, { exchangeRateOverride: 0.31 });
+
+    quickSplitStore.getState().addReceipt();
+
+    const added = quickSplitStore.getState().receipts[1];
+    expect(added.currency).toBe('MYR');
+    expect(added.exchangeRateOverride).toBeNull();
+  });
+
+  it('addReceipt follows the open receipt, not the last one', () => {
+    const firstId = quickSplitStore.getState().receipts[0].id;
+    quickSplitStore.getState().setReceiptCurrency(firstId, 'MYR');
+    quickSplitStore.getState().addReceipt();
+    const second = quickSplitStore.getState().receipts[1];
+    quickSplitStore.getState().setReceiptCurrency(second.id, 'IDR');
+    quickSplitStore.getState().setActiveReceiptId(firstId);
+
+    quickSplitStore.getState().addReceipt();
+
+    expect(quickSplitStore.getState().receipts[2].currency).toBe('MYR');
+  });
+
+  it('addReceipt skips a name a receipt was renamed to, whatever its case', () => {
+    const firstId = quickSplitStore.getState().receipts[0].id;
+    quickSplitStore.getState().renameReceipt(firstId, 'receipt 2');
+
+    quickSplitStore.getState().addReceipt();
+
+    expect(quickSplitStore.getState().receipts.map((receipt) => receipt.name)).toEqual([
+      'receipt 2',
+      'Receipt 3',
+    ]);
+  });
+
   it('removeReceipt removes a receipt and updates activeReceiptId', () => {
     quickSplitStore.getState().addReceipt();
 

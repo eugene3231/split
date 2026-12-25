@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { quickSplitStore } from '@features/split-workspace/stores/receiptStore';
 import { useSavedGroupsStore } from '@features/split-workspace/stores/savedGroupsStore';
 import { makeItem, makeReceipt } from '../../../../../tests/integration/testHelpers';
@@ -24,7 +24,7 @@ beforeEach(() => {
 
 describe('PeopleStep name field', () => {
   it('adds every typed name and empties the field', () => {
-    render(<PeopleStep />);
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
 
     addNames(' Ana, Ben ,, Cai');
 
@@ -33,7 +33,7 @@ describe('PeopleStep name field', () => {
   });
 
   it('empties the field when every typed name is already in the split', () => {
-    render(<PeopleStep />);
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
     addNames('Ana');
 
     addNames('ana');
@@ -43,7 +43,7 @@ describe('PeopleStep name field', () => {
   });
 
   it('keeps what was typed when it holds no name', () => {
-    render(<PeopleStep />);
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
 
     addNames(' , ');
 
@@ -52,9 +52,68 @@ describe('PeopleStep name field', () => {
   });
 });
 
+describe('PeopleStep list', () => {
+  it('starts with only the name field, and lists people once there are some', () => {
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
+    expect(screen.queryByTestId('people-list')).not.toBeInTheDocument();
+
+    addNames('Ana, Ben');
+
+    expect(screen.getByRole('heading', { name: 'People in this split 2' })).toBeInTheDocument();
+    expect(screen.getByTestId('people-input')).toHaveFocus();
+  });
+
+  it('removes someone only by the button beside their name', () => {
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
+    addNames('Ana, Ben');
+
+    fireEvent.click(screen.getByText('Ana'));
+    expect(peopleNames()).toEqual(['Ana', 'Ben']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ana' }));
+    expect(peopleNames()).toEqual(['Ben']);
+  });
+});
+
+describe('PeopleStep sample split', () => {
+  it('loads Lunch for 3 from a blank split', () => {
+    const onLoadWorkspace = vi.fn();
+    render(<PeopleStep onLoadWorkspace={onLoadWorkspace} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try the Lunch for 3 sample' }));
+
+    expect(onLoadWorkspace.mock.calls[0][0].people).toHaveLength(3);
+  });
+
+  it('is not offered once someone is added', () => {
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
+
+    addNames('Ana');
+
+    expect(screen.queryByTestId('try-sample-btn')).not.toBeInTheDocument();
+  });
+
+  it('is not offered over a receipt with items on it, even with nobody in the split', () => {
+    quickSplitStore.setState({
+      receipts: [makeReceipt({ id: 'r1', items: [makeItem({ name: 'Laksa' })] })],
+      activeReceiptId: 'r1',
+    });
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
+
+    expect(screen.queryByTestId('try-sample-btn')).not.toBeInTheDocument();
+  });
+
+  it('is not offered to someone with saved groups', () => {
+    useSavedGroupsStore.setState({ groups: [{ id: 'g1', name: 'Housemates', names: ['Ana'] }] });
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
+
+    expect(screen.queryByTestId('try-sample-btn')).not.toBeInTheDocument();
+  });
+});
+
 describe('PeopleStep saved groups', () => {
   it('saves the current people as a named group that survives a reload', () => {
-    render(<PeopleStep />);
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
     addNames('Ana, Ben, Cai');
 
     fireEvent.click(screen.getByTestId('save-group-btn'));
@@ -70,7 +129,7 @@ describe('PeopleStep saved groups', () => {
   });
 
   it('offers to save a group only once two people are added', () => {
-    render(<PeopleStep />);
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
     addNames('Ana');
 
     expect(screen.queryByTestId('save-group-btn')).not.toBeInTheDocument();
@@ -80,7 +139,7 @@ describe('PeopleStep saved groups', () => {
     useSavedGroupsStore.setState({
       groups: [{ id: 'g1', name: 'Housemates', names: ['Ana', 'Ben', 'Cai'] }],
     });
-    render(<PeopleStep />);
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
     addNames('ben, Zoe');
 
     fireEvent.click(screen.getByTestId('saved-group-g1'));
@@ -93,7 +152,7 @@ describe('PeopleStep saved groups', () => {
     useSavedGroupsStore.setState({
       groups: [{ id: 'g1', name: 'Housemates', names: ['Ana', 'Ben'] }],
     });
-    render(<PeopleStep />);
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
     fireEvent.change(screen.getByTestId('people-input'), { target: { value: 'Dee' } });
 
     fireEvent.click(screen.getByTestId('saved-group-g1'));
@@ -105,7 +164,7 @@ describe('PeopleStep saved groups', () => {
     useSavedGroupsStore.setState({
       groups: [{ id: 'g1', name: 'Housemates', names: ['Ana', 'Ben'] }],
     });
-    render(<PeopleStep />);
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
 
     addNames('Ana, Ben');
     expect(
@@ -124,7 +183,7 @@ describe('PeopleStep saved groups', () => {
     useSavedGroupsStore.setState({
       groups: [{ id: 'g1', name: 'Housemates', names: ['Ana', 'Ben', 'Cai'] }],
     });
-    render(<PeopleStep />);
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
 
     expect(screen.getByTestId('saved-group-g1')).toHaveTextContent('Ana, Ben, Cai');
     fireEvent.click(screen.getByRole('button', { name: 'Manage groups' }));
@@ -170,10 +229,19 @@ describe('PeopleStep saved groups', () => {
       receipts: [first, second],
       activeReceiptId: 'r2',
     });
-    render(<PeopleStep />);
+    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
     fireEvent.change(screen.getByTestId('people-input'), { target: { value: 'Dee' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove all' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }),
+    );
+    expect(peopleNames()).toEqual(['Ana', 'Ben']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove all' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove all' }),
+    );
 
     expect(peopleNames()).toEqual([]);
     expect(screen.getByTestId('people-input')).toHaveValue('Dee');

@@ -106,7 +106,7 @@ function NewGroupForm() {
               type="button"
               aria-label={`Remove ${friend}`}
               onClick={() => setFriends(friends.filter((other) => other !== friend))}
-              className="flex h-9 items-center gap-1.5 rounded-full bg-surface-container-lowest pr-2.5 pl-1 text-sm font-semibold shadow-[0_1px_2px_rgba(23,28,39,0.08)] motion-safe:animate-person-in"
+              className="flex h-9 items-center gap-1.5 rounded-full bg-surface-container-lowest pr-2.5 pl-1 text-sm font-semibold shadow-[0_1px_2px_rgba(23,28,39,0.08)] motion-safe:animate-pop-in"
             >
               <PersonAvatar name={friend} colorIndex={index + 1} className="h-7 w-7 text-xs" />
               {friend}

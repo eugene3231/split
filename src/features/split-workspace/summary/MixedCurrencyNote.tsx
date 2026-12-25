@@ -10,8 +10,8 @@ export function MixedCurrencyNote({ currencies }: Props) {
       <span aria-hidden="true" className="material-symbols-outlined text-sm">
         info
       </span>
-      Totals in {BASE_CURRENCY}, as receipts are in{' '}
-      {new Intl.ListFormat('en', { type: 'conjunction' }).format(currencies)}
+      Totals are converted to {BASE_CURRENCY} because your receipts mix{' '}
+      {new Intl.ListFormat('en', { type: 'conjunction' }).format(currencies)}.
     </p>
   );
 }

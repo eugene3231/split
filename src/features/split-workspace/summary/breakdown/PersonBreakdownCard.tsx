@@ -8,6 +8,7 @@ import type {
   ReceiptBreakdownSection,
   ReceiptBreakdownTotal,
 } from '@features/split-workspace/summary/breakdown/types';
+import { SlipTotal } from '@features/split-workspace/summary/SlipTotal';
 import { PersonAvatar } from '@shared/components/PersonAvatar';
 import {
   formatChargeAmount,
@@ -26,10 +27,10 @@ interface Props {
 // docs/EXPORT-PARITY.md lists it.
 export function PersonBreakdownCard({ breakdown }: Props) {
   return (
-    <div className="flex h-full flex-col surface-card p-4 sm:p-6">
+    <div className="@container slip flex h-full flex-col slip-raised motion-safe:settle-on-scroll">
       {/* Wraps the total under the name rather than truncating the name when both don't fit.
           React only: the PNG card is a fixed 760px wide, so its header always fits on one line. */}
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-5 pb-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <PersonAvatar name={breakdown.person.name} colorIndex={breakdown.colorIndex} />
           <h3 className="truncate text-lg font-semibold text-on-surface sm:text-xl">
@@ -40,19 +41,23 @@ export function PersonBreakdownCard({ breakdown }: Props) {
           <span className="mb-1 block text-xs leading-none font-medium text-on-surface-variant">
             {breakdown.headerLabel}
           </span>
-          <p className="font-headline text-3xl leading-none font-bold tracking-tight text-on-surface tabular-nums">
-            {formatCurrencyFromCents(breakdown.totalCents, breakdown.currency)}
+          <p className="leading-none">
+            <SlipTotal className="[--fit-inset:3rem] [--fit-size:1.875rem]">
+              {formatCurrencyFromCents(breakdown.totalCents, breakdown.currency)}
+            </SlipTotal>
           </p>
           {/* React only: each card keeps its rate; the PNG says it once, above the cards. */}
           {breakdown.conversion && <ConversionLines conversion={breakdown.conversion} />}
         </div>
       </div>
 
-      <Body body={breakdown.body} />
+      <div className="flex flex-1 flex-col px-4 pb-3 sm:px-6">
+        <Body body={breakdown.body} />
 
-      {breakdown.qrDataUrl && (
-        <PayNowQr qrDataUrl={breakdown.qrDataUrl} personName={breakdown.person.name} />
-      )}
+        {breakdown.qrDataUrl && (
+          <PayNowQr qrDataUrl={breakdown.qrDataUrl} personName={breakdown.person.name} />
+        )}
+      </div>
     </div>
   );
 }

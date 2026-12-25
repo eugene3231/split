@@ -11,6 +11,7 @@ import {
   drawRoundedRect,
   drawTitle,
   ellipsizeText,
+  loadHeadlineFont,
 } from '@features/split-workspace/summary/canvas/draw';
 import { FONT, INK, INSET, MUTED, PAGE } from '@features/split-workspace/summary/canvas/theme';
 import {
@@ -38,6 +39,7 @@ export async function generateOverviewImage({
   overview,
   title,
 }: GenerateOverviewImageOptions): Promise<Blob> {
+  await loadHeadlineFont();
   const { rows, width, height } = measureOverviewImage(overview);
   const canvas = document.createElement('canvas');
   canvas.width = width;

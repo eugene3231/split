@@ -22,10 +22,10 @@ interface Props {
 
 // Both the pinned header and the table lay columns out from these, so they line up without
 // measuring: the Item column is fixed and the people share the rest, never below a minimum.
-// From lg the table spans the page: the Item column takes the room a few people leave, so their
-// amounts stay together on the right, and the people columns narrow so twelve fit too. The width
+// From lg the table spans the page: the Item column takes part of the room a few people leave, but
+// not so much that an amount ends up far from its item, and twelve people still fit. The width
 // is measured against the card (`cqw`), because a table resolves percentage column widths unevenly.
-const ITEM_COLUMN = 'w-36 sm:w-56 lg:w-[max(14rem,calc(100cqw-var(--people)*9rem))]';
+const ITEM_COLUMN = 'w-36 sm:w-56 lg:w-[clamp(14rem,calc(100cqw-var(--people)*9rem),42cqw)]';
 const TABLE_WIDTH =
   'w-full min-w-[calc(9rem+var(--people)*4rem)] sm:min-w-[calc(14rem+var(--people)*6.5rem)] lg:min-w-[calc(14rem+var(--people)*5rem)]';
 // Every amount column, the people above it included, shares one right edge.

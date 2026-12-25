@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ClaimItem } from '@features/split-workspace/logic/claim';
 import { ClaimItemRow } from './ClaimItemRow';
@@ -50,6 +50,15 @@ describe('ClaimItemRow', () => {
     expect(screen.getByRole('button', { name: 'Only Alice had this' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Take a bigger share' }));
     expect(callbacks.onStepShare).toHaveBeenCalledWith('increase');
+  });
+
+  it('gives the full price beside a share, and leaves it out when the share is all of it', () => {
+    renderRow();
+    expect(screen.getByTestId('claim-item-full-price-bread')).toHaveTextContent('of $12.00');
+    cleanup();
+
+    renderRow({ ...item, share: item.share && { ...item.share, amountLabel: '$12.00' } });
+    expect(screen.queryByTestId('claim-item-full-price-bread')).not.toBeInTheDocument();
   });
 
   it('renders the full amount directly for selected and unselected items', () => {
@@ -113,7 +122,7 @@ describe('ClaimItemRow', () => {
     const alice = {
       id: 'a',
       name: 'Alice',
-      firstName: 'Alice',
+      shortName: 'Alice',
       colorIndex: 0,
       totalCents: 0,
       isActive: true,
