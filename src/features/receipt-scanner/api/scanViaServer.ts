@@ -14,11 +14,16 @@ const SCAN_TIMEOUT_MS = 60_000;
 let minting: Promise<string> | null = null;
 let lastScan: Promise<unknown> = Promise.resolve();
 
-export async function scanViaServer(file: File, apiUrl: string): Promise<OcrResponse> {
+/** `isCurrent` is asked just before sending: a photo removed during the wait costs no scan. */
+export async function scanViaServer(
+  file: File,
+  apiUrl: string,
+  isCurrent: () => boolean = () => true,
+): Promise<OcrResponse> {
   const stored = loadDeviceToken();
   if (stored) {
     try {
-      return await postScanInTurn(apiUrl, file, stored);
+      return await postScanInTurn(apiUrl, file, stored, isCurrent);
     } catch (error) {
       if (!isNeedsDevice(error)) throw error;
       clearDeviceToken();
@@ -27,7 +32,7 @@ export async function scanViaServer(file: File, apiUrl: string): Promise<OcrResp
 
   const fresh = await mintSharedPass(apiUrl);
   try {
-    return await postScanInTurn(apiUrl, file, fresh);
+    return await postScanInTurn(apiUrl, file, fresh, isCurrent);
   } catch (error) {
     throw isNeedsDevice(error) ? new ScanError('unknown') : error;
   }
@@ -48,8 +53,16 @@ function mintSharedPass(apiUrl: string): Promise<string> {
 }
 
 /** The server refuses a second scan from a pass while the first is running. */
-function postScanInTurn(apiUrl: string, file: File, token: string): Promise<OcrResponse> {
-  const scan = lastScan.then(() => postScan(apiUrl, file, token));
+function postScanInTurn(
+  apiUrl: string,
+  file: File,
+  token: string,
+  isCurrent: () => boolean,
+): Promise<OcrResponse> {
+  const scan = lastScan.then(() => {
+    if (!isCurrent()) throw new ScanError('unknown');
+    return postScan(apiUrl, file, token);
+  });
   lastScan = scan.catch(() => undefined);
   return scan;
 }
