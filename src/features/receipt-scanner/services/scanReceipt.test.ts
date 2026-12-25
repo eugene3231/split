@@ -138,7 +138,11 @@ describe('scanReceipt', () => {
       const result = await scan();
 
       expect(result?.warnings).toEqual(['Blurry']);
-      expect(scanViaServerMock).toHaveBeenCalledWith(file, 'https://api.test');
+      expect(scanViaServerMock).toHaveBeenCalledWith(
+        file,
+        'https://api.test',
+        expect.any(Function),
+      );
       expect(analyzeReceiptWithGeminiMock).not.toHaveBeenCalled();
       expect(useScanStore.getState().scanStateByReceipt.r1.scanWarnings).toEqual(['Blurry']);
     });

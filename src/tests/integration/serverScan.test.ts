@@ -96,6 +96,33 @@ describe('receipt step scanning through the server', () => {
     expect(useGeminiStore.getState().showApiKeyModal).toBe(false);
   });
 
+  it('scans the replacement alone when a photo is swapped during the device check', async () => {
+    stopTurnstile();
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ token: 'pass' }))
+      .mockResolvedValueOnce(Response.json({ receipt }));
+    const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
+    const isScanning = () => useScanStore.getState().scanStateByReceipt.r1.isScanning;
+    const replacement = new File(['new'], 'new.jpg', { type: 'image/jpeg' });
+
+    let first!: Promise<boolean>;
+    act(() => void (first = result.current.handleScanReceipt()));
+    act(() => result.current.handleReceiptFileChange(replacement));
+    expect(isScanning()).toBe(false);
+
+    let second!: Promise<boolean>;
+    act(() => void (second = result.current.handleScanReceipt()));
+    await act(async () => {
+      useTurnstileStore.getState().pending?.resolve('turnstile-ok');
+      expect(await first).toBe(false);
+    });
+    expect(await act(() => second)).toBe(true);
+
+    const scans = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/scan'));
+    expect(scans.map(([, init]) => init.body)).toEqual([replacement]);
+    expect(isScanning()).toBe(false);
+  });
+
   it('opens the key modal with the limit reason when the server says over-limit', async () => {
     window.localStorage.setItem('split.deviceToken', 'pass');
     fetchMock.mockResolvedValueOnce(

@@ -3,6 +3,8 @@ import { FUNNY_LOADING_MESSAGES, getRandomLoadingMessageIndex } from '../logic/l
 
 export type ReceiptScanState = {
   isScanning: boolean;
+  /** The scan now running, so one left behind by a removed photo cannot end it. */
+  scanId?: symbol;
   scanError: string | null;
   scanWarnings: string[];
   /** How far the receipt's current photo has got. Left out until it is sent to be read. */
@@ -43,9 +45,10 @@ type ScanStore = {
   setScanWarnings: (receiptId: string, scanWarnings: string[]) => void;
   setPhotoState: (receiptId: string, photo: ReceiptScanState['photo']) => void;
   clearScanFeedback: (receiptId: string) => void;
-  startScan: (receiptId: string) => void;
+  startScan: (receiptId: string) => symbol;
   advanceLoadingMessage: () => void;
-  finishScan: (receiptId: string) => void;
+  /** Ends the running scan, or only the one named by `scanId`. */
+  finishScan: (receiptId: string, scanId?: symbol) => void;
   resetScanStates: () => void;
 };
 
@@ -78,19 +81,23 @@ export const useScanStore = create<ScanStore>((set) => ({
       }),
     })),
 
-  startScan: (receiptId) =>
+  startScan: (receiptId) => {
+    const scanId = Symbol('scan');
     set((state) => {
       const nextIndex = getRandomLoadingMessageIndex();
       return {
         scanStateByReceipt: updateScanState(state.scanStateByReceipt, receiptId, {
           isScanning: true,
+          scanId,
           scanError: null,
           scanWarnings: [],
           loadingMessage: FUNNY_LOADING_MESSAGES[nextIndex],
           loadingMessageIndex: nextIndex,
         }),
       };
-    }),
+    });
+    return scanId;
+  },
 
   advanceLoadingMessage: () =>
     set((state) => {
@@ -108,14 +115,19 @@ export const useScanStore = create<ScanStore>((set) => ({
       return { scanStateByReceipt: next };
     }),
 
-  finishScan: (receiptId) =>
-    set((state) => ({
-      scanStateByReceipt: updateScanState(state.scanStateByReceipt, receiptId, {
-        isScanning: false,
-        loadingMessage: '',
-        loadingMessageIndex: 0,
-      }),
-    })),
+  finishScan: (receiptId, scanId) =>
+    set((state) => {
+      const running = getScanState(state.scanStateByReceipt, receiptId).scanId;
+      if (scanId && scanId !== running) return state;
+      return {
+        scanStateByReceipt: updateScanState(state.scanStateByReceipt, receiptId, {
+          isScanning: false,
+          scanId: undefined,
+          loadingMessage: '',
+          loadingMessageIndex: 0,
+        }),
+      };
+    }),
 
   resetScanStates: () => set({ scanStateByReceipt: {} }),
 }));
