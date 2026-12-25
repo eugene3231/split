@@ -70,6 +70,19 @@ describe('ReceiptStep', () => {
     expect(screen.getByRole('textbox', { name: 'Price' })).toHaveValue('');
   });
 
+  it('keeps the charges in reach when the last item is cleared while one is on', () => {
+    renderReceipt({
+      items: [makeItem({ name: '', amountInput: '10.00' })],
+      serviceCharge: percentCharge('10'),
+      gst: disabledCharge,
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Price' }), { target: { value: '' } });
+    expect(screen.getByRole('switch', { name: 'Service Charge' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Service Charge' }));
+    expect(screen.queryByRole('switch', { name: 'Service Charge' })).not.toBeInTheDocument();
+  });
+
   it('counts only the items with a price', () => {
     renderReceipt({ items: [makeItem({ id: 'a', amountInput: '' })] });
     expect(screen.getByRole('heading', { name: 'Items' })).toBeInTheDocument();
