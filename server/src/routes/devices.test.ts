@@ -48,6 +48,16 @@ describe('minting a device pass', () => {
     expect((await from('203.0.113.8')).status).toBe(200);
   });
 
+  it('refuses a network over its limit without asking Turnstile', async () => {
+    harness = await startHarness({
+      TRUST_CF_CONNECTING_IP: '1',
+      DEVICE_MINT_LIMIT_PER_IP: '1',
+    });
+    const headers = { 'CF-Connecting-IP': '203.0.113.7' };
+    expect((await mint(harness, PASS_TOKEN, headers)).status).toBe(200);
+    expect((await mint(harness, DOWN_TOKEN, headers)).status).toBe(429);
+  });
+
   it('counts every address in one IPv6 /64 as the same network', async () => {
     harness = await startHarness({
       TRUST_CF_CONNECTING_IP: '1',

@@ -106,7 +106,7 @@ describe('POST /api/v1/scan, a bad photo', () => {
     expect(response.status).toBe(415);
   });
 
-  it('answers 413 when Content-Length is over 10 MiB, without reading the body', async () => {
+  it('answers 413 when Content-Length is over 10 MiB', async () => {
     harness = await startHarness();
     const token = await harness.mintToken();
     const response = await harness.app.request('/api/v1/scan', {
@@ -152,7 +152,7 @@ describe('POST /api/v1/scan, a bad photo', () => {
     expect(await response.json()).toEqual({ kind: 'unreachable' });
   });
 
-  it('spends nothing and never calls Gemini for any of them', async () => {
+  it('spends nothing and never calls Gemini for a file it cannot use', async () => {
     harness = await startHarness();
     const token = await harness.mintToken();
     await harness.scan(token, 'hello', 'text/plain');

@@ -18,7 +18,7 @@ import {
   selectActiveReceipt,
   useReceiptStore,
 } from '@features/split-workspace/stores/receiptStore';
-import { isBlankReceipt } from '@features/split-workspace/logic/blankReceipt';
+import { hasCharges, isBlankReceipt } from '@features/split-workspace/logic/blankReceipt';
 import { getDetectedItemsCount } from '@features/split-workspace/logic/wizardValidation';
 import type { SessionDraft } from '@features/split-workspace/types';
 import { BASE_CURRENCY } from '@shared/constants';
@@ -63,7 +63,7 @@ export function ReceiptStep({ onAddReceipt, onLoadWorkspace }: Props) {
   const hasItems = items.length > 0;
   const pricedCount = getDetectedItemsCount(items);
   // Until something is on the bill, the page is only the ways to put something there.
-  const isStarting = receipts.length === 1 && isBlankReceipt(receipt);
+  const isStarting = receipts.length === 1 && isBlankReceipt(receipt) && !hasCharges(receipt);
 
   return (
     <div>

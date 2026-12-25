@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Receipt } from '@shared/types';
 import {
+  amountCharge,
   disabledCharge,
   makeItem,
   makeReceipt,
@@ -68,6 +69,28 @@ describe('ReceiptStep', () => {
 
     expect(activeReceipt().items).toHaveLength(1);
     expect(screen.getByRole('textbox', { name: 'Price' })).toHaveValue('');
+  });
+
+  it('keeps the charges in reach when the last item is cleared while one is on', () => {
+    renderReceipt({
+      items: [makeItem({ name: '', amountInput: '10.00' })],
+      serviceCharge: percentCharge('10'),
+      gst: disabledCharge,
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Price' }), { target: { value: '' } });
+    expect(screen.getByRole('switch', { name: 'Service Charge' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Service Charge' }));
+    expect(screen.queryByRole('switch', { name: 'Service Charge' })).not.toBeInTheDocument();
+  });
+
+  it('keeps a tip in reach when the last item is cleared', () => {
+    renderReceipt({
+      items: [makeItem({ name: '', amountInput: '' })],
+      gst: disabledCharge,
+      tip: amountCharge('5.00'),
+    });
+    expect(screen.getByRole('switch', { name: 'Tip' })).toBeInTheDocument();
   });
 
   it('counts only the items with a price', () => {

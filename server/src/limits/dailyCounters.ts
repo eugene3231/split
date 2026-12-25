@@ -27,6 +27,7 @@ interface OverLimit {
 }
 
 export type LimitCheck = { ok: true } | OverLimit;
+export type MintCheck = { ok: true } | { ok: false; retryAfterSeconds: number };
 export type ReserveResult = { ok: true; reservation: Reservation } | OverLimit;
 
 export function singaporeDay(now: Date): string {
@@ -46,10 +47,8 @@ export interface DailyCounters {
   check(deviceKey: string, limits: ScanLimits): LimitCheck;
   reserve(deviceKey: string, limits: ScanLimits): ReserveResult;
   refund(reservation: Reservation): void;
-  reserveMint(
-    network: string,
-    limit: number,
-  ): { ok: true } | { ok: false; retryAfterSeconds: number };
+  checkMint(network: string, limit: number): MintCheck;
+  reserveMint(network: string, limit: number): MintCheck;
 }
 
 export function createDailyCounters(db: DatabaseSync, now: () => Date): DailyCounters {
@@ -94,6 +93,13 @@ export function createDailyCounters(db: DatabaseSync, now: () => Date): DailyCou
     return { ok: true };
   }
 
+  function checkMintLimit(moment: Date, network: string, limit: number): MintCheck {
+    const day = singaporeDay(moment);
+    return countOf(day, MINT_BUCKET, hashForDay(day, network)) < limit
+      ? { ok: true }
+      : { ok: false, retryAfterSeconds: secondsUntilNextDay(moment) };
+  }
+
   pruneOnNewDay(singaporeDay(now()));
 
   return {
@@ -119,17 +125,16 @@ export function createDailyCounters(db: DatabaseSync, now: () => Date): DailyCou
       });
     },
 
+    checkMint: (network, limit) => checkMintLimit(now(), network, limit),
+
     reserveMint(network, limit) {
       const moment = now();
       const day = singaporeDay(moment);
       pruneOnNewDay(day);
-      const key = hashForDay(day, network);
       return inTransaction(db, () => {
-        if (countOf(day, MINT_BUCKET, key) >= limit) {
-          return { ok: false as const, retryAfterSeconds: secondsUntilNextDay(moment) };
-        }
-        increment.run(day, MINT_BUCKET, key);
-        return { ok: true as const };
+        const check = checkMintLimit(moment, network, limit);
+        if (check.ok) increment.run(day, MINT_BUCKET, hashForDay(day, network));
+        return check;
       });
     },
   };
