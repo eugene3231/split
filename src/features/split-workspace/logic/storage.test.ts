@@ -538,6 +538,20 @@ describe('importDraftFromJson', () => {
     expect(receipt?.gst).toEqual({ ...defaultGstState, enabled });
   });
 
+  it('keeps GST that was switched on before the first item was typed', () => {
+    const receipt = {
+      ...receipt1,
+      items: [],
+      receiptTotalInput: '',
+      serviceCharge: { ...defaultServiceChargeState, enabled: false },
+      gst: { ...defaultGstState, enabled: true },
+    };
+    const draft = { ...minimalDraftState, version: 3, receipts: [receipt] };
+    window.localStorage.setItem(LOCAL_STORAGE_DRAFT_KEY, JSON.stringify(draft));
+
+    expect(loadPersistedDraft()?.receipts[0].gst.enabled).toBe(true);
+  });
+
   it('shares an item between everyone when its assignment cannot be read', () => {
     const json = JSON.stringify({
       version: 2,
