@@ -2,6 +2,7 @@ import { CHARGE_KINDS } from '@shared/types';
 import type { Person } from '@shared/types';
 import { resolveChargeLabel } from '@features/split-workspace/logic/chargeLabels';
 import { CHARGE_SIGN, centsByPerson } from '@features/split-workspace/logic/split/amounts';
+import { resolveTreatNotes } from '@features/split-workspace/summary/treatNotes';
 import type { ReceiptView, SummaryView } from '@features/split-workspace/summary/summaryView';
 import type {
   OverviewChargeRow,
@@ -57,7 +58,11 @@ function buildSectionTotal(entry: ReceiptView): OverviewSectionTotalRow {
  * One row per priced item, in receipt order. The wizard opens the summary only once every
  * priced item is assigned, so each of them has a line in the split.
  */
-function buildItemRows(people: Person[], { split, currency }: ReceiptView): OverviewItemRow[] {
+function buildItemRows(
+  people: Person[],
+  { receipt, split, currency }: ReceiptView,
+): OverviewItemRow[] {
+  const treatNotes = resolveTreatNotes(receipt, people);
   const rows = new Map<string, OverviewItemRow>();
   for (const person of people) {
     for (const line of split.byPerson[person.id].lines) {
@@ -65,6 +70,7 @@ function buildItemRows(people: Person[], { split, currency }: ReceiptView): Over
         kind: 'item',
         id: line.itemId,
         name: line.name,
+        note: treatNotes.get(line.itemId),
         priceCents: 0,
         currency,
         sharesByPerson: {},

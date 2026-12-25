@@ -6,6 +6,7 @@ import {
   type ReceiptCharges,
 } from '@features/split-workspace/logic/chargeLabels';
 import { CHARGE_SIGN } from '@features/split-workspace/logic/split/amounts';
+import { resolveTreatNotes } from '@features/split-workspace/summary/treatNotes';
 import type {
   ReceiptView,
   SummaryView,
@@ -59,7 +60,7 @@ export function resolveSummaryBreakdown({
         amountCents: view.total.baseSplit.byPerson[person.id].totalCents,
         showRate: true,
       },
-      body: resolveBody(person, view, detail, headerRate),
+      body: resolveBody(person, people, view, detail, headerRate),
       // Someone who owes nothing has an empty code.
       qrDataUrl: qrDataUrls[person.id] || undefined,
     })),
@@ -69,6 +70,7 @@ export function resolveSummaryBreakdown({
 
 function resolveBody(
   person: Person,
+  people: Person[],
   view: SummaryView,
   detail: SummaryDetail,
   headerRate: BreakdownExchangeRate | undefined,
@@ -87,6 +89,7 @@ function resolveBody(
   const sections = view.receipts.flatMap((entry) => {
     const itemRows = buildItemRows(
       entry.split.byPerson[person.id].lines,
+      resolveTreatNotes(entry.receipt, people),
       entry.currency,
       detail === 'all-items',
     );
@@ -147,6 +150,7 @@ function isSameRate(
 
 function buildItemRows(
   lines: SplitLine[],
+  treatNotes: Map<string, string>,
   currency: CurrencyCode,
   showAllItems: boolean,
 ): BreakdownItemRow[] {
@@ -157,6 +161,7 @@ function buildItemRows(
             kind: 'item',
             id: `${line.itemId}:${index}`,
             label: line.name,
+            note: treatNotes.get(line.itemId),
             amountCents: line.amountCents,
             currency,
           },

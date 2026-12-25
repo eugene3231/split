@@ -178,7 +178,19 @@ function Row({ row }: { row: BreakdownRow }): ReactElement {
             row.amountCents === null && 'text-on-surface-variant/50 italic',
           )}
         >
-          <span className="min-w-0 break-words">{row.label}</span>
+          <span className="min-w-0 break-words">
+            {row.label}
+            {row.note && (
+              <span
+                className={cn(
+                  'block text-xs',
+                  row.amountCents !== null && 'text-on-surface-variant',
+                )}
+              >
+                {row.note}
+              </span>
+            )}
+          </span>
           <span className="flex-shrink-0">{formatItemAmount(row)}</span>
         </div>
       );

@@ -11,6 +11,8 @@ export interface OverviewItemRow {
   kind: 'item';
   id: string;
   name: string;
+  /** Shown after the price, such as "Alice's treat". */
+  note?: string;
   priceCents: number;
   currency: CurrencyCode;
   /** Only the people who had the item; everyone else is absent. */

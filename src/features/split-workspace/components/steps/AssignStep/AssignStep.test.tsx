@@ -7,7 +7,12 @@ import {
   defaultServiceChargeState,
 } from '@features/split-workspace/constants';
 import type { EditableItem, ItemAssignment, Person, Receipt } from '@shared/types';
-import { NOBODY, equalShares, makeAssignment } from '@features/split-workspace/logic/assignment';
+import {
+  NOBODY,
+  equalShares,
+  makeAssignment,
+  treatAssignment,
+} from '@features/split-workspace/logic/assignment';
 import { AssignStep } from './AssignStep';
 import type { CurrencyCode } from '@shared/constants';
 import type { AssignMode } from '@features/split-workspace/types';
@@ -318,6 +323,54 @@ describe('AssignStep', () => {
     expect(screen.getByTestId('claim-item-amount-weighted')).toHaveTextContent('$12.00');
   });
 
+  it('offers a treat while the share is open, and takes everyone else off the item', () => {
+    const { refresh } = renderStep('p1');
+    expect(screen.queryByRole('button', { name: 'Alice treats' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('claim-item-amount-shared'));
+    fireEvent.click(screen.getByRole('button', { name: 'Alice treats' }));
+    refresh();
+
+    expect(assignmentOf('shared')).toEqual(treatAssignment('p1'));
+    expect(screen.getByTestId('claim-item-shared')).toHaveTextContent("Alice's treat");
+    expect(screen.getByTestId('claim-item-amount-shared')).toHaveTextContent('$12.00');
+    expect(screen.queryByTestId('claim-item-share-shared')).not.toBeInTheDocument();
+  });
+
+  it('treats instead of saving an amount typed first', () => {
+    const { refresh } = renderStep('p1');
+
+    fireEvent.click(screen.getByTestId('claim-item-amount-shared'));
+    const input = screen.getByTestId('claim-item-amount-shared-input');
+    fireEvent.change(input, { target: { value: '9' } });
+    const treat = screen.getByRole('button', { name: 'Alice treats' });
+    fireEvent.blur(input, { relatedTarget: treat });
+    fireEvent.click(treat);
+    refresh();
+
+    expect(assignmentOf('shared')).toEqual(treatAssignment('p1'));
+  });
+
+  it("locks someone else's treat", () => {
+    setStoreMock([makeReceipt('r1', [makeItem('wine', treatAssignment('p1'))])]);
+    renderStep('p2');
+
+    expect(screen.getByTestId('claim-item-toggle-wine')).toBeDisabled();
+    expect(screen.getByTestId('claim-item-wine')).toHaveTextContent("Alice's treat");
+    expect(screen.queryByRole('button', { name: 'Undo treat' })).not.toBeInTheDocument();
+  });
+
+  it('undoes a treat and leaves the item with the person who was treating', () => {
+    setStoreMock([makeReceipt('r1', [makeItem('wine', treatAssignment('p1'))])]);
+    const { refresh } = renderStep('p1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo treat' }));
+    refresh();
+
+    expect(assignmentOf('wine')).toEqual(equalShares(['p1']));
+    expect(screen.getByTestId('claim-item-share-wine')).toBeInTheDocument();
+  });
+
   it('selects and deselects every item on one receipt for the active person', () => {
     setStoreMock([
       makeReceipt('r1', [makeItem('a'), makeItem('b', equalShares(['p1']))]),
@@ -538,6 +591,21 @@ describe('AssignStep', () => {
 
       expect(expanded('a')).toBe('true');
       expect(expanded('b')).toBe('false');
+    });
+
+    it('lets nobody join a treat, and ends it when the person treating is tapped', () => {
+      setStoreMock([makeReceipt('r1', [makeItem('wine', treatAssignment('p1'))])]);
+      const { refresh } = renderStep('p1', 'item');
+
+      expect(screen.getByTestId('item-claim-wine')).toHaveTextContent("Alice's treat");
+      expect(screen.getByTestId('item-claim-chip-wine-p2')).toBeDisabled();
+      expect(screen.getByTestId('item-claim-everyone-wine')).toBeDisabled();
+
+      fireEvent.click(screen.getByTestId('item-claim-chip-wine-p1'));
+      refresh();
+
+      expect(assignmentOf('wine')).toEqual(NOBODY);
+      expect(screen.getByTestId('item-claim-chip-wine-p2')).toBeEnabled();
     });
 
     it('hands a person picked from the rail to By person', () => {

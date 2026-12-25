@@ -20,6 +20,8 @@ export interface BreakdownItemRow {
   kind: 'item';
   id: string;
   label: string;
+  /** A line under the label, such as "Alice's treat". */
+  note?: string;
   /** Null for an item the person had no share of, which is listed only under "All items". */
   amountCents: number | null;
   currency: CurrencyCode;

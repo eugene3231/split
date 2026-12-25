@@ -6,7 +6,7 @@ import {
   resolvePersonShare,
 } from '@features/split-workspace/logic/itemShare';
 import type { PersonShare } from '@features/split-workspace/logic/itemShare';
-import type { EditableItem, Person, Receipt } from '@shared/types';
+import type { EditableItem, ItemAssignment, Person, Receipt } from '@shared/types';
 import {
   hasEqualShares,
   isItemAssigned,
@@ -32,6 +32,8 @@ export interface ClaimItemShare extends PersonShare {
   canSplitEvenly: boolean;
   /** False once the active person has the whole item alone. */
   canTakeAlone: boolean;
+  /** True when there is someone to treat and it is not already a treat. */
+  canTreat: boolean;
 }
 
 interface ClaimItemBase {
@@ -44,12 +46,16 @@ interface ClaimItemBase {
   claimants: ClaimPerson[];
   /** "1/2 left" when part of the item has nobody yet. */
   leftLabel: string | null;
+  /** "Alice's treat" when one person is treating everyone to the item. */
+  treatLabel: string | null;
 }
 
 export interface ClaimItem extends ClaimItemBase {
   claimedByActive: boolean;
   /** Fully assigned to other people, so the active person can skip past it. */
   takenByOthers: boolean;
+  /** Someone else's treat, which the active person cannot join. */
+  isLocked: boolean;
   /** The active person's slice; null when they are not on the item. */
   share: ClaimItemShare | null;
 }
@@ -126,6 +132,12 @@ export function shortName(person: Person, people: Person[]): string {
     (other) => other.id !== person.id && firstName(other.name).toLowerCase() === name.toLowerCase(),
   );
   return isShared ? person.name : name;
+}
+
+/** "Alice's treat", or null for an item nobody is treating the others to. */
+export function describeTreat({ treatedBy }: ItemAssignment, people: Person[]): string | null {
+  const treater = people.find((person) => person.id === treatedBy);
+  return treater ? `${shortName(treater, people)}'s treat` : null;
 }
 
 export function resolveActivePersonId(personId: string, people: Person[]): string {
@@ -302,6 +314,7 @@ function resolvePricedClaimItem(
       isLeft: !isItemAssigned(item, validIds),
       claimants,
       leftLabel: describeLeftShare(item, claimants),
+      treatLabel: describeTreat(item.assignment, people),
     },
     priceCents,
     isSplitEvenly: claimants.length === people.length && hasEqualShares(item.assignment),
@@ -323,11 +336,13 @@ function resolveClaimItem(
     ...base,
     claimedByActive: share !== null,
     takenByOthers: share === null && !base.isLeft,
+    isLocked: share === null && base.treatLabel !== null,
     share: share && {
       ...share,
       amountLabel: formatCurrencyFromCents(share.amountCents, receipt.currency),
       canSplitEvenly: people.length > 1 && !isSplitEvenly,
       canTakeAlone: base.claimants.length > 1 || item.assignment.unassignedShare > 0,
+      canTreat: people.length > 1 && base.treatLabel === null,
     },
   };
 }
@@ -358,15 +373,17 @@ function resolveItemClaim(
 }
 
 function resolveSelection(items: ClaimItem[]): ClaimSection['activeSelection'] {
-  const claimed = items.filter((item) => item.claimedByActive).length;
+  const open = items.filter((item) => !item.isLocked);
+  const claimed = open.filter((item) => item.claimedByActive).length;
   if (claimed === 0) return 'none';
-  return claimed === items.length ? 'all' : 'some';
+  return claimed === open.length ? 'all' : 'some';
 }
 
-/** A share other than an equal split of the whole item, which reselecting would not restore. */
+/** A treat, or a share other than an equal split, which reselecting would not restore. */
 function hasCustomShare(item: EditableItem, personId: string): boolean {
   if (!Object.hasOwn(item.assignment.shares, personId)) return false;
-  return resolveDiscountedAmountCents(item) !== null && !hasEqualShares(item.assignment);
+  if (resolveDiscountedAmountCents(item) === null) return false;
+  return item.assignment.treatedBy !== undefined || !hasEqualShares(item.assignment);
 }
 
 function describeLeftShare(item: EditableItem, claimants: Person[]): string | null {

@@ -12,6 +12,8 @@ export type ItemAssignment = {
   shares: Record<string, number>;
   /** Share weight nobody has taken yet, on the same scale as `shares`. */
   unassignedShare: number;
+  /** Set while one person is treating everyone to the item. They are then the only one in `shares`. */
+  treatedBy?: string;
 };
 
 export type EditableItem = {

@@ -691,6 +691,35 @@ describe('importDraftFromJson', () => {
     });
   });
 
+  it.each([
+    ['keeps a treat', { shares: { p1: 1 }, unassignedShare: 0, treatedBy: 'p1' }, 'p1'],
+    ['drops a treat by someone not on the item', { shares: { p1: 1 }, treatedBy: 'p2' }, undefined],
+    ['drops a treat on a shared item', { shares: { p1: 1, p2: 1 }, treatedBy: 'p1' }, undefined],
+    [
+      'drops a treat with a share still unassigned',
+      { shares: { p1: 1 }, unassignedShare: 1, treatedBy: 'p1' },
+      undefined,
+    ],
+    ['drops a treat that is not a person id', { shares: { p1: 1 }, treatedBy: 7 }, undefined],
+  ])('%s', (_, assignment, treatedBy) => {
+    const imported = importDraftFromJson(
+      JSON.stringify({
+        version: 3,
+        people: [
+          { id: 'p1', name: 'Alice' },
+          { id: 'p2', name: 'Bob' },
+        ],
+        receipts: [{ id: 'r1', name: 'R1', items: [{ id: 'wine', name: 'Wine', assignment }] }],
+        activeReceiptId: 'r1',
+        savedAt: '',
+      }),
+    );
+
+    const loaded = imported?.receipts[0].items[0].assignment;
+    expect(loaded?.treatedBy).toBe(treatedBy);
+    expect(loaded?.shares).toEqual(assignment.shares);
+  });
+
   it('ignores a non-positive unassigned share', () => {
     const json = JSON.stringify({
       version: 2,

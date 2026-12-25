@@ -160,6 +160,23 @@ describe('layoutCard', () => {
     ]);
   });
 
+  it('makes an item row taller for a note under its name', () => {
+    const wine: BreakdownRow = {
+      kind: 'item',
+      id: 'wine',
+      label: 'Wine',
+      note: "Alice's treat",
+      amountCents: 6000,
+      currency: 'SGD',
+    };
+    const [lunch] = onlySections(card(sections(section([wine, item('Tea')]))));
+
+    expect(lunch.item.rows.map((row) => [row.y, row.height])).toEqual([
+      [68, 62],
+      [130, 38],
+    ]);
+  });
+
   it('gives a section with nothing in it one row for the message', () => {
     const [lunch] = onlySections(
       card(sections(section([{ kind: 'empty', message: 'No items assigned.' }]))),

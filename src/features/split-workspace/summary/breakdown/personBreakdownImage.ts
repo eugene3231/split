@@ -341,6 +341,13 @@ function drawItemRow(ctx: CanvasRenderingContext2D, row: BreakdownItemRow, x: nu
 
   ctx.textAlign = 'right';
   ctx.fillText(formatItemAmount(row), x + SECTION_INNER_WIDTH, y + 27);
+
+  if (row.note) {
+    ctx.textAlign = 'left';
+    if (involved) ctx.fillStyle = MUTED;
+    ctx.font = `${style}400 18px ${FONT}`;
+    ctx.fillText(row.note, x, y + 24 + lines.length * ITEM_WRAP_H);
+  }
   ctx.restore();
 }
 

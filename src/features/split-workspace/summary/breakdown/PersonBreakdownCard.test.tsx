@@ -47,6 +47,14 @@ describe('PersonBreakdownCard', () => {
     );
   });
 
+  it('puts a note under the name of its item', () => {
+    render(
+      <PersonBreakdownCard breakdown={breakdown(lunch([{ ...laksa, note: "Alice's treat" }]))} />,
+    );
+
+    expect(screen.getByText("Alice's treat").parentElement).toHaveTextContent(/^Laksa/);
+  });
+
   it('leaves out the receipt heading when the section has none', () => {
     const { rerender } = render(<PersonBreakdownCard breakdown={breakdown(lunch([laksa]))} />);
     expect(screen.getByText('Lunch')).toBeInTheDocument();

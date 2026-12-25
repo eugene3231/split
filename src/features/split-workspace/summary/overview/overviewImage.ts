@@ -4,6 +4,7 @@ import type {
   OverviewRow,
   SummaryOverview,
 } from '@features/split-workspace/summary/overview/types';
+import { formatItemDetail } from '@features/split-workspace/summary/overview/overviewFormat';
 import {
   canvasToBlob,
   drawCardShell,
@@ -144,7 +145,7 @@ function drawRow(
         y,
         width: labelWidth,
         label: row.name,
-        detail: formatCurrencyFromCents(row.priceCents, row.currency),
+        detail: formatItemDetail(row),
         font: `500 22px ${FONT}`,
       });
       overview.people.forEach((person, index) => {

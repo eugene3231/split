@@ -27,6 +27,7 @@ Preconditions:
 - **Whose items.** Each receipt is `getByRole('region', { name: <receipt> })`. By person, its level 2 heading reads `Alice's items` with the accessible name `Alice's items on <receipt>`, and the receipt's name is the smaller line below. By item, the heading is the receipt's name.
 - **By item.** Switch with `page.getByRole('radio', { name: 'By item' }).click()`. Open a row with its `item-claim-toggle-<itemId>` checkbox, tick people, and go on with `item-claim-next-<itemId>`.
 - **Shares.** On the active person's item, the stepper and share field sit on the second line (`claim-item-actions-<itemId>`).
+- **Treat.** Click `claim-item-amount-<itemId>`, then `getByRole('button', { name: 'Alice treats' })`. The row then holds `Alice's treat` and `Undo treat`. On everyone else's screen the item's checkbox is disabled.
 - **Split leftovers.** With items left, choose the bottom bar `Split N left evenly`. A dialog lists them in `split-leftovers-list`. Confirming assigns them and the bar moves on.
 - **Proof.** `storage()['split:receipt-draft:v1'].receipts[n].items[m].assignment.shares` maps person ids to weights. Map ids to names through `draft.people`.
 

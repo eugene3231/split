@@ -11,7 +11,7 @@ Each summary view is drawn twice: in React on screen, and on a canvas for the ex
 
 - **Which rows appear, and in what order.** `resolveSummaryBreakdown` and `resolveSummaryOverview` return each card and each table section as a list of rows (`BreakdownRow`, `OverviewRow` in each folder's `types.ts`). Both renderers walk that list. Neither chooses whether a heading, a rule, a charge, an empty message or a PayNow code is there.
 - **Every kind of row is handled in both.** The renderers `switch` on `row.kind`. A new kind fails `pnpm typecheck` in the screen component, the canvas layout and the canvas drawing until each one handles it.
-- **The wording of amounts.** `breakdown/breakdownFormat.ts` formats the `—` for an item a person had none of, the sign on a charge, and the `≈` and rate lines. Both card renderers call it.
+- **The wording of amounts.** `breakdown/breakdownFormat.ts` formats the `—` for an item a person had none of, the sign on a charge, and the `≈` and rate lines. Both card renderers call it. `overview/overviewFormat.ts` does the same for the line under an item's name in the overview.
 - **The image is drawn where it was measured.** `layoutCard` places everything in a card once. The image is sized from that layout and drawn from the same object.
 
 So a change to what a card or the table contains is made in `summaryBreakdown.ts` or `summaryOverview.ts`, with a test beside it, and both renderers follow.

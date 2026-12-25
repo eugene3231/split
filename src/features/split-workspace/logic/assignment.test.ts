@@ -9,6 +9,7 @@ import {
   isItemAssigned,
   makeAssignment,
   syncItemsWithPeople,
+  treatAssignment,
 } from './assignment';
 
 const people: Person[] = [
@@ -93,6 +94,20 @@ describe('syncItemsWithPeople', () => {
     const [synced] = syncItemsWithPeople([item(equalShares(['p1', 'p2']))], []);
 
     expect(synced.assignment).toEqual(NOBODY);
+  });
+});
+
+describe('a treat when people change', () => {
+  it('ends when the person treating leaves the split', () => {
+    const [synced] = syncItemsWithPeople([item(treatAssignment('gone'))], people);
+
+    expect(synced.assignment).toEqual(NOBODY);
+  });
+
+  it('stays when anyone else does', () => {
+    const treated = item(treatAssignment('p1'));
+
+    expect(syncItemsWithPeople([treated], [people[0]])[0]).toBe(treated);
   });
 });
 

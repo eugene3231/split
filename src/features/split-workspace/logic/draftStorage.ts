@@ -13,6 +13,7 @@ import {
   createDefaultItem,
   equalShares,
   makeAssignment,
+  treatAssignment,
 } from '@features/split-workspace/logic/assignment';
 import { jsonStorage, lenientArray, parseJson } from '@features/split-workspace/logic/jsonStorage';
 import { isNonEmpty, mapNonEmpty } from '@features/split-workspace/logic/nonEmpty';
@@ -44,8 +45,17 @@ const unassignedSchema = z
 
 // `shares` has no fallback: it is what tells this shape from the version 2 one below.
 const assignmentSchema = z
-  .object({ shares: weightsSchema, unassignedShare: unassignedSchema })
-  .transform(({ shares, unassignedShare }) => makeAssignment(shares, unassignedShare));
+  .object({
+    shares: weightsSchema,
+    unassignedShare: unassignedSchema,
+    treatedBy: z.string().optional().catch(undefined),
+  })
+  .transform(({ shares, unassignedShare, treatedBy }) => {
+    const assignment = makeAssignment(shares, unassignedShare);
+    const holders = Object.keys(assignment.shares);
+    const isTreat = holders.length === 1 && holders[0] === treatedBy;
+    return isTreat && assignment.unassignedShare === 0 ? treatAssignment(treatedBy) : assignment;
+  });
 
 /**
  * Version 2 listed the people on an item and kept weights beside them, where a missing weight

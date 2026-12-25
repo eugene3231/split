@@ -52,6 +52,7 @@ export function PersonClaimList({ sections, activePerson, people, direction, onC
               apply({ type: 'split-evenly', personIds: people.map((person) => person.id) })
             }
             onTakeAlone={() => apply({ type: 'only-person', personId: activePerson.id })}
+            onTreat={() => apply({ type: 'treat', personId: activePerson.id })}
           />
         );
       })}

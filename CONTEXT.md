@@ -12,6 +12,10 @@ _Avoid_: Allocation, ownership
 A positive whole-number share used to divide an assigned item unequally between selected people.
 _Avoid_: Ratio, percentage
 
+**Treat**:
+An item one person pays for in full on everyone's behalf. Nobody else can join it until they undo it.
+_Avoid_: Gift, sponsored item
+
 **Unassigned share**:
 The part of an item's share weights that nobody has taken yet, such as the other half of an item one person had half of.
 _Avoid_: Remainder, leftover weight
