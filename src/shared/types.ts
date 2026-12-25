@@ -90,7 +90,7 @@ export type Receipt = {
   discount: ChargeState;
   serviceCharge: ChargeState;
   gst: ChargeState;
-  /** Added on top of the printed total, as a percent of the subtotal before tax. */
+  /** Added on top of the printed total. A percent is taken after the discount and before tax. */
   tip: ChargeState;
   receiptTotalInput: string;
   /** A fixed amount the store added to reach its printed total, split evenly and never taxed. */

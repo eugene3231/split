@@ -3,23 +3,23 @@ import type { ChargeState } from '@shared/types';
 import type { CurrencyCode } from '@shared/constants';
 import { ChargeToggle } from '@features/split-workspace/components/shared/ChargeToggle';
 import {
+  STARTING_TIP_PERCENT,
   TIP_PERCENTS,
   selectedTipPercent,
-  type TipGuidance,
 } from '@features/split-workspace/logic/tipGuidance';
 
 interface Props {
   tip: ChargeState;
   onChange: (next: ChargeState) => void;
-  guidance: TipGuidance;
+  hint: string;
   currency: CurrencyCode;
 }
 
-export function TipControl({ tip, onChange, guidance, currency }: Props) {
+export function TipControl({ tip, onChange, hint, currency }: Props) {
   const handleChange = (next: ChargeState) => {
     const isSwitchedOnBlank =
       next.enabled && !tip.enabled && next.mode === 'percent' && next.percentInput.trim() === '';
-    onChange(isSwitchedOnBlank ? { ...next, percentInput: guidance.suggestedPercent } : next);
+    onChange(isSwitchedOnBlank ? { ...next, percentInput: STARTING_TIP_PERCENT } : next);
   };
 
   return (
@@ -48,7 +48,7 @@ export function TipControl({ tip, onChange, guidance, currency }: Props) {
             ))}
           </ToggleGroup.Root>
           <p className="text-xs text-on-surface-variant" data-testid="tip-hint">
-            {guidance.hint}
+            {hint}
           </p>
         </div>
       )}
