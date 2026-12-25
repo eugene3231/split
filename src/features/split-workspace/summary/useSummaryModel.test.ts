@@ -276,6 +276,7 @@ describe('useSummaryModel', () => {
     expect(
       result.current.summaryBreakdown.personBreakdowns.map((person) => person.qrDataUrl),
     ).toEqual([undefined, 'data:Bob']);
+    expect(result.current.summaryOverview.payer).toEqual(alice);
   });
 
   it('reports generation failure when QR generation rejects', async () => {
