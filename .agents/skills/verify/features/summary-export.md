@@ -22,7 +22,7 @@ The Summary step shows what everyone owes, as one card per person or as an overv
 
 Preconditions:
 
-- Every priced item is assigned. Load `lunch-for-three` and walk `Next: Bob`, `Next: Charlie`, `See summary`, as `test-split-summary` does.
+- Every priced item is assigned. Load `lunch-for-three` and choose `See summary`, as `test-split-summary` does.
 
 - **Cards.** `grand-total-card` holds the total (`$61.15` for Lunch for 3). Each card is a level-3 heading with the person's name followed by `Total` and the amount, so assert on `page.getByRole('main').last().ariaSnapshot()`.
 - **Copy text.** Run `page.getByTestId('export-copy-text-btn').click()`, then read `navigator.clipboard.readText()` in the page. The run grants clipboard permissions.

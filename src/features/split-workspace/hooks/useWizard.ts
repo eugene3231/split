@@ -9,7 +9,6 @@ import { getContinueLabel } from '@features/split-workspace/logic/wizardSteps';
 import { isStepValid } from '@features/split-workspace/logic/wizardValidation';
 import {
   resolveActivePersonId,
-  countItemsLeft,
   listItemsLeft,
   resolveClaimContinue,
   resolvePreviousPersonId,
@@ -41,12 +40,7 @@ export function useWizard(items: EditableItem[], people: Person[], receipts: Rec
 
   const activeStep = resolveWizardStep(activeStepState, items, allReceiptItems, people);
   const activePersonId = resolveActivePersonId(activePersonIdState, people);
-  const claimContinue = resolveClaimContinue(
-    assignMode,
-    people,
-    activePersonId,
-    countItemsLeft(receipts, people),
-  );
+  const claimContinue = resolveClaimContinue(assignMode, receipts, people, activePersonId);
 
   useEffect(() => {
     saveWizardState({ step: activeStep, activePersonId, assignMode });
