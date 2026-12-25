@@ -29,7 +29,6 @@ export function getRandomLoadingMessageIndex(excludeIndex?: number): number {
     return Math.floor(Math.random() * messageCount);
   }
 
-  // Pick any other message index to avoid immediate repeats.
   const offset = Math.floor(Math.random() * (messageCount - 1)) + 1;
   return (excludeIndex + offset) % messageCount;
 }

@@ -18,10 +18,6 @@ import { ReceiptSplitterPage } from '@pages/ReceiptSplitterPage';
 import { NOBODY, equalShares, makeAssignment } from '@features/split-workspace/logic/assignment';
 import { reloadWorkspace } from '../tests/integration/testHelpers';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function resetStore() {
   useReceiptStore.getState().resetSplit();
   useGeminiStore.setState({
@@ -104,10 +100,6 @@ function expectActiveStepNav(step: 'people' | 'receipt' | 'items' | 'final') {
   expect(screen.getByTestId(`wizard-step-nav-${step}`)).toHaveAttribute('aria-current', 'step');
 }
 
-// ---------------------------------------------------------------------------
-// Setup
-// ---------------------------------------------------------------------------
-
 beforeEach(() => {
   vi.restoreAllMocks();
   window.localStorage.clear();
@@ -134,10 +126,6 @@ beforeEach(() => {
     value: { writeText: vi.fn().mockResolvedValue(undefined) },
   });
 });
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 describe('ReceiptSplitterPage integration', () => {
   describe('People step', () => {

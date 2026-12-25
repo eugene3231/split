@@ -30,8 +30,6 @@ function readPaynow(payload: string) {
   return { ...fields, '26': readTlv(merchantAccount) };
 }
 
-// ─── normalizeMobile ─────────────────────────────────────────────────────────
-
 describe('normalizeMobile', () => {
   it('accepts canonical +65 format', () => {
     expect(normalizeMobile('+6591234567')).toBe('+6591234567');
@@ -87,8 +85,6 @@ describe('normalizeMobile', () => {
     expect(normalizeMobile('12345678901')).toBeNull();
   });
 });
-
-// ─── buildPaynowString ────────────────────────────────────────────────────────
 
 describe('buildPaynowString', () => {
   const mobile = '+6591234567';
