@@ -46,9 +46,15 @@ const generateContentResponse = z.object({
 const NO_USAGE: TokenUsage = { promptTokens: null, outputTokens: null };
 
 const NOT_THE_PHOTOS_FAULT = new Set([401, 403, 404, 408, 429]);
+// Gemini answers 400, the same as for a bad photo, when the key is wrong or the project may not call it.
+const SERVER_SETUP_REJECTED = /"(API_KEY_INVALID|FAILED_PRECONDITION)"/;
 
-function classifyFailure(status: number): GeminiScan {
-  const photoRejected = status >= 400 && status < 500 && !NOT_THE_PHOTOS_FAULT.has(status);
+function classifyFailure(status: number, rawBody: string): GeminiScan {
+  const photoRejected =
+    status >= 400 &&
+    status < 500 &&
+    !NOT_THE_PHOTOS_FAULT.has(status) &&
+    !SERVER_SETUP_REJECTED.test(rawBody);
   return photoRejected ? { outcome: 'bad-image' } : { outcome: 'unavailable', reason: 'rejected' };
 }
 
@@ -88,7 +94,7 @@ export async function scanWithGemini(options: ScanWithGeminiOptions): Promise<Ge
     return { outcome: 'unavailable', reason: timedOut ? 'timeout' : 'network' };
   }
 
-  if (!response.ok) return classifyFailure(response.status);
+  if (!response.ok) return classifyFailure(response.status, rawBody);
 
   let payload: z.infer<typeof generateContentResponse>;
   try {
