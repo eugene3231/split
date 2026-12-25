@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { centsByPerson } from '@features/split-workspace/logic/split/amounts';
 import { firstName } from '@features/ux-prototypes/logic/prototypeFormat';
 import type { PrototypeReceipt } from '@features/ux-prototypes/logic/prototypeReceipt';
 import { usePrototypeSplit } from '@features/ux-prototypes/hooks/usePrototypeSplit';
@@ -8,11 +9,13 @@ import { ClaimProgress } from './ClaimProgress';
 import { ClaimTally } from './ClaimTally';
 
 export function ClaimPrototype({ receipt }: { receipt: PrototypeReceipt }) {
-  const { people, items, assignments, split, toggle, assign } = usePrototypeSplit(receipt);
+  const { people, items, assignments, split, unassignedCount, toggle, assign } =
+    usePrototypeSplit(receipt);
+  const totals = centsByPerson(split, 'total');
   const [activeIndex, setActiveIndex] = useState(0);
   const activePerson = people[activeIndex];
   const activeName = firstName(activePerson.name);
-  const claimedCount = items.length - split.unassignedItemCount;
+  const claimedCount = items.length - unassignedCount;
   const nextIndex = (activeIndex + 1) % people.length;
 
   return (
@@ -22,7 +25,7 @@ export function ClaimPrototype({ receipt }: { receipt: PrototypeReceipt }) {
           <ClaimProgress claimed={claimedCount} total={items.length} />
           <ClaimPeopleRail
             people={people}
-            totals={split.totalByPersonCents}
+            totals={totals}
             activeIndex={activeIndex}
             onSelect={setActiveIndex}
             className="-mx-5 mt-5 overflow-x-auto px-5 pb-1 lg:hidden"
@@ -59,14 +62,14 @@ export function ClaimPrototype({ receipt }: { receipt: PrototypeReceipt }) {
         <aside className="hidden lg:sticky lg:top-6 lg:mt-4 lg:block lg:self-start">
           <ClaimTally
             name={activeName}
-            totalCents={split.totalByPersonCents[activePerson.id]}
+            totalCents={totals[activePerson.id]}
             nextName={firstName(people[nextIndex].name)}
             onNext={() => setActiveIndex(nextIndex)}
             className="mb-4"
           />
           <ClaimPeopleRail
             people={people}
-            totals={split.totalByPersonCents}
+            totals={totals}
             activeIndex={activeIndex}
             onSelect={setActiveIndex}
             className="max-h-[55vh] flex-col overflow-y-auto p-1 [&>button]:w-full"
@@ -76,7 +79,7 @@ export function ClaimPrototype({ receipt }: { receipt: PrototypeReceipt }) {
 
       <ClaimTally
         name={activeName}
-        totalCents={split.totalByPersonCents[activePerson.id]}
+        totalCents={totals[activePerson.id]}
         nextName={firstName(people[nextIndex].name)}
         onNext={() => setActiveIndex(nextIndex)}
         className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md lg:hidden"

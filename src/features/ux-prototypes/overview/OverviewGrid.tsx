@@ -18,8 +18,8 @@ interface Props {
 }
 
 function shareCents(split: SplitResult, personId: string, itemId: string): number | null {
-  const line = split.lineItemsByPerson[personId].find((row) => row.itemId === itemId);
-  return line?.involved ? line.assignedAmountCents : null;
+  const line = split.byPerson[personId].lines.find((row) => row.itemId === itemId);
+  return line?.amountCents ?? null;
 }
 
 export function OverviewGrid({ people, items, assignments, split, className }: Props) {
@@ -103,7 +103,7 @@ export function OverviewGrid({ people, items, assignments, split, className }: P
               </th>
               {people.map((person) => (
                 <td key={person.id} className="px-1 py-2.5 text-center">
-                  {formatMoney(split.totalByPersonCents[person.id])}
+                  {formatMoney(split.byPerson[person.id].totalCents)}
                 </td>
               ))}
             </tr>

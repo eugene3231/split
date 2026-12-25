@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { computeSplit } from '@shared/logic/split/split';
+import { computeSplit } from '@features/split-workspace/logic/split/split';
 import {
   PROTOTYPE_CHARGES,
+  countUnassigned,
   setAssignees,
   toEditableItems,
   toggleAssignee,
@@ -11,11 +12,10 @@ import {
 export function usePrototypeSplit(receipt: PrototypeReceipt) {
   const [assignments, setAssignments] = useState(receipt.initialAssignments);
 
-  const split = computeSplit({
-    people: receipt.people,
-    items: toEditableItems(receipt.items, assignments),
-    ...PROTOTYPE_CHARGES,
-  });
+  const split = computeSplit(
+    { items: toEditableItems(receipt.items, assignments), ...PROTOTYPE_CHARGES },
+    receipt.people,
+  );
 
   return {
     receiptName: receipt.name,
@@ -23,6 +23,7 @@ export function usePrototypeSplit(receipt: PrototypeReceipt) {
     items: receipt.items,
     assignments,
     split,
+    unassignedCount: countUnassigned(receipt.items, assignments),
     toggle: (itemId: string, personId: string) =>
       setAssignments((current) => toggleAssignee(current, itemId, personId)),
     assign: (itemId: string, personIds: string[]) =>

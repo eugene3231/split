@@ -33,7 +33,7 @@ export function OverviewSettlePanel({ people, split, className }: Props) {
               {person.name}
             </span>
             <span className="shrink-0 font-semibold tabular-nums">
-              {formatMoney(split.totalByPersonCents[person.id])}
+              {formatMoney(split.byPerson[person.id].totalCents)}
             </span>
           </li>
         ))}

@@ -5,7 +5,8 @@ import { OverviewGrid } from './OverviewGrid';
 import { OverviewSettlePanel } from './OverviewSettlePanel';
 
 export function OverviewPrototype({ receipt }: { receipt: PrototypeReceipt }) {
-  const { receiptName, people, items, assignments, split } = usePrototypeSplit(receipt);
+  const { receiptName, people, items, assignments, split, unassignedCount } =
+    usePrototypeSplit(receipt);
 
   return (
     <div className="min-h-screen bg-overview-bg font-prototype-sans text-overview-ink">
@@ -19,16 +20,17 @@ export function OverviewPrototype({ receipt }: { receipt: PrototypeReceipt }) {
             <div>
               <p className="text-[11px] font-medium text-overview-muted">Total</p>
               <p className="text-3xl font-bold tracking-tight tabular-nums">
-                {formatMoney(split.grandTotalCents)}
+                {formatMoney(split.totals.totalCents)}
               </p>
             </div>
             <p className="pb-1 text-xs text-overview-muted tabular-nums">
-              {formatMoney(split.subtotalCents)} items · {formatMoney(split.serviceChargeCents)}{' '}
-              service · {formatMoney(split.gstCents)} GST
+              {formatMoney(split.totals.subtotalCents)} items ·{' '}
+              {formatMoney(split.totals.chargeCents.service)} service ·{' '}
+              {formatMoney(split.totals.chargeCents.gst)} GST
             </p>
-            {split.unassignedItemCount > 0 && (
+            {unassignedCount > 0 && (
               <span className="mb-1 rounded-md bg-overview-warn-bg px-2.5 py-1 text-xs font-semibold text-overview-warn">
-                {split.unassignedItemCount} unassigned
+                {unassignedCount} unassigned
               </span>
             )}
           </div>

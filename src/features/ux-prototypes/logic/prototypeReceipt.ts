@@ -1,3 +1,4 @@
+import { equalShares } from '@features/split-workspace/logic/assignment';
 import type { ChargeState, EditableItem, Person } from '@shared/types';
 
 export type PrototypeAssignments = Record<string, string[]>;
@@ -111,6 +112,7 @@ export const PROTOTYPE_CHARGES = {
   discount: percentCharge(''),
   serviceCharge: percentCharge('10'),
   gst: percentCharge('9'),
+  roundingInput: '',
 };
 
 export function toggleAssignee(
@@ -133,6 +135,10 @@ export function setAssignees(
   return { ...assignments, [itemId]: [...personIds] };
 }
 
+export function countUnassigned(items: PrototypeItem[], assignments: PrototypeAssignments): number {
+  return items.filter((item) => !assignments[item.id]?.length).length;
+}
+
 export function toEditableItems(
   items: PrototypeItem[],
   assignments: PrototypeAssignments,
@@ -140,6 +146,6 @@ export function toEditableItems(
   return items.map((item) => ({
     ...item,
     discountPercentInput: '',
-    assignment: { mode: 'equal', personId: '', personIds: assignments[item.id] ?? [] },
+    assignment: equalShares(assignments[item.id] ?? []),
   }));
 }
