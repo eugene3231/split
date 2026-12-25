@@ -22,6 +22,7 @@ function selectedStyle(color: string): CSSProperties {
 /** Fills its grid cell, so a tap that adds or changes an amount never moves another chip. */
 export function PersonChip({ chip, onToggle, testId }: Props) {
   const { person, selected } = chip;
+  const color = personColor(person.colorIndex);
 
   return (
     <button
@@ -36,7 +37,7 @@ export function PersonChip({ chip, onToggle, testId }: Props) {
           ? 'text-on-surface'
           : 'border-surface-container-highest bg-surface-container-lowest text-on-surface-variant hover:border-outline-variant hover:text-on-surface',
       )}
-      style={selected ? selectedStyle(personColor(person.colorIndex)) : undefined}
+      style={selected ? selectedStyle(color) : undefined}
     >
       <PersonAvatar
         name={person.name}
@@ -52,10 +53,7 @@ export function PersonChip({ chip, onToggle, testId }: Props) {
         )}
       </span>
       {selected && (
-        <span
-          className="shrink-0 motion-safe:animate-pop-in"
-          style={{ color: personColor(person.colorIndex) }}
-        >
+        <span className="shrink-0 motion-safe:animate-pop-in" style={{ color }}>
           <CheckIcon className="h-4 w-4" />
         </span>
       )}

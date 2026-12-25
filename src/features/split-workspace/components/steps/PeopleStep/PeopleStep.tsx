@@ -33,7 +33,6 @@ export function PeopleStep({ onLoadWorkspace }: Props) {
     if (names.length === 0) return;
     addPeople(names);
     setPeopleInput('');
-    // Ready for the next name, also after a tap on Add.
     inputRef.current?.focus();
   };
 

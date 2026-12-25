@@ -12,7 +12,7 @@ export function flyFromTap(element: HTMLElement | null) {
   const { left, top, height } = element.getBoundingClientRect();
   const x = tap.x - left;
   const y = tap.y - (top + height / 2);
-  element.animate?.(
+  element.animate(
     [
       { transform: `translate(${x}px, ${y}px) scale(2)`, opacity: 1 },
       { transform: `translate(${x / 2}px, ${y / 2 - ARC_PX}px) scale(1.7)`, opacity: 1 },

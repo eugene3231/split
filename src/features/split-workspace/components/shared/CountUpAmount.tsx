@@ -3,7 +3,7 @@ import { formatCurrencyFromCents } from '@shared/logic/core/money';
 import { prefersMotion } from './motion';
 import type { CurrencyCode } from '@shared/constants';
 
-const CHANGE_MS = 400;
+const DURATION_MS = 400;
 
 interface Props {
   cents: number;
@@ -36,7 +36,7 @@ export function CountUpAmount({ cents, currency, className }: Props) {
     const tick = (now: number) => {
       // Timed from the first frame: performance.now() can already be ahead of a frame's own time.
       start ??= now;
-      const progress = Math.min(1, (now - start) / CHANGE_MS);
+      const progress = Math.min(1, (now - start) / DURATION_MS);
       if (progress === 1) {
         shownCents.current = cents;
         delete element.dataset.counting;

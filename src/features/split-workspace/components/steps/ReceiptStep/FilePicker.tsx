@@ -1,12 +1,12 @@
 import type { ComponentProps } from 'react';
 import { cn } from '@shared/utils/cn';
 
-interface FilePickerProps extends Omit<ComponentProps<'input'>, 'type'> {
+interface Props extends Omit<ComponentProps<'input'>, 'type'> {
   icon: string;
   label: string;
 }
 
-export function FilePicker({ icon, label, className, ...inputProps }: FilePickerProps) {
+export function FilePicker({ icon, label, className, ...inputProps }: Props) {
   return (
     <label
       className={cn(

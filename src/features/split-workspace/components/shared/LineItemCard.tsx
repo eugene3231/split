@@ -37,9 +37,8 @@ export function LineItemCard({ item, discount, currency, onUpdate, onRemove }: P
 
   const discountVisible = showDiscount || !!item.discountPercentInput;
 
-  // "+ Discount" waits until its row is used, so an item stays one line. On wide screens with a
-  // pointer it has a place in that line. Elsewhere it opens a second line, which then stays: closing
-  // it on blur would move the next button out from under the tap that caused the blur.
+  // "+ Discount" waits until its row is used, so each item stays one line. On a phone it then stays:
+  // hiding it on blur would move the next button out from under the tap that caused the blur.
   return (
     <li
       onFocus={() => setWasUsed(true)}

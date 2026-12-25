@@ -10,8 +10,8 @@ import {
   drawPersonAvatar,
   drawRoundedRect,
   drawTitle,
-  loadHeadlineFont,
   ellipsizeText,
+  loadHeadlineFont,
 } from '@features/split-workspace/summary/canvas/draw';
 import { FONT, INK, INSET, MUTED, PAGE } from '@features/split-workspace/summary/canvas/theme';
 import {

@@ -157,7 +157,7 @@ export function drawSlip(
 
 /** A canvas draws with whatever is loaded, so the headline font has to be there first. */
 export async function loadHeadlineFont(): Promise<void> {
-  await document.fonts?.load(`700 48px ${HEADLINE_FONT}`).catch(() => []);
+  await document.fonts.load(`700 48px ${HEADLINE_FONT}`).catch(() => []);
 }
 
 export interface PersonAvatarArgs {

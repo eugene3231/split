@@ -30,7 +30,7 @@ export function joinedOffsets(
     const row = tops.indexOf(box.top);
     const fromMiddle = lefts.length > 1 ? column - middle : row % 2 === 0 ? -1 : 1;
     return {
-      x: lefts.length > 1 ? (middle - column) * columnGap : 0,
+      x: (middle - column) * columnGap,
       y: row === 0 ? 0 : -row * rowGap,
       tilt: Math.sign(fromMiddle) as JoinedOffset['tilt'],
     };
@@ -52,13 +52,13 @@ export function tearApart(sheet: HTMLElement | null): (() => void) | undefined {
   const animations = pieces.map((piece, index) => {
     const { x, y, tilt } = offsets[index];
     const joined = `translate(${x}px, ${y}px)`;
-    return piece.animate?.(
+    return piece.animate(
       [
         { transform: `translate(${x}px, ${y - DROP_PX}px)`, opacity: 0, easing: 'ease-out' },
         { transform: joined, opacity: 1, offset: 0.34 },
         { transform: joined, offset: 0.42, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
         {
-          transform: `translate(${-x * 0.6}px, ${10}px) rotate(${tilt}deg)`,
+          transform: `translate(${-x * 0.6}px, 10px) rotate(${tilt}deg)`,
           offset: 0.7,
           easing: 'ease-in-out',
         },
@@ -68,5 +68,5 @@ export function tearApart(sheet: HTMLElement | null): (() => void) | undefined {
     );
   });
 
-  return () => animations.forEach((animation) => animation?.cancel());
+  return () => animations.forEach((animation) => animation.cancel());
 }

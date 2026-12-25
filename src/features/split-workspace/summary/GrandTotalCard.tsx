@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { Person, Receipt } from '@shared/types';
-import { SlipTotal } from './SlipTotal';
 import { formatMoneyAmount, getCurrencySymbol } from '@shared/logic/core/money';
 import { ReceiptNameField } from '@features/split-workspace/components/shared/ReceiptNameField';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { cn } from '@shared/utils/cn';
 import { PayNowField } from './PayNowField';
+import { SlipTotal } from './SlipTotal';
 import type { PayNowStatus } from './useSummaryModel';
 import { CheckIcon } from '@features/split-workspace/components/shared/CheckIcon';
 import type { CurrencyCode } from '@shared/constants';
@@ -40,7 +40,7 @@ export function GrandTotalCard({
   return (
     <div
       data-testid="grand-total-card"
-      className="@container slip mb-2 px-4 pt-3 pb-3 text-left text-on-primary [--slip:var(--color-primary)] sm:px-6 sm:pt-4 sm:pb-3"
+      className="@container slip mb-2 px-4 py-3 text-left text-on-primary [--slip:var(--color-primary)] sm:px-6 sm:pt-4"
     >
       <div className="flex items-center justify-between gap-3">
         <span className="min-w-0 flex-1 text-sm font-semibold text-white/80">
