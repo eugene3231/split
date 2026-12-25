@@ -505,6 +505,52 @@ describe('importDraftFromJson', () => {
     expect(imported?.receipts[0].gst).toEqual(defaultGstState);
   });
 
+  it.each([
+    ['switches the charges off on a receipt saved blank', '', false],
+    ['keeps the charges of a receipt with something on it', 'Laksa', true],
+  ])('%s', (_, itemName, enabled) => {
+    const draft = {
+      version: 3,
+      people: [],
+      receipts: [
+        {
+          id: 'r1',
+          name: 'R1',
+          items: [{ id: 'i1', name: itemName, amountInput: '', discountPercentInput: '' }],
+          serviceCharge: { ...defaultServiceChargeState, enabled: true },
+          gst: { ...defaultGstState, enabled: true },
+        },
+      ],
+    };
+    window.localStorage.setItem(LOCAL_STORAGE_DRAFT_KEY, JSON.stringify(draft));
+
+    const receipt = loadPersistedDraft()?.receipts[0];
+
+    expect(receipt?.serviceCharge).toEqual({ ...defaultServiceChargeState, enabled });
+    expect(receipt?.gst).toEqual({ ...defaultGstState, enabled });
+  });
+
+  it.each([
+    ['GST on its own', { enabled: false }, {}],
+    ['a fixed service charge', { mode: 'amount', amountInput: '10' }, {}],
+    ['a different GST rate', {}, { percentInput: '8' }],
+  ])('keeps %s entered before the first item is typed', (_, serviceCharge, gst) => {
+    const receipt = {
+      ...receipt1,
+      items: [],
+      receiptTotalInput: '',
+      serviceCharge: { ...defaultServiceChargeState, enabled: true, ...serviceCharge },
+      gst: { ...defaultGstState, enabled: true, ...gst },
+    };
+    const draft = { ...minimalDraftState, version: 3, receipts: [receipt] };
+    window.localStorage.setItem(LOCAL_STORAGE_DRAFT_KEY, JSON.stringify(draft));
+
+    expect(loadPersistedDraft()?.receipts[0]).toMatchObject({
+      serviceCharge: receipt.serviceCharge,
+      gst: receipt.gst,
+    });
+  });
+
   it('shares an item between everyone when its assignment cannot be read', () => {
     const json = JSON.stringify({
       version: 2,

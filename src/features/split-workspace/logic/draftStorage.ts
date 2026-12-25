@@ -181,6 +181,30 @@ export function savePersistedDraft(draft: SessionDraft): void {
   draftStorage.save(draft);
 }
 
+function isOnAtDefaultRate(charge: ChargeState, fallback: ChargeState): boolean {
+  return (
+    charge.enabled && charge.mode === fallback.mode && charge.percentInput === fallback.percentInput
+  );
+}
+
+/** Blank receipts used to be saved with both charges on at their default rates, before anyone asked. */
+function switchOffUnaskedCharges(receipt: Receipt): Receipt {
+  const isBlank =
+    !receipt.receiptTotalInput.trim() &&
+    receipt.items.every((item) => !item.name.trim() && !item.amountInput.trim());
+  const isUntouched =
+    isBlank &&
+    isOnAtDefaultRate(receipt.serviceCharge, defaultServiceChargeState) &&
+    isOnAtDefaultRate(receipt.gst, defaultGstState);
+  if (!isUntouched) return receipt;
+  return {
+    ...receipt,
+    serviceCharge: { ...receipt.serviceCharge, enabled: false },
+    gst: { ...receipt.gst, enabled: false },
+  };
+}
+
 export function loadPersistedDraft(): SessionDraft | null {
-  return draftStorage.load();
+  const draft = draftStorage.load();
+  return draft && { ...draft, receipts: mapNonEmpty(draft.receipts, switchOffUnaskedCharges) };
 }
