@@ -32,7 +32,7 @@ The server parses all of these once at startup in `server/src/env.ts` and refuse
 | `PORT`                     | `8080`                                      | Listen port.                                                                    |
 | `SCAN_LIMIT_PER_DEVICE`    | `20`                                        | Scans per phone per day.                                                        |
 | `SCAN_LIMIT_GLOBAL`        | `200`                                       | Scans per day across all phones.                                                |
-| `DEVICE_MINT_LIMIT_PER_IP` | `10`                                        | New passes per client address per day.                                          |
+| `DEVICE_MINT_LIMIT_PER_IP` | `10`                                        | New passes per client network per day.                                          |
 | `APP_VERSION`              | `dev`                                       | Shown by the health route. The image sets it from the build argument `GIT_SHA`. |
 
 ## Routes
@@ -49,11 +49,11 @@ Every error body carries a `kind`, and the browser decides on that kind. Only a 
 
 ## Limits
 
-A day is a calendar day in Singapore time (UTC+8), so limits reset at 16:00 UTC. Counts live in `daily_counters`. A scan reserves one count from the phone and one from the global total before Gemini is called, in one transaction. It gives both back when the failure is not the phone's doing: a network error, a timeout, Gemini 429 or 5xx, or Gemini 401, 403 or 404 (the server key or model is wrong). It keeps them when Gemini rejected the photo with another 4xx such as 400 (answered 422 `bad-image`), and when Gemini answered but the output could not be read, because Gemini billed for that call or the phone supplied the input.
+A day is a calendar day in Singapore time (UTC+8), so limits reset at 16:00 UTC. Counts live in `daily_counters`. A scan reserves one count from the phone and one from the global total before Gemini is called, in one transaction. It gives both back when the failure is not the phone's doing: a network error, a timeout, Gemini 429 or 5xx, or Gemini saying the server's key, project or model is wrong (401, 403, 404, or a 400 marked `API_KEY_INVALID` or `FAILED_PRECONDITION`). It keeps them when Gemini rejected the photo with another 4xx such as 400 (answered 422 `bad-image`), and when Gemini answered but the output could not be read, because Gemini billed for that call or the phone supplied the input.
 
 Before the body is read, a scan checks both daily limits without counting (429 `over-limit` when either is used up), then takes an in-flight slot: one scan at a time per phone and four in all. A refused scan gets 503 `unreachable` with `Retry-After: 5`. The slot is released when the scan ends, however it ends. Rows older than two days are removed at startup and at the first request of a new day.
 
-Mint limits count by `sha256(day + address)`, so no raw address is stored or logged.
+Mint limits count by network: one IPv4 address, or one IPv6 /64, because a phone or home can use any address in its /64. The key is `sha256(day + network)`, so no raw address is stored or logged.
 
 ## Behind the tunnel
 

@@ -20,6 +20,12 @@ interface AssignStepStoreMock {
 
 let storeMock: AssignStepStoreMock;
 
+const sgdSplit = { byPerson: { p1: { totalCents: 1200 }, p2: { totalCents: 450 } } };
+let splitsMock: { consolidated: unknown; totals: { currency: CurrencyCode; split: unknown } };
+beforeEach(() => {
+  splitsMock = { consolidated: sgdSplit, totals: { currency: 'SGD', split: sgdSplit } };
+});
+
 vi.mock('@features/split-workspace/stores/receiptStore', () => ({
   useReceiptStore: vi.fn((selector: (state: Record<string, unknown>) => unknown) =>
     selector(storeMock as unknown as Record<string, unknown>),
@@ -31,9 +37,7 @@ vi.mock('zustand/shallow', () => ({
 }));
 
 vi.mock('@features/split-workspace/hooks/useSplits', () => ({
-  useSplits: () => ({
-    consolidated: { byPerson: { p1: { totalCents: 1200 }, p2: { totalCents: 450 } } },
-  }),
+  useSplits: () => splitsMock,
 }));
 
 function makeItem(id: string, assignment: ItemAssignment = NOBODY): EditableItem {
@@ -193,12 +197,31 @@ describe('AssignStep', () => {
     );
   });
 
+  it("heads each receipt with the active person's avatar and name above the receipt's name", () => {
+    renderStep('p2');
+
+    const section = within(screen.getByRole('region', { name: 'Receipt r1' }));
+    expect(section.getByRole('heading', { level: 2 })).toHaveTextContent("Bob's items");
+    expect(section.getByTestId('claim-heading-r1')).toHaveTextContent(
+      /^BBob's itemsReceipt r11 left$/,
+    );
+  });
+
   it('switches the person from the people rail', () => {
     const { onSelectPerson } = renderStep();
 
     fireEvent.click(screen.getAllByTestId('claim-person-p2')[0]);
 
     expect(onSelectPerson).toHaveBeenCalledWith('p2');
+  });
+
+  it("shows each person's running total in the currency the bill totals in", () => {
+    const myrSplit = { byPerson: { p1: { totalCents: 1600 }, p2: { totalCents: 0 } } };
+    splitsMock = { consolidated: sgdSplit, totals: { currency: 'MYR', split: myrSplit } };
+    renderStep();
+
+    expect(screen.getAllByTestId('claim-person-p1')[0]).toHaveTextContent('RM16.00');
+    expect(screen.getAllByTestId('claim-person-p1')[0]).not.toHaveTextContent('$');
   });
 
   it('steps a shared item up to half and down to a third in the row', () => {
@@ -373,7 +396,9 @@ describe('AssignStep', () => {
     const second = screen.getByTestId('claim-section-r2');
     expect(screen.getByTestId('claim-item-a')).toBeInTheDocument();
     expect(within(second).getByTestId('claim-item-b')).toBeInTheDocument();
-    expect(within(second).getByRole('heading', { level: 2 })).toHaveTextContent(/^Receipt r2$/);
+    expect(within(second).getByRole('heading', { level: 2 })).toHaveAccessibleName(
+      "Alice's items on Receipt r2",
+    );
 
     fireEvent.click(within(second).getByTestId('claim-item-toggle-b'));
     refresh();
@@ -404,6 +429,8 @@ describe('AssignStep', () => {
       expect(screen.getAllByTestId('claim-person-p2')[0]).toHaveAttribute('aria-pressed', 'false');
       expect(screen.queryByRole('checkbox', { name: /Select all items/ })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Split all evenly' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: 'Receipt r1' })).toBeInTheDocument();
+      expect(screen.queryByText("Bob's items")).not.toBeInTheDocument();
     });
 
     it('opens the first item left, and one row at a time on tap', () => {

@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { EditableItem, Person, Receipt } from '@shared/types';
 import { DEFAULT_GEMINI_MODEL } from '@features/receipt-scanner/constants';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
@@ -58,32 +58,6 @@ describe('useWizard', () => {
     useScanStore.setState({ scanStateByReceipt: {} });
   });
 
-  afterEach(() => vi.unstubAllEnvs());
-
-  describe('asking for a key on the way to the receipt step', () => {
-    function goToReceiptStepWithoutKey() {
-      useGeminiStore.setState({ geminiApiKeyInput: '' });
-      saveWizardState({ step: 'people', activePersonId: '', assignMode: 'person' });
-      const { result } = renderWizard([makeReceipt('r1', [])]);
-      act(() => result.current.handleNext());
-      return result;
-    }
-
-    it('opens the key modal when there is no key and no server', () => {
-      goToReceiptStepWithoutKey();
-
-      expect(useGeminiStore.getState().showApiKeyModal).toBe(true);
-    });
-
-    it('stays quiet when the server can scan without a key', () => {
-      vi.stubEnv('VITE_API_URL', 'https://api.test');
-      const result = goToReceiptStepWithoutKey();
-
-      expect(result.current.activeStep).toBe('receipt');
-      expect(useGeminiStore.getState().showApiKeyModal).toBe(false);
-    });
-  });
-
   function renderWizard(receipts: Receipt[], activeReceiptId = receipts[0].id) {
     return renderHook(() =>
       useWizard(
@@ -103,6 +77,17 @@ describe('useWizard', () => {
     expect(result.current.activeStep).toBe('items');
     expect(result.current.activePersonId).toBe('p1');
     expect(result.current.continueLabel).toBe('Next: Bob');
+  });
+
+  it('leaves the key dialog closed on the way to a receipt, even with no key', () => {
+    useGeminiStore.setState({ geminiApiKeyInput: '' });
+    const { result } = renderWizard([makeReceipt('r1', ['i1'])]);
+
+    act(() => result.current.handleNext());
+    expect(result.current.activeStep).toBe('receipt');
+    act(() => result.current.handleAddReceipt());
+
+    expect(useGeminiStore.getState().showApiKeyModal).toBe(false);
   });
 
   it('moves to the next person, then the summary once everything is claimed', () => {

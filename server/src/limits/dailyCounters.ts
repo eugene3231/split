@@ -20,11 +20,14 @@ export interface Reservation {
   deviceKey: string;
 }
 
-export type ReserveResult =
-  | { ok: true; reservation: Reservation }
-  | { ok: false; scope: LimitScope; retryAfterSeconds: number };
+interface OverLimit {
+  ok: false;
+  scope: LimitScope;
+  retryAfterSeconds: number;
+}
 
-export type LimitCheck = { ok: true } | { ok: false; scope: LimitScope; retryAfterSeconds: number };
+export type LimitCheck = { ok: true } | OverLimit;
+export type ReserveResult = { ok: true; reservation: Reservation } | OverLimit;
 
 export function singaporeDay(now: Date): string {
   return new Date(now.getTime() + SINGAPORE_OFFSET_MS).toISOString().slice(0, 10);
@@ -35,7 +38,7 @@ function secondsUntilNextDay(now: Date): number {
   return Math.ceil((DAY_MS - sinceMidnight) / 1000);
 }
 
-export function hashForDay(day: string, value: string): string {
+function hashForDay(day: string, value: string): string {
   return createHash('sha256').update(`${day}${value}`).digest('hex');
 }
 
@@ -43,7 +46,10 @@ export interface DailyCounters {
   check(deviceKey: string, limits: ScanLimits): LimitCheck;
   reserve(deviceKey: string, limits: ScanLimits): ReserveResult;
   refund(reservation: Reservation): void;
-  reserveMint(ip: string, limit: number): { ok: true } | { ok: false; retryAfterSeconds: number };
+  reserveMint(
+    network: string,
+    limit: number,
+  ): { ok: true } | { ok: false; retryAfterSeconds: number };
 }
 
 export function createDailyCounters(db: DatabaseSync, now: () => Date): DailyCounters {
@@ -113,11 +119,11 @@ export function createDailyCounters(db: DatabaseSync, now: () => Date): DailyCou
       });
     },
 
-    reserveMint(ip, limit) {
+    reserveMint(network, limit) {
       const moment = now();
       const day = singaporeDay(moment);
       pruneOnNewDay(day);
-      const key = hashForDay(day, ip);
+      const key = hashForDay(day, network);
       return inTransaction(db, () => {
         if (countOf(day, MINT_BUCKET, key) >= limit) {
           return { ok: false as const, retryAfterSeconds: secondsUntilNextDay(moment) };

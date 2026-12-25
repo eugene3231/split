@@ -15,3 +15,13 @@ export function resolveClientIp(source: ClientIpSource): ClientIp {
   }
   return { ok: true, ip: source.socketAddress ?? 'unknown' };
 }
+
+/** One home or phone usually holds a whole IPv6 /64, so every address in it is the same network. */
+export function networkOf(ip: string): string {
+  if (isIP(ip) !== 6 || ip.startsWith('::ffff:')) return ip;
+  const [head, tail] = new URL(`http://[${ip.split('%')[0]}]`).hostname.slice(1, -1).split('::');
+  const start = head.split(':').filter(Boolean);
+  const end = tail?.split(':').filter(Boolean) ?? [];
+  const zeros = Array<string>(8 - start.length - end.length).fill('0');
+  return `${[...start, ...zeros, ...end].slice(0, 4).join(':')}::/64`;
+}

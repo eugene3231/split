@@ -40,9 +40,13 @@ function itemNames() {
 
 async function scanUntilLimitReached() {
   const hook = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
-  await act(() => hook.result.current.handleScanReceipt());
+  let filledIn!: Promise<boolean>;
+  act(() => {
+    filledIn = hook.result.current.handleScanReceipt();
+  });
   await waitFor(() => expect(useGeminiStore.getState().showApiKeyModal).toBe(true));
   render(<GeminiApiKeyModal />);
+  return { filledIn };
 }
 
 function saveKey(key: string) {
@@ -75,11 +79,12 @@ afterEach(() => {
 
 describe('key modal opened by a failed server scan', () => {
   it('retries that scan once with the saved key and fills the items', async () => {
-    await scanUntilLimitReached();
+    const { filledIn } = await scanUntilLimitReached();
 
     saveKey('AIza-new');
 
-    await waitFor(() => expect(itemNames()).toEqual(['Nasi Lemak']));
+    await expect(filledIn).resolves.toBe(true);
+    expect(itemNames()).toEqual(['Nasi Lemak']);
     expect(directScan).toHaveBeenCalledTimes(1);
     expect(directScan.mock.calls[0][1]).toBe('AIza-new');
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -99,21 +104,36 @@ describe('key modal opened by a failed server scan', () => {
     expect(itemNames()).toEqual(['Old']);
   });
 
+  it('keeps edits made while the server scan was running', async () => {
+    const { filledIn } = await scanUntilLimitReached();
+    act(() => useReceiptStore.getState().addItem('r1'));
+
+    saveKey('AIza-new');
+
+    await expect(filledIn).resolves.toBe(false);
+    expect(itemNames()).toEqual(['Old', '']);
+    expect(useScanStore.getState().scanStateByReceipt.r1.scanError).toContain(
+      'Your edits were kept',
+    );
+  });
+
   it('retries nothing when the modal is closed without a key', async () => {
-    await scanUntilLimitReached();
+    const { filledIn } = await scanUntilLimitReached();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
 
+    await expect(filledIn).resolves.toBe(false);
     expect(directScan).not.toHaveBeenCalled();
     expect(itemNames()).toEqual(['Old']);
     expect(useScanStore.getState().scanStateByReceipt.r1.scanError).toContain('free scans');
   });
 
   it('retries nothing when the key is saved empty', async () => {
-    await scanUntilLimitReached();
+    const { filledIn } = await scanUntilLimitReached();
 
     saveKey('   ');
 
+    await expect(filledIn).resolves.toBe(false);
     expect(directScan).not.toHaveBeenCalled();
   });
 
@@ -129,8 +149,9 @@ describe('key modal opened by a failed server scan', () => {
   });
 
   it('does not carry a closed scan retry into a later manual open', async () => {
-    await scanUntilLimitReached();
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    const { filledIn } = await scanUntilLimitReached();
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    await expect(filledIn).resolves.toBe(false);
     act(() => useGeminiStore.getState().setShowApiKeyModal(true));
 
     saveKey('AIza-later');

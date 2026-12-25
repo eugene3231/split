@@ -124,6 +124,7 @@ export function resetAllStores() {
     geminiApiKeyInput: '',
     geminiModel: DEFAULT_GEMINI_MODEL,
     showApiKeyModal: false,
+    apiKeyRequest: null,
   });
   personIdCounter = 0;
 }

@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 
-export type StubMode = 'ok' | '400' | '401' | '429' | '503' | 'hang' | 'junk';
+export type StubMode = 'ok' | '400' | 'bad-key' | '401' | '429' | '503' | 'hang' | 'junk';
 
 export const STUB_RECEIPT = {
   items: [
@@ -74,6 +74,26 @@ export function startStubGemini({ port, delayMs = 200 }: StubOptions): Promise<S
         if (mode === '400' || mode === '401' || mode === '429' || mode === '503') {
           res.statusCode = Number(mode);
           res.end(JSON.stringify({ error: { message: 'stub secret upstream detail' } }));
+          return;
+        }
+        if (mode === 'bad-key') {
+          res.statusCode = 400;
+          res.end(
+            JSON.stringify({
+              error: {
+                code: 400,
+                message: 'API key not valid. Please pass a valid API key.',
+                status: 'INVALID_ARGUMENT',
+                details: [
+                  {
+                    '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+                    reason: 'API_KEY_INVALID',
+                    domain: 'googleapis.com',
+                  },
+                ],
+              },
+            }),
+          );
           return;
         }
         const text = mode === 'junk' ? 'not json at all' : JSON.stringify(STUB_RECEIPT);

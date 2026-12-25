@@ -36,7 +36,7 @@ describe('WorkspaceMenu', () => {
 
   it('opens and closes the menu from the header button and on Escape', () => {
     seedBlankWorkspace();
-    render(<WorkspaceMenu onLoadWorkspace={vi.fn()} />);
+    render(<WorkspaceMenu onLoadWorkspace={vi.fn()} onResetSplit={vi.fn()} />);
 
     openMenu();
     expect(screen.getByTestId('workspace-menu-btn')).toHaveAttribute('aria-expanded', 'true');
@@ -48,7 +48,7 @@ describe('WorkspaceMenu', () => {
 
   it('closes on Escape', () => {
     seedBlankWorkspace();
-    render(<WorkspaceMenu onLoadWorkspace={vi.fn()} />);
+    render(<WorkspaceMenu onLoadWorkspace={vi.fn()} onResetSplit={vi.fn()} />);
 
     openMenu();
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
@@ -58,7 +58,7 @@ describe('WorkspaceMenu', () => {
   it('loads a test split without asking when there is nothing to lose', () => {
     seedBlankWorkspace();
     const onLoadWorkspace = vi.fn();
-    render(<WorkspaceMenu onLoadWorkspace={onLoadWorkspace} />);
+    render(<WorkspaceMenu onLoadWorkspace={onLoadWorkspace} onResetSplit={vi.fn()} />);
 
     openMenu();
     fireEvent.click(screen.getByTestId('workspace-preset-lunch-for-three'));
@@ -71,7 +71,7 @@ describe('WorkspaceMenu', () => {
   it('asks before a test split replaces people already in the split', () => {
     seedWorkspaceWithPeople();
     const onLoadWorkspace = vi.fn();
-    render(<WorkspaceMenu onLoadWorkspace={onLoadWorkspace} />);
+    render(<WorkspaceMenu onLoadWorkspace={onLoadWorkspace} onResetSplit={vi.fn()} />);
 
     openMenu();
     fireEvent.click(screen.getByTestId('workspace-preset-lunch-for-three'));
@@ -90,7 +90,7 @@ describe('WorkspaceMenu', () => {
   it('imports a Split export after confirming', async () => {
     seedWorkspaceWithPeople();
     const onLoadWorkspace = vi.fn();
-    render(<WorkspaceMenu onLoadWorkspace={onLoadWorkspace} />);
+    render(<WorkspaceMenu onLoadWorkspace={onLoadWorkspace} onResetSplit={vi.fn()} />);
     const json = exportDraftToJson({
       people: [{ id: 'p9', name: 'Mei' }],
       receipts: [makeReceipt({ id: 'r9', items: [makeItem({ name: 'Satay' })] })],
@@ -112,7 +112,7 @@ describe('WorkspaceMenu', () => {
   it('says so when the picked file is not a Split export, and keeps the split', async () => {
     seedWorkspaceWithPeople();
     const onLoadWorkspace = vi.fn();
-    render(<WorkspaceMenu onLoadWorkspace={onLoadWorkspace} />);
+    render(<WorkspaceMenu onLoadWorkspace={onLoadWorkspace} onResetSplit={vi.fn()} />);
 
     await pickFile(new File(['{"version":7}'], 'other.json', { type: 'application/json' }));
 
@@ -121,5 +121,55 @@ describe('WorkspaceMenu', () => {
     );
     expect(onLoadWorkspace).not.toHaveBeenCalled();
     expect(useReceiptStore.getState().people.map((person) => person.name)).toEqual(['Zed']);
+  });
+
+  describe('Reset split', () => {
+    function openResetConfirmation() {
+      const onResetSplit = vi.fn();
+      render(<WorkspaceMenu onLoadWorkspace={vi.fn()} onResetSplit={onResetSplit} />);
+      openMenu();
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Reset split' }));
+      const dialog = screen.getByRole('alertdialog', { name: 'Reset this split?' });
+      return { onResetSplit, dialog };
+    }
+
+    it('asks first, then resets the split once confirmed', () => {
+      seedWorkspaceWithPeople();
+      const { onResetSplit, dialog } = openResetConfirmation();
+
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(onResetSplit).not.toHaveBeenCalled();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Reset split' }));
+
+      expect(onResetSplit).toHaveBeenCalledOnce();
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    it('asks even when the split is blank', () => {
+      seedBlankWorkspace();
+      const { onResetSplit } = openResetConfirmation();
+
+      expect(onResetSplit).not.toHaveBeenCalled();
+    });
+
+    it('keeps the split when the user cancels', () => {
+      seedWorkspaceWithPeople();
+      const { onResetSplit, dialog } = openResetConfirmation();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      expect(onResetSplit).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    it('keeps the split when Escape closes the dialog', () => {
+      seedWorkspaceWithPeople();
+      const { onResetSplit, dialog } = openResetConfirmation();
+
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+
+      expect(onResetSplit).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
   });
 });

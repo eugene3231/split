@@ -219,10 +219,13 @@ describe('POST /api/v1/scan, when Gemini fails', () => {
     expect(harness.stub.requests()).toBe(3);
   });
 
-  it('refunds the scan and asks for a key when Gemini rejects the server key', async () => {
+  it.each([
+    ['401', '401'],
+    ['400 API_KEY_INVALID', 'bad-key'],
+  ] as const)('refunds the scan when Gemini rejects the server key with %s', async (_, mode) => {
     harness = await startHarness();
     const token = await harness.mintToken();
-    harness.stub.setMode('401');
+    harness.stub.setMode(mode);
     const response = await harness.scan(token, JPEG);
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ kind: 'unreachable' });

@@ -37,7 +37,9 @@ Examples, and the `useEffect` anti-patterns in full: [docs/REACT-TYPESCRIPT.md](
 
 Merge classes with `cn()`. Design tokens go in the `@theme` block in `src/index.css`; reach for `style={{}}` only where Tailwind cannot. Extract a component once a class list repeats or hides a real UI concept.
 
-Motion uses the `--animate-*` tokens in `src/index.css`, always behind `motion-safe:` so reduced motion turns it off. Step and person changes go through `SlideIn` with `useSlideDirection`.
+Motion uses the `--animate-*` tokens in `src/index.css`, always behind `motion-safe:` so reduced motion turns it off. Step and person changes go through `SlideIn` with `useSlideDirection`. Motion that has to be measured first (`flyFromTap`, `tearApart`) uses `element.animate` and checks `prefersMotion()`. Never animate an amount through someone else's figure or up from zero: `CountUpAmount` only counts one person's own change.
+
+Keep it quiet: white paper, ink text, and a person's colour only in small things (avatars, ticks) or as a faint tint. Receipts, the list of people and people's cards are `slip`s; controls and settings are `surface-card`s. Totals use `font-headline` at its normal width, never condensed.
 
 ## Tests
 

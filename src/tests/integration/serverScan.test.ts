@@ -1,10 +1,12 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { createElement } from 'react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OcrResponse } from '@shared/types';
 import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
 import { useTurnstileStore } from '@features/receipt-scanner/stores/turnstileStore';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import { ReceiptStep } from '@features/split-workspace/components/steps/ReceiptStep/ReceiptStep';
 import { useReceiptImport } from '@features/split-workspace/components/steps/ReceiptStep/useReceiptImport';
 import { equalShares } from '@features/split-workspace/logic/assignment';
 import { makeItem, makePerson, makeReceipt, resetAllStores, seedStore } from './testHelpers';
@@ -64,6 +66,23 @@ afterEach(() => {
 });
 
 describe('receipt step scanning through the server', () => {
+  it('scans an untouched receipt on the first press, with no key and no dialog', async () => {
+    window.localStorage.setItem('split.deviceToken', 'pass');
+    fetchMock.mockResolvedValueOnce(Response.json({ receipt }));
+    useReceiptStore.getState().resetSplit();
+    const { activeReceiptId, patchReceipt } = useReceiptStore.getState();
+    patchReceipt(activeReceiptId, {
+      receiptFile: new File(['%PDF-'], 'r.pdf', { type: 'application/pdf' }),
+    });
+    render(createElement(ReceiptStep, { onAddReceipt: vi.fn() }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Scan receipt' }));
+
+    expect(await screen.findByDisplayValue('Nasi Lemak')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(useGeminiStore.getState().showApiKeyModal).toBe(false);
+  });
+
   it('fills the items with no key, minting a pass on the first scan', async () => {
     fetchMock
       .mockResolvedValueOnce(Response.json({ token: 'pass' }))
@@ -84,10 +103,10 @@ describe('receipt step scanning through the server', () => {
     );
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
 
-    await act(() => result.current.handleScanReceipt());
+    act(() => void result.current.handleScanReceipt());
 
     await waitFor(() => expect(useGeminiStore.getState().showApiKeyModal).toBe(true));
-    expect(useGeminiStore.getState().apiKeyModalReason).toBe(
+    expect(useGeminiStore.getState().apiKeyRequest?.reason).toBe(
       "You've used today's free scans. Add your own Gemini key to keep scanning.",
     );
     expect(useReceiptStore.getState().receipts[0].items.map((item) => item.name)).toEqual(['Old']);
