@@ -11,20 +11,23 @@ import { requestTurnstileToken } from '@features/receipt-scanner/stores/turnstil
 
 const SCAN_TIMEOUT_MS = 60_000;
 
+let minting: Promise<string> | null = null;
+let lastScan: Promise<unknown> = Promise.resolve();
+
 export async function scanViaServer(file: File, apiUrl: string): Promise<OcrResponse> {
   const stored = loadDeviceToken();
   if (stored) {
     try {
-      return await postScan(apiUrl, file, stored);
+      return await postScanInTurn(apiUrl, file, stored);
     } catch (error) {
       if (!isNeedsDevice(error)) throw error;
       clearDeviceToken();
     }
   }
 
-  const fresh = await mintDeviceToken(apiUrl, await requestTurnstileToken());
+  const fresh = await mintSharedPass(apiUrl);
   try {
-    return await postScan(apiUrl, file, fresh);
+    return await postScanInTurn(apiUrl, file, fresh);
   } catch (error) {
     throw isNeedsDevice(error) ? new ScanError('unknown') : error;
   }
@@ -32,6 +35,23 @@ export async function scanViaServer(file: File, apiUrl: string): Promise<OcrResp
 
 function isNeedsDevice(error: unknown): boolean {
   return error instanceof ScanError && error.kind === 'needs-device';
+}
+
+/** A Turnstile token works once, so scans that start together wait for one mint. */
+function mintSharedPass(apiUrl: string): Promise<string> {
+  minting ??= requestTurnstileToken()
+    .then((turnstileToken) => mintDeviceToken(apiUrl, turnstileToken))
+    .finally(() => {
+      minting = null;
+    });
+  return minting;
+}
+
+/** The server refuses a second scan from a pass while the first is running. */
+function postScanInTurn(apiUrl: string, file: File, token: string): Promise<OcrResponse> {
+  const scan = lastScan.then(() => postScan(apiUrl, file, token));
+  lastScan = scan.catch(() => undefined);
+  return scan;
 }
 
 async function postScan(apiUrl: string, file: File, token: string): Promise<OcrResponse> {

@@ -78,6 +78,49 @@ describe('scanViaServer', () => {
     expect(window.localStorage.getItem('split.deviceToken')).toBe('fresh');
   });
 
+  it('mints one pass for two first scans started together', async () => {
+    replies = [
+      Response.json({ token: 'fresh' }),
+      Response.json({ receipt }),
+      Response.json({ receipt }),
+    ];
+
+    await expect(
+      Promise.all([scanViaServer(file, API), scanViaServer(file, API)]),
+    ).resolves.toEqual([receipt, receipt]);
+
+    expect(urlsCalled()).toEqual(['/api/v1/devices', '/api/v1/scan', '/api/v1/scan']);
+    expect(checksShown).toBe(1);
+  });
+
+  it('mints again for a later scan after a shared mint fails', async () => {
+    replies = [errorReply(503, { kind: 'unreachable' })];
+    const failed = await Promise.allSettled([scanViaServer(file, API), scanViaServer(file, API)]);
+    expect(failed.map((scan) => scan.status)).toEqual(['rejected', 'rejected']);
+    expect(urlsCalled()).toEqual(['/api/v1/devices']);
+
+    replies = [Response.json({ token: 'fresh' }), Response.json({ receipt })];
+    await expect(scanViaServer(file, API)).resolves.toEqual(receipt);
+  });
+
+  it('sends one photo at a time, because the server refuses a second from the same pass', async () => {
+    saveDeviceToken('pass');
+    let answerFirst!: (reply: Response) => void;
+    fetchMock
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (answerFirst = resolve)))
+      .mockImplementationOnce(() => Promise.resolve(Response.json({ receipt })));
+
+    const first = scanViaServer(file, API);
+    const second = scanViaServer(file, API);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    answerFirst(errorReply(422, { kind: 'bad-image' }));
+    await expect(first).rejects.toMatchObject({ kind: 'bad-image' });
+    await expect(second).resolves.toEqual(receipt);
+  });
+
   it('mints once and retries once when the stored pass is refused', async () => {
     saveDeviceToken('stale');
     replies = [
