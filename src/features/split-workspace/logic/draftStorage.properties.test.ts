@@ -48,6 +48,7 @@ function receiptArb(personIds: string[]): fc.Arbitrary<Omit<Receipt, 'id'>> {
     discount: chargeArb,
     serviceCharge: chargeArb,
     gst: chargeArb,
+    tip: chargeArb,
     receiptTotalInput: inputArb,
     roundingInput: fc.oneof(fc.constant(''), fc.constantFrom('0.02', '-0.03')),
     currency: fc.constantFrom(...CURRENCY_CODES),
@@ -66,14 +67,16 @@ const workspaceArb: fc.Arbitrary<WorkspaceState> = fc
         fc.array(receipt, { maxLength: 2 }),
         fc.nat(),
         fc.oneof(fc.constant(''), fc.stringMatching(/^[89]\d{7}$/)),
+        fc.constantFrom(null, ...people.map((person) => person.id)),
       )
-      .map(([first, rest, activeIndex, payerMobile]): WorkspaceState => ({
+      .map(([first, rest, activeIndex, payerMobile, payerId]): WorkspaceState => ({
         people,
         receipts: [
           { ...first, id: 'r0' },
           ...rest.map((receipt, index) => ({ ...receipt, id: `r${index + 1}` })),
         ],
         activeReceiptId: `r${activeIndex % (rest.length + 1)}`,
+        payerId,
         payerMobile,
       }));
   });

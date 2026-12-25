@@ -5,6 +5,7 @@ export const CHARGE_SIGN: Record<ChargeKind, 'minus' | 'plus'> = {
   service: 'plus',
   gst: 'plus',
   rounding: 'plus',
+  tip: 'plus',
 };
 
 /** A value for every charge. Adding a charge kind fails to compile here until it has one. */
@@ -14,12 +15,18 @@ export function mapCharges<T>(valueOf: (kind: ChargeKind) => T): Record<ChargeKi
     service: valueOf('service'),
     gst: valueOf('gst'),
     rounding: valueOf('rounding'),
+    tip: valueOf('tip'),
   };
 }
 
 /** A charge as it moves a total: a discount counts against it. */
 export function signedCharge(kind: ChargeKind, cents: number): number {
   return CHARGE_SIGN[kind] === 'minus' ? -cents : cents;
+}
+
+/** What a receipt itself comes to. The tip goes on top of its printed total. */
+export function totalBeforeTip({ totalCents, chargeCents }: Amounts): number {
+  return totalCents - chargeCents.tip;
 }
 
 export function sumAmounts(amounts: Amounts[]): Amounts {

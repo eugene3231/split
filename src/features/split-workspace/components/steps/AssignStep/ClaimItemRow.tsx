@@ -11,6 +11,9 @@ import { ShareStepper } from './ShareStepper';
 interface Props {
   item: ClaimItem;
   personName: string;
+  /** One row at a time shows the share controls, so the rest of the list stays short. */
+  isAdjusting: boolean;
+  onAdjust: () => void;
   onToggle: () => void;
   onStepShare: (step: ShareStep) => void;
   onSetShare: (input: ShareInput) => void;
@@ -21,6 +24,8 @@ interface Props {
 export function ClaimItemRow({
   item,
   personName,
+  isAdjusting,
+  onAdjust,
   onToggle,
   onStepShare,
   onSetShare,
@@ -85,6 +90,8 @@ export function ClaimItemRow({
           <>
             <ShareAmountField
               label={share.amountLabel}
+              isAdjusting={isAdjusting}
+              onAdjust={onAdjust}
               onCommit={onSetShare}
               testId={`claim-item-amount-${item.id}`}
             />
@@ -101,14 +108,14 @@ export function ClaimItemRow({
           <span className="text-on-surface-variant tabular-nums">{item.priceLabel}</span>
         )}
       </div>
-      {share && (
+      {share && isAdjusting && (
         <div
           data-testid={`claim-item-actions-${item.id}`}
-          className="mb-1.5 flex min-w-0 basis-full items-center justify-between gap-2 sm:ml-9"
+          className="mb-1.5 flex min-w-0 basis-full items-center justify-between gap-2 motion-safe:animate-rise-in sm:ml-9"
         >
           <ShareStepper share={share} onStep={onStepShare} testId={`claim-item-share-${item.id}`} />
           {/* A shortcut that is already in effect can't be pressed, so it reads as the selected side. */}
-          <div className="flex min-w-0 rounded-full bg-surface-container p-0.5 motion-safe:animate-rise-in">
+          <div className="flex min-w-0 rounded-full bg-surface-container p-0.5">
             <ItemActionChip
               icon="groups"
               label="Everyone"

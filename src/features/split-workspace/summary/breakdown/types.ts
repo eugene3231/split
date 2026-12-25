@@ -1,9 +1,6 @@
 import type { ChargeKind, Person } from '@shared/types';
 import type { CurrencyCode } from '@shared/constants';
 
-/** How much of each receipt a person's card spells out. */
-export type SummaryDetail = 'totals' | 'their-items' | 'all-items';
-
 export interface BreakdownExchangeRate {
   rate: number;
   fromCurrency: CurrencyCode;
@@ -20,8 +17,7 @@ export interface BreakdownItemRow {
   kind: 'item';
   id: string;
   label: string;
-  /** Null for an item the person had no share of, which is listed only under "All items". */
-  amountCents: number | null;
+  amountCents: number;
   currency: CurrencyCode;
 }
 
@@ -48,13 +44,6 @@ export interface BreakdownEmptyRow {
 export type BreakdownRow =
   BreakdownItemRow | BreakdownRuleRow | BreakdownChargeRow | BreakdownEmptyRow;
 
-export interface ReceiptBreakdownTotal {
-  id: string;
-  label: string;
-  totalCents: number;
-  currency: CurrencyCode;
-}
-
 export interface ReceiptBreakdownSection {
   id: string;
   title: string;
@@ -68,14 +57,15 @@ export interface ReceiptBreakdownSection {
 
 /** What a person's card shows under its header: one of these, never a mix. */
 export type PersonBreakdownBody =
-  | { kind: 'receiptTotals'; totals: ReceiptBreakdownTotal[] }
-  | { kind: 'sections'; sections: ReceiptBreakdownSection[] }
-  | { kind: 'empty'; message: string };
+  { kind: 'sections'; sections: ReceiptBreakdownSection[] } | { kind: 'empty'; message: string };
 
 export interface PersonBreakdown {
   person: Person;
   colorIndex: number;
-  /** Which receipts the person's total covers: "All 3 receipts" or "Total". */
+  /**
+   * What the person's total is: "Pays Alice", or "Own share" for whoever paid. Until a payer is
+   * chosen it says which receipts it covers: "All 3 receipts" or "Total".
+   */
   headerLabel: string;
   totalCents: number;
   currency: CurrencyCode;
@@ -90,6 +80,8 @@ export interface SummaryBreakdown {
   totalLabel: string;
   totalCents: number;
   currency: CurrencyCode;
+  /** "Paid by Alice", or "Split across 3 people" until a payer is chosen. */
+  note: string;
   personBreakdowns: PersonBreakdown[];
   /** The one rate every person's header converts at, when there is one. */
   exchangeRate?: BreakdownExchangeRate;

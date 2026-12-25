@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import {
   defaultDiscountState,
   defaultGstState,
+  defaultTipState,
   defaultServiceChargeState,
 } from '@features/split-workspace/constants';
 import {
@@ -41,6 +42,7 @@ function createBlankReceipt(name: string, currency: CurrencyCode): Receipt {
     discount: { ...defaultDiscountState },
     serviceCharge: { ...defaultServiceChargeState },
     gst: { ...defaultGstState },
+    tip: { ...defaultTipState },
     receiptTotalInput: '',
     roundingInput: '',
     currency,
@@ -58,7 +60,13 @@ function nextReceiptName(receipts: Receipt[]): string {
 
 function blankWorkspace(): WorkspaceState {
   const receipt = createBlankReceipt('Receipt 1', BASE_CURRENCY);
-  return { people: [], receipts: [receipt], activeReceiptId: receipt.id, payerMobile: '' };
+  return {
+    people: [],
+    receipts: [receipt],
+    activeReceiptId: receipt.id,
+    payerId: null,
+    payerMobile: '',
+  };
 }
 
 function workspaceFromDraft(draft: SessionDraft): WorkspaceState {
@@ -69,6 +77,7 @@ function workspaceFromDraft(draft: SessionDraft): WorkspaceState {
       items: buildInitialItems(receipt.items, draft.people),
     })),
     activeReceiptId: draft.activeReceiptId,
+    payerId: draft.payerId,
     payerMobile: draft.payerMobile,
   };
 }
@@ -77,6 +86,15 @@ function workspaceFromDraft(draft: SessionDraft): WorkspaceState {
 export function loadSavedWorkspace(): WorkspaceState {
   const draft = loadPersistedDraft();
   return draft ? workspaceFromDraft(draft) : blankWorkspace();
+}
+
+/** The number belongs to whoever paid, so it goes when they are no longer the payer. */
+function changePayer(
+  state: WorkspaceState,
+  payerId: string | null,
+): Pick<WorkspaceState, 'payerId' | 'payerMobile'> {
+  const keepsNumber = state.payerId === null || state.payerId === payerId;
+  return { payerId, payerMobile: keepsNumber ? state.payerMobile : '' };
 }
 
 function updateReceipt(
@@ -132,6 +150,8 @@ interface ReceiptStoreActions {
     update: (items: EditableItem[], people: Person[]) => EditableItem[],
   ) => void;
 
+  /** Changing from one payer to another clears the PayNow number, which was the first one's. */
+  setPayer: (personId: string | null) => void;
   setPayerMobile: (mobile: string) => void;
   resetSplit: () => void;
   loadWorkspace: (draft: SessionDraft) => void;
@@ -173,11 +193,19 @@ export const useReceiptStore = create<ReceiptStore>((set) => ({
   removePerson: (personId) => {
     set((state) => {
       const people = state.people.filter((person) => person.id !== personId);
-      return { people, receipts: syncReceiptsWithPeople(state.receipts, people) };
+      return {
+        people,
+        receipts: syncReceiptsWithPeople(state.receipts, people),
+        ...(state.payerId === personId && changePayer(state, null)),
+      };
     });
   },
   removeAllPeople: () => {
-    set((state) => ({ people: [], receipts: syncReceiptsWithPeople(state.receipts, []) }));
+    set((state) => ({
+      people: [],
+      receipts: syncReceiptsWithPeople(state.receipts, []),
+      ...changePayer(state, null),
+    }));
   },
 
   addReceipt: () => {
@@ -292,17 +320,19 @@ export const useReceiptStore = create<ReceiptStore>((set) => ({
     }));
   },
 
+  setPayer: (personId) => set((state) => changePayer(state, personId)),
   setPayerMobile: (mobile) => set({ payerMobile: mobile }),
   resetSplit: () => set(blankWorkspace()),
   loadWorkspace: (draft) => set(workspaceFromDraft(draft)),
 }));
 
-useReceiptStore.subscribe(({ people, receipts, activeReceiptId, payerMobile }) => {
+useReceiptStore.subscribe(({ people, receipts, activeReceiptId, payerId, payerMobile }) => {
   savePersistedDraft({
     version: 3,
     people,
     receipts,
     activeReceiptId,
+    payerId,
     payerMobile,
     savedAt: new Date().toISOString(),
   });

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type {
   BreakdownRow,
@@ -34,13 +34,34 @@ const laksa: BreakdownRow = {
   currency: 'SGD',
 };
 
+function openCard() {
+  fireEvent.click(screen.getByRole('button', { name: 'Alice' }));
+}
+
 function follows(later: Element, earlier: Element) {
   return Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
 describe('PersonBreakdownCard', () => {
+  it('shows only the name and total until it is opened', () => {
+    render(<PersonBreakdownCard breakdown={breakdown(lunch([laksa]))} />);
+    const toggle = screen.getByRole('button', { name: 'Alice' });
+    expect(screen.getByRole('heading', { name: 'Alice' })).toBeInTheDocument();
+    expect(screen.getByText('$12.00')).toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Laksa')).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Laksa')).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(screen.queryByText('Laksa')).not.toBeInTheDocument();
+  });
+
   it('ends with the PayNow QR, after the items, as the PNG does', () => {
     render(<PersonBreakdownCard breakdown={breakdown(lunch([laksa]))} />);
+    openCard();
 
     expect(follows(screen.getByAltText('PayNow QR for Alice'), screen.getByText('Laksa'))).toBe(
       true,
@@ -49,6 +70,7 @@ describe('PersonBreakdownCard', () => {
 
   it('leaves out the receipt heading when the section has none', () => {
     const { rerender } = render(<PersonBreakdownCard breakdown={breakdown(lunch([laksa]))} />);
+    openCard();
     expect(screen.getByText('Lunch')).toBeInTheDocument();
 
     rerender(<PersonBreakdownCard breakdown={breakdown(lunch([laksa], false))} />);
@@ -56,22 +78,10 @@ describe('PersonBreakdownCard', () => {
     expect(screen.getByText('Laksa')).toBeInTheDocument();
   });
 
-  it('ends with the PayNow QR when only receipt totals show', () => {
-    const totals: PersonBreakdownBody = {
-      kind: 'receiptTotals',
-      totals: [{ id: 'lunch', label: 'Lunch', totalCents: 1200, currency: 'SGD' }],
-    };
-    render(<PersonBreakdownCard breakdown={breakdown(totals)} />);
-
-    expect(follows(screen.getByAltText('PayNow QR for Alice'), screen.getByText('Lunch'))).toBe(
-      true,
-    );
-  });
-
   it('shows a section’s rows in the order the breakdown lists them', () => {
     const rows: BreakdownRow[] = [
       laksa,
-      { kind: 'item', id: 'tea', label: 'Tea', amountCents: null, currency: 'SGD' },
+      { kind: 'item', id: 'tea', label: 'Tea', amountCents: 250, currency: 'SGD' },
       { kind: 'rule' },
       {
         kind: 'charge',
@@ -91,12 +101,12 @@ describe('PersonBreakdownCard', () => {
       },
     ];
     render(<PersonBreakdownCard breakdown={breakdown(lunch(rows))} />);
+    openCard();
 
     const shown = ['Laksa', 'Tea', 'Discount', 'GST / Tax (9%)'].map((label) =>
       screen.getByText(label),
     );
     shown.slice(1).forEach((row, index) => expect(follows(row, shown[index])).toBe(true));
-    expect(screen.getByText('—')).toBeInTheDocument();
     expect(screen.getByText('−$1.00')).toBeInTheDocument();
     expect(screen.getByText('+$0.99')).toBeInTheDocument();
   });
@@ -107,6 +117,7 @@ describe('PersonBreakdownCard', () => {
         breakdown={breakdown({ kind: 'empty', message: 'No items assigned.' })}
       />,
     );
+    openCard();
 
     expect(screen.getByText('No items assigned.')).toBeInTheDocument();
   });

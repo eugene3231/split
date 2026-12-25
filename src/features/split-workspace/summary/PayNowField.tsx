@@ -1,17 +1,19 @@
+import type { Person } from '@shared/types';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 
 interface Props {
+  payer: Person | undefined;
   invalid: boolean;
 }
 
-export function PayNowField({ invalid }: Props) {
+export function PayNowField({ payer, invalid }: Props) {
   const payerMobile = useReceiptStore((s) => s.payerMobile);
   const setPayerMobile = useReceiptStore((s) => s.setPayerMobile);
 
   return (
     <div>
       <label htmlFor="payer-mobile" className="mb-1.5 block text-sm font-medium text-white/70">
-        PayNow number
+        {payer ? `${payer.name}'s PayNow number` : 'PayNow number'}
       </label>
       <input
         id="payer-mobile"

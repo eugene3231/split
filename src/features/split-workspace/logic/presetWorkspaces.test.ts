@@ -12,7 +12,7 @@ function splitOf(preset: (typeof PRESET_WORKSPACES)[number]) {
 }
 
 describe('PRESET_WORKSPACES', () => {
-  it('offers a small, a large and a multi-receipt test split', () => {
+  it('offers a small, a large and a multi-receipt example split', () => {
     expect(PRESET_WORKSPACES.map((preset) => preset.label)).toEqual([
       'Lunch for 3',
       'Dinner for 12',

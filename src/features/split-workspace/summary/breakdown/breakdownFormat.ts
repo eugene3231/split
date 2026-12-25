@@ -9,7 +9,7 @@ import type {
 // The wording both renderers of a person's card print, so the screen and the image agree on it.
 
 export function formatItemAmount(row: BreakdownItemRow): string {
-  return row.amountCents !== null ? formatCurrencyFromCents(row.amountCents, row.currency) : '—';
+  return formatCurrencyFromCents(row.amountCents, row.currency);
 }
 
 export function formatChargeAmount(row: BreakdownChargeRow): string {

@@ -75,27 +75,14 @@ afterEach(() => {
 });
 
 describe('useSummaryExport', () => {
-  it('reports native sharing without claiming the text was copied', async () => {
-    const share = vi.fn().mockResolvedValue(undefined);
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { share, clipboard: { writeText } });
-    const { result } = renderExporter();
-
-    await act(async () => result.current.share());
-
-    expect(result.current.exportState).toEqual({ kind: 'text-success', method: 'native' });
-    expect(share).toHaveBeenCalledWith({ text: 'Dinner total: $10.00\n\nAlice: $10.00' });
-    expect(writeText).not.toHaveBeenCalled();
-  });
-
-  it('reports a successful clipboard fallback as copied', async () => {
+  it('reports copied text', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     const { result } = renderExporter();
 
-    await act(async () => result.current.share());
+    await act(async () => result.current.copy());
 
-    expect(result.current.exportState).toEqual({ kind: 'text-success', method: 'fallback' });
+    expect(result.current.exportState).toEqual({ kind: 'copied' });
     expect(writeText).toHaveBeenCalledWith('Dinner total: $10.00\n\nAlice: $10.00');
   });
 
@@ -103,11 +90,11 @@ describe('useSummaryExport', () => {
     vi.stubGlobal('navigator', {});
     const { result } = renderExporter();
 
-    await act(async () => result.current.share());
+    await act(async () => result.current.copy());
 
     expect(result.current.exportState).toEqual({
       kind: 'manual-copy',
-      message: 'Unable to share or copy automatically. Select the text below and copy it.',
+      message: 'Unable to copy automatically. Select the text below and copy it.',
     });
     expect(result.current.text).toBe('Dinner total: $10.00\n\nAlice: $10.00');
   });
@@ -117,7 +104,7 @@ describe('useSummaryExport', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     const { result } = renderExporter();
 
-    await act(async () => result.current.share());
+    await act(async () => result.current.copy());
 
     expect(result.current.exportState.kind).toBe('manual-copy');
   });
@@ -125,7 +112,7 @@ describe('useSummaryExport', () => {
   it('derives recovery text from the selected receipt and display currency', async () => {
     vi.stubGlobal('navigator', {});
     const { result, rerender } = renderExporter();
-    await act(async () => result.current.share());
+    await act(async () => result.current.copy());
 
     rerender({ activeTab: 'r2', showBaseCurrency: false });
     expect(result.current.text).toBe('Drinks total: US$20.00\n\nAlice: US$20.00');
@@ -135,18 +122,6 @@ describe('useSummaryExport', () => {
     expect(result.current.exportState.kind).toBe('manual-copy');
   });
 
-  it('leaves cancellation silent and does not attempt clipboard fallback', async () => {
-    const share = vi.fn().mockRejectedValue(new DOMException('Cancelled', 'AbortError'));
-    const writeText = vi.fn();
-    vi.stubGlobal('navigator', { share, clipboard: { writeText } });
-    const { result } = renderExporter();
-
-    await act(async () => result.current.share());
-
-    expect(result.current.exportState).toEqual({ kind: 'idle' });
-    expect(writeText).not.toHaveBeenCalled();
-  });
-
   it('replaces manual recovery with successful retry feedback', async () => {
     const writeText = vi
       .fn()
@@ -154,24 +129,12 @@ describe('useSummaryExport', () => {
       .mockResolvedValueOnce(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     const { result } = renderExporter();
-    await act(async () => result.current.share());
+    await act(async () => result.current.copy());
     expect(result.current.exportState.kind).toBe('manual-copy');
 
-    await act(async () => result.current.share());
+    await act(async () => result.current.copy());
 
-    expect(result.current.exportState).toEqual({ kind: 'text-success', method: 'fallback' });
-  });
-
-  it('copies the summary when native sharing fails', async () => {
-    const share = vi.fn().mockRejectedValue(new TypeError('Sharing unsupported'));
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { share, clipboard: { writeText } });
-    const { result } = renderExporter();
-
-    await act(async () => result.current.share());
-
-    expect(writeText).toHaveBeenCalledWith('Dinner total: $10.00\n\nAlice: $10.00');
-    expect(result.current.exportState).toEqual({ kind: 'text-success', method: 'fallback' });
+    expect(result.current.exportState).toEqual({ kind: 'copied' });
   });
 
   it('clears failed-copy feedback while a retry is pending', async () => {
@@ -182,27 +145,27 @@ describe('useSummaryExport', () => {
       .mockReturnValueOnce(copy.promise);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     const { result } = renderExporter();
-    await act(async () => result.current.share());
+    await act(async () => result.current.copy());
     expect(result.current.exportState.kind).toBe('manual-copy');
 
     let retry = Promise.resolve();
     act(() => {
-      retry = result.current.share();
+      retry = result.current.copy();
     });
-    expect(result.current.exportState).toEqual({ kind: 'busy', action: 'share' });
+    expect(result.current.exportState).toEqual({ kind: 'busy', action: 'copy' });
 
     await act(async () => {
       copy.resolve();
       await retry;
     });
-    expect(result.current.exportState).toEqual({ kind: 'text-success', method: 'fallback' });
+    expect(result.current.exportState).toEqual({ kind: 'copied' });
   });
 
   it('expires success feedback after two seconds', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
     const { result } = renderExporter();
-    await act(async () => result.current.share());
+    await act(async () => result.current.copy());
 
     act(() => vi.advanceTimersByTime(2000));
 
@@ -217,7 +180,7 @@ describe('useSummaryExport', () => {
       () => new Promise<Blob>((_resolve, reject) => (rejectImage = reject)),
     );
     const { result } = renderExporter();
-    await act(async () => result.current.share());
+    await act(async () => result.current.copy());
     act(() => vi.advanceTimersByTime(1000));
 
     let downloadPromise = Promise.resolve();
@@ -236,6 +199,67 @@ describe('useSummaryExport', () => {
       kind: 'error',
       message: 'Failed to generate image.',
     });
+  });
+
+  function stubShare() {
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { share, canShare: () => true });
+    vi.mocked(generatePersonBreakdownImage).mockImplementation(async () => new Blob(['image']));
+    return share;
+  }
+
+  it('shares the image as a named PNG', async () => {
+    const share = stubShare();
+    const { result } = renderExporter();
+
+    await act(async () => result.current.share());
+
+    const [{ files }] = share.mock.calls[0];
+    expect(files[0].name).toMatch(/^split-dinner-.*\.png$/);
+    expect(files[0].type).toBe('image/png');
+    expect(result.current.exportState).toEqual({ kind: 'idle' });
+  });
+
+  it('shares the image it already drew when the browser asks for another tap', async () => {
+    const share = stubShare();
+    share.mockRejectedValueOnce(new DOMException('Too late', 'NotAllowedError'));
+    const { result } = renderExporter();
+
+    await act(async () => result.current.share());
+    expect(result.current.exportState).toEqual({ kind: 'share-ready' });
+    await act(async () => result.current.share());
+
+    expect(generatePersonBreakdownImage).toHaveBeenCalledTimes(1);
+    expect(share.mock.calls[1][0].files[0]).toBe(share.mock.calls[0][0].files[0]);
+    expect(result.current.exportState).toEqual({ kind: 'idle' });
+  });
+
+  it('draws the image again when the split changed before the second tap', async () => {
+    const share = stubShare();
+    share.mockRejectedValueOnce(new DOMException('Too late', 'NotAllowedError'));
+    const { result, rerender } = renderExporter();
+    await act(async () => result.current.share());
+
+    rerender({ activeTab: 'r2', showBaseCurrency: false });
+    await act(async () => result.current.share());
+
+    expect(share.mock.calls[1][0].files[0].name).toMatch(/^split-drinks-/);
+  });
+
+  it('points to saving when the image cannot be shared', async () => {
+    stubShare().mockRejectedValue(new TypeError('No'));
+    const { result } = renderExporter();
+    await act(async () => result.current.share());
+    expect(result.current.exportState).toEqual({
+      kind: 'error',
+      message: 'Unable to share the image. Save it instead.',
+    });
+  });
+
+  it('names the combined total in the text', () => {
+    const { result, rerender } = renderExporter();
+    rerender({ activeTab: 'total', showBaseCurrency: false });
+    expect(result.current.text).toMatch(/^All 2 receipts total: \$37\.00/);
   });
 
   it('saves the overview table as the image while the overview is showing', async () => {

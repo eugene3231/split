@@ -30,7 +30,7 @@ describe('PeopleStep removal', () => {
   it('finishes removing a person even if the browser never sends animationend', () => {
     vi.useFakeTimers();
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
-    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
+    render(<PeopleStep />);
     fireEvent.click(screen.getByTestId('remove-person-p1'));
     expect(screen.getByTestId('remove-person-p1')).toBeDisabled();
     expect(useReceiptStore.getState().people.map((person) => person.name)).toEqual([
@@ -47,7 +47,7 @@ describe('PeopleStep removal', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     const { unmount } = render(
       <StrictMode>
-        <PeopleStep onLoadWorkspace={vi.fn()} />
+        <PeopleStep />
       </StrictMode>,
     );
     fireEvent.click(screen.getByTestId('remove-person-p1'));
@@ -60,7 +60,7 @@ describe('PeopleStep removal', () => {
   it('finishes only the row whose exit animation completed', () => {
     vi.useFakeTimers();
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
-    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
+    render(<PeopleStep />);
     const aliceRow = screen.getByTestId('person-row-p1');
     fireEvent.click(screen.getByRole('button', { name: 'Remove Alice' }));
     fireEvent.click(screen.getByTestId('remove-person-p2'));
@@ -78,7 +78,7 @@ describe('PeopleStep removal', () => {
   it('removes a person immediately when reduced motion is enabled', () => {
     vi.useFakeTimers();
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
-    render(<PeopleStep onLoadWorkspace={vi.fn()} />);
+    render(<PeopleStep />);
     fireEvent.click(screen.getByTestId('remove-person-p1'));
     expect(screen.queryByTestId('remove-person-p1')).not.toBeInTheDocument();
     expect(useReceiptStore.getState().people.map((person) => person.name)).toEqual(['Bob']);
