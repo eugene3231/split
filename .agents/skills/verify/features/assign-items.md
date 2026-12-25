@@ -23,10 +23,10 @@ Preconditions:
 
 - People and at least one priced item exist, or an example split is loaded.
 
-- **By person.** The rail `getByRole('group', { name: 'Whose items' })` holds one button per person, with the active one `aria-pressed`. Tick an item with `page.getByRole('checkbox', { name: 'Laksa', exact: true }).click()`. The bottom bar reads `Next: <name>` until the last person, then `See summary`, or `Split N left evenly` when items are still left.
+- **By person.** The rail `getByRole('group', { name: 'Whose items' })` holds one button per person, with the active one `aria-pressed`. Tick an item with `page.getByRole('checkbox', { name: 'Laksa', exact: true }).click()`. The bottom bar reads `Next: <name>` until every item has someone and every person has something, then `See summary`. On the last person it reads `Split N left evenly` when items are still left.
 - **Whose items.** Each receipt is `getByRole('region', { name: <receipt> })`. By person, its level 2 heading reads `Alice's items` with the accessible name `Alice's items on <receipt>`, and the receipt's name is the smaller line below. By item, the heading is the receipt's name.
 - **By item.** Switch with `page.getByRole('radio', { name: 'By item' }).click()`. Open a row with its `item-claim-toggle-<itemId>` checkbox, tick people, and go on with `item-claim-next-<itemId>`.
-- **Shares.** On the active person's item, the stepper and share field sit on the second line (`claim-item-actions-<itemId>`).
+- **Shares.** On the active person's item, ticking it opens the stepper and shortcuts on a second line (`claim-item-actions-<itemId>`). One row shows them at a time. On another row, tap the amount (`claim-item-amount-<itemId>`) to open them, and tap it again to type a share.
 - **Split leftovers.** With items left, choose the bottom bar `Split N left evenly`. A dialog lists them in `split-leftovers-list`. Confirming assigns them and the bar moves on.
 - **Proof.** `storage()['split:receipt-draft:v1'].receipts[n].items[m].assignment.shares` maps person ids to weights. Map ids to names through `draft.people`.
 

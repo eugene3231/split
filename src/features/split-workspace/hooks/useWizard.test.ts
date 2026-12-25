@@ -95,7 +95,7 @@ describe('useWizard', () => {
 
     expect(result.current.activeStep).toBe('items');
     expect(result.current.activePersonId).toBe('p1');
-    expect(result.current.continueLabel).toBe('Next: Bob');
+    expect(result.current.continueLabel).toBe('See summary');
   });
 
   it('leaves the key dialog closed on a new receipt, even with no key', () => {
@@ -110,7 +110,9 @@ describe('useWizard', () => {
 
   it('moves to the next person, then the summary once everything is claimed', () => {
     saveWizardState({ step: 'items', activePersonId: 'p1', assignMode: 'person' });
-    const { result } = renderWizard([makeReceipt('r1', ['i1']), makeReceipt('r2', ['i2'])]);
+    const receipts = [makeReceipt('r1', ['i1']), makeReceipt('r2', ['i2'])];
+    for (const receipt of receipts) receipt.items[0].assignment = equalShares(['p1']);
+    const { result } = renderWizard(receipts);
 
     act(() => result.current.handleNext());
     expect(result.current.activePersonId).toBe('p2');

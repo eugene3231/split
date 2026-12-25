@@ -45,7 +45,7 @@ Shipped journeys, all proven:
 
 - `manual-split` types two receipt items, adds two people, assigns them By person, and checks the summary totals and the saved draft.
 - `items-active-person` scrolls the Items step at several widths, with long names and after a change of person, and checks that the active person stays on screen.
-- `test-split-summary` loads `Lunch for 3` from the header menu, walks to the summary, checks each card's total, copies the text summary, saves the PNG, and reloads to prove persistence.
+- `test-split-summary` loads `Lunch for 3` from the header menu, opens the summary, checks each card's total, copies the text summary, saves the PNG, and reloads to prove persistence.
 - `foreign-totals` bills one receipt in MYR beside a blank SGD one, and checks that the Items rail, the bottom bar, the summary, the copied text and both PNGs stay in MYR.
 - `receipt-scan` saves a Gemini key, uploads a photo, answers Gemini with a fixture through `page.route`, and checks the request, the filled items, the detected charges, and the saved draft.
 - `receipt-tabs` adds three receipts, removes one that is not open with a real press and a confirm, and checks the open receipt stays open, focus lands on its tab, and the next new receipt gets an unused name and the open receipt's currency.
@@ -73,7 +73,7 @@ export default async function ({ page, step, assert }) {
   await step('load Lunch for 3', async () => {
     await page.getByTestId('workspace-menu-btn').click();
     await page.getByTestId('workspace-preset-lunch-for-three').click();
-    assert.match(await page.getByTestId('wizard-continue-btn').innerText(), /^Next: Bob/);
+    assert.match(await page.getByTestId('wizard-continue-btn').innerText(), /^See summary/);
   });
 }
 ```
@@ -131,7 +131,7 @@ Proof standards:
 - The `Gemini API key` dialog never opens by itself. Open it with `Add key` on the scan card of an empty receipt, or with `Add Gemini key to scan` once a photo is there.
 - Loading an example split over entered work opens `Replace this split?`. Confirm with `Replace split`.
 - Removing a receipt, `Remove all` people and `Split all evenly` each open a confirm dialog (`getByRole('alertdialog')`) before anything changes.
-- The By person flow walks every person before `See summary` (`Next: Bob`, `Next: Charlie`, then `See summary`).
+- The By person flow offers `Next: <name>` until every priced item has someone and every person has something, then `See summary`. A fully assigned example shows `See summary` straight away.
 - Full-page screenshots draw sticky bars (app bar, bottom bar) where they sat in the viewport, which can be mid-page. That is the capture, not a layout bug.
 - A three-person split hides wasted space on wide screens. To judge desktop layout, also load `Dinner for 12`.
 

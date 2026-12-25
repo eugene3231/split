@@ -14,21 +14,11 @@ export default async function testSplitSummary({
     await page.getByTestId('workspace-menu-btn').click();
     await page.getByTestId('workspace-preset-lunch-for-three').click();
     await page.getByTestId('wizard-step-panel').getByText('Truffle Fries').first().waitFor();
-    assert.match(await page.getByTestId('wizard-continue-btn').innerText(), /^Next: Bob/);
+    assert.match(await page.getByTestId('wizard-continue-btn').innerText(), /^See summary/);
   });
 
-  await step('walk Bob and Charlie, then open the summary', async () => {
-    const next = page.getByTestId('wizard-continue-btn');
-    for (const label of ['Next: Bob', 'Next: Charlie', 'See summary']) {
-      await page.waitForFunction(
-        (want) =>
-          document
-            .querySelector('[data-testid="wizard-continue-btn"]')
-            ?.textContent?.startsWith(want),
-        label,
-      );
-      await next.click();
-    }
+  await step('open the summary from Alice, as everyone already has something', async () => {
+    await page.getByTestId('wizard-continue-btn').click();
     await page.getByTestId('grand-total-card').waitFor();
     assert.match(await page.getByTestId('grand-total-card').innerText(), /61\.15/);
     await aria('summary');

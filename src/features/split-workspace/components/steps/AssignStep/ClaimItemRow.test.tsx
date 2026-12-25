@@ -24,8 +24,9 @@ const item: ClaimItem = {
   },
 };
 
-function renderRow(value = item) {
+function renderRow(value = item, isAdjusting = true) {
   const callbacks = {
+    onAdjust: vi.fn(),
     onToggle: vi.fn(),
     onStepShare: vi.fn(),
     onSetShare: vi.fn(),
@@ -34,14 +35,25 @@ function renderRow(value = item) {
   };
   render(
     <ul>
-      <ClaimItemRow item={value} personName="Alice" {...callbacks} />
+      <ClaimItemRow item={value} personName="Alice" isAdjusting={isAdjusting} {...callbacks} />
     </ul>,
   );
   return callbacks;
 }
 
 describe('ClaimItemRow', () => {
-  it('makes share controls available without opening another control', () => {
+  it('keeps the share controls away until the amount is tapped', () => {
+    const callbacks = renderRow(item, false);
+    expect(screen.queryByTestId('claim-item-actions-bread')).not.toBeInTheDocument();
+
+    const amount = screen.getByRole('button', { name: 'Your share $6.00, tap to change it' });
+    fireEvent.click(amount);
+
+    expect(callbacks.onAdjust).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('shows every share control once the row is being adjusted', () => {
     const callbacks = renderRow();
     expect(screen.getByTestId('claim-item-share-bread')).toHaveTextContent('1/2');
     expect(screen.getByRole('button', { name: 'Take a smaller share' })).toBeEnabled();
@@ -66,6 +78,8 @@ describe('ClaimItemRow', () => {
       <ClaimItemRow
         item={{ ...item, share: null, priceLabel: '$123,456,789.00' }}
         personName="Alice"
+        isAdjusting={false}
+        onAdjust={vi.fn()}
         onToggle={vi.fn()}
         onStepShare={vi.fn()}
         onSetShare={vi.fn()}
@@ -78,6 +92,8 @@ describe('ClaimItemRow', () => {
       <ClaimItemRow
         item={{ ...item, share: item.share && { ...item.share, amountLabel: '$61,728,394.50' } }}
         personName="Alice"
+        isAdjusting={false}
+        onAdjust={vi.fn()}
         onToggle={vi.fn()}
         onStepShare={vi.fn()}
         onSetShare={vi.fn()}

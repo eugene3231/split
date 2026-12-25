@@ -60,6 +60,20 @@ function makeReceipt(overrides: { id: string; items?: object[]; receiptTotalInpu
   };
 }
 
+/** Alice has the only item, so Bob still gets his turn on Items. */
+const bobHasNothing = makeReceipt({
+  id: 'r1',
+  items: [
+    {
+      id: 'r1-i1',
+      name: 'Chicken Rice',
+      amountInput: '10.00',
+      discountPercentInput: '',
+      assignment: equalShares(['p1']),
+    },
+  ],
+});
+
 function seedDraft(overrides: {
   people?: object[];
   receipts?: object[];
@@ -295,7 +309,7 @@ describe('ReceiptSplitterPage integration', () => {
     });
 
     it('supports back navigation through all steps', async () => {
-      seedDraft({});
+      seedDraft({ receipts: [bobHasNothing] });
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
@@ -337,7 +351,6 @@ describe('ReceiptSplitterPage integration', () => {
 
       clickContinue();
       clickContinue();
-      clickContinue();
       expectActiveStepNav('final');
 
       clickStepNav('people');
@@ -351,7 +364,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
-      clickContinue();
       clickContinue();
       clickContinue();
       expectActiveStepNav('final');
@@ -688,7 +700,7 @@ describe('ReceiptSplitterPage integration', () => {
 
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What did Alice have?');
       expect(screen.getByTestId('wizard-status')).toHaveTextContent(/^AAlice owes\$5\.00$/);
-      expect(screen.getByTestId('wizard-continue-btn')).toHaveTextContent('Next: Bob');
+      expect(screen.getByTestId('wizard-continue-btn')).toHaveTextContent('See summary');
       expect(screen.getByTestId('claim-item-toggle-r1-i1')).toHaveAttribute('aria-checked', 'true');
     });
 
@@ -706,7 +718,8 @@ describe('ReceiptSplitterPage integration', () => {
     });
 
     it('moves to the next person and shows See summary on the last one when all is claimed', async () => {
-      await navigateToClaim();
+      await navigateToClaim([bobHasNothing]);
+      expect(screen.getByTestId('wizard-continue-btn')).toHaveTextContent('Next: Bob');
 
       clickContinue();
 
@@ -773,6 +786,7 @@ describe('ReceiptSplitterPage integration', () => {
         }),
       ]);
 
+      fireEvent.click(screen.getByTestId('claim-item-amount-r1-i1'));
       fireEvent.click(screen.getByTestId('claim-item-amount-r1-i1'));
       const input = screen.getByTestId('claim-item-amount-r1-i1-input');
       fireEvent.change(input, { target: { value: '50%' } });
@@ -849,8 +863,7 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
       clickContinue(); // → claim, Alice
-      clickContinue(); // → Bob
-      clickContinue(); // → final
+      clickContinue(); // → final, as everything and everyone is covered
     }
 
     it('puts Save image in the bottom bar beside Back', async () => {
@@ -1087,11 +1100,9 @@ describe('ReceiptSplitterPage integration', () => {
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
       clickContinue(); // → claim, Alice
-      clickContinue(); // → Bob
-      clickContinue(); // → final
+      clickContinue(); // → final, as everything and everyone is covered
 
-      clickBack(); // → claim, Bob
-      clickBack(); // → Alice
+      clickBack(); // → claim, Alice
       clickBack(); // → people
 
       fireEvent.click(screen.getByTestId('remove-person-p1'));
@@ -1106,7 +1117,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
-      clickContinue();
       clickContinue();
       clickContinue();
       expect(screen.queryByTestId('wizard-continue-btn')).not.toBeInTheDocument();
@@ -1224,7 +1234,7 @@ describe('ReceiptSplitterPage integration', () => {
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
       clickContinue(); // → claim, Alice
-      clickContinue(); // → Bob
+      fireEvent.click(screen.getAllByTestId('claim-person-p2')[0]); // → Bob
       fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i1'));
       expect(screen.getByTestId('claim-item-toggle-r1-i1')).toHaveAttribute(
         'aria-checked',

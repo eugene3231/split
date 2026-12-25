@@ -20,7 +20,7 @@ export default async function trySample({ page, step, storage, assert }) {
   await step('tapping it opens Lunch for 3 on Items', async () => {
     await link.click();
     await page.getByTestId('wizard-step-panel').getByText('Truffle Fries').first().waitFor();
-    assert.match(await page.getByTestId('wizard-continue-btn').innerText(), /^Next: Bob/);
+    assert.match(await page.getByTestId('wizard-continue-btn').innerText(), /^See summary/);
     const { people } = (await storage())['split:receipt-draft:v1'];
     assert.deepEqual(
       people.map((person) => person.name),

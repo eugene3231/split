@@ -111,7 +111,11 @@ export default async function itemsActivePerson({ page, step, assert, evidenceDi
       await panel.getByRole('button', { name: /Bob/ }).click();
       assert.ok((await page.evaluate(() => window.scrollY)) > 200, 'the page is still scrolled');
     } else {
-      await page.getByTestId('wizard-continue-btn').click();
+      await page
+        .getByRole('group', { name: 'Whose items' })
+        .first()
+        .getByRole('button', { name: /Bob/ })
+        .click();
       await scroll();
     }
     await page.waitForTimeout(600);
