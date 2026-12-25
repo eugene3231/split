@@ -54,7 +54,9 @@ export function resolveSummaryBreakdown({
     personBreakdowns: people.map((person, colorIndex) => ({
       person,
       colorIndex,
-      headerLabel: payer ? describeDebt(person, payer) : totalLabel,
+      headerLabel: payer
+        ? describeDebt(person, payer, view.total.split.byPerson[person.id].totalCents)
+        : totalLabel,
       totalCents: view.total.split.byPerson[person.id].totalCents,
       currency: view.total.currency,
       conversion: headerRate && {
@@ -70,8 +72,9 @@ export function resolveSummaryBreakdown({
   };
 }
 
-function describeDebt(person: Person, payer: Person): string {
-  return person.id === payer.id ? 'Own share' : `Pays ${payer.name}`;
+function describeDebt(person: Person, payer: Person, owedCents: number): string {
+  if (person.id === payer.id) return 'Own share';
+  return owedCents > 0 ? `Pays ${payer.name}` : 'Owes nothing';
 }
 
 function resolveBody(

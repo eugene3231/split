@@ -49,6 +49,7 @@ Shipped journeys, all proven:
 - `foreign-totals` bills one receipt in MYR beside a blank SGD one, and checks that the Items rail, the bottom bar, the summary, the copied text and both PNGs stay in MYR.
 - `who-paid` names Alice as the payer, adds her PayNow number, and checks the cards, the codes, the copied text and the PNG.
 - `share-image` stands in for the phone's share sheet, checks that a refused first tap asks for one more, and reads the shared PNG.
+- `treat-item` has Alice treat everyone to one item, checks that Bob cannot join it, and checks the card and the PNG.
 - `receipt-scan` saves a Gemini key, uploads a photo, answers Gemini with a fixture through `page.route`, and checks the request, the filled items, the detected charges, and the saved draft.
 - `receipt-tabs` adds three receipts, removes one that is not open with a real press and a confirm, and checks the open receipt stays open, focus lands on its tab, and the next new receipt gets an unused name and the open receipt's currency.
 - `confirm-destructive` proves `Remove all`, `Split all evenly` and removing a receipt each ask first, that Cancel changes nothing, and that the saved draft changes only after the confirm.
