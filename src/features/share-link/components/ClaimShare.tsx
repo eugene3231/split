@@ -32,7 +32,7 @@ export function ClaimShare({ receipt }: ClaimShareProps) {
       <p className="text-sm font-semibold text-on-surface-variant">
         {receipt.payerName} paid {format(receipt.totalCents)}
       </p>
-      <h1 className="font-headline mt-1 text-3xl font-extrabold tracking-tight">{receipt.name}</h1>
+      <h1 className="mt-1 font-headline text-3xl font-extrabold tracking-tight">{receipt.name}</h1>
       <p className="mt-1 mb-6 text-on-surface-variant">
         Tap what you had. Service charge and GST are added in proportion.
       </p>

@@ -1,40 +1,34 @@
+import type { ReactNode } from 'react';
+import { WIZARD_STEPS } from '@features/split-workspace/types';
 import { cn } from '@shared/utils/cn';
-import type { ItemsSubPhase, WizardStep } from '@features/split-workspace/types';
-import { STEP_LABELS, STEP_ORDER } from '@features/split-workspace/logic/wizardSteps';
+import type { WizardStep } from '@features/split-workspace/types';
+import { STEP_LABELS } from '@features/split-workspace/logic/wizardSteps';
+import { CheckIcon } from '@features/split-workspace/components/shared/CheckIcon';
 
 interface Props {
   activeStep: WizardStep;
-  itemsSubPhase: ItemsSubPhase;
-  assignedItemCount: number;
-  detectedItemsCount: number;
   stepReachability: Record<WizardStep, boolean>;
   onStepSelect: (step: WizardStep) => void;
+  actions?: ReactNode;
+  /** What the bar is painted with. It has to hide the page scrolling under it. */
+  background: ReactNode;
 }
 
 export function TopAppBar({
   activeStep,
-  itemsSubPhase,
-  assignedItemCount,
-  detectedItemsCount,
   stepReachability,
   onStepSelect,
+  actions,
+  background,
 }: Props) {
-  const stepIndex = STEP_ORDER.indexOf(activeStep);
-  const stepNumber = stepIndex + 1;
-
-  let contextText = '';
-  if (activeStep === 'items') {
-    contextText =
-      itemsSubPhase === 'assign'
-        ? `${assignedItemCount} of ${detectedItemsCount} items assigned`
-        : 'Reviewing';
-  }
+  const stepIndex = WIZARD_STEPS.indexOf(activeStep);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-surface-container-highest bg-surface/80 backdrop-blur-md">
-      <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 py-3 md:gap-6 md:px-8 md:py-4">
+    <header className="sticky top-0 z-40">
+      {background}
+      <div className="mx-auto flex h-(--app-bar-height) w-full max-w-7xl items-center gap-3 border-b border-surface-container-highest px-6 md:gap-6 md:px-8">
         {/* Logo */}
-        <div className="font-headline shrink-0 text-2xl font-bold tracking-tight text-primary">
+        <div className="shrink-0 font-headline text-2xl font-bold tracking-tight text-primary">
           Split
         </div>
 
@@ -44,7 +38,7 @@ export function TopAppBar({
           aria-label="Wizard steps"
           className="hidden flex-1 items-center justify-center md:flex"
         >
-          {STEP_ORDER.map((step, i) => {
+          {WIZARD_STEPS.map((step, i) => {
             const completed = i < stepIndex;
             const isCurrent = step === activeStep;
             const disabled = !stepReachability[step];
@@ -57,55 +51,36 @@ export function TopAppBar({
                   disabled={disabled}
                   aria-current={isCurrent ? 'step' : undefined}
                   className={cn(
-                    'group flex flex-col items-center gap-1 rounded-xl px-2 py-1 transition-all',
+                    'group flex items-center gap-2 rounded-xl px-2 py-1.5 transition-all',
                     disabled
                       ? 'cursor-not-allowed opacity-45'
-                      : 'hover:bg-surface-container-low active:scale-95',
+                      : !isCurrent && 'hover:bg-surface-container-low active:scale-95',
                   )}
                 >
                   <div
                     className={cn(
-                      'flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all',
-                      disabled
-                        ? 'bg-surface-container-highest text-on-surface-variant'
-                        : completed
-                          ? 'bg-secondary text-on-secondary'
-                          : isCurrent
-                            ? 'bg-primary text-on-primary ring-4 ring-primary/10'
-                            : 'bg-surface-container-highest text-on-surface-variant',
+                      'flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition-all',
+                      stepDotClass({ disabled, completed, isCurrent }),
                     )}
                   >
-                    {completed ? (
-                      <span
-                        className="material-symbols-outlined text-xs"
-                        style={{ fontVariationSettings: "'FILL' 1" }}
-                      >
-                        check
-                      </span>
-                    ) : (
-                      i + 1
-                    )}
+                    {completed ? <CheckIcon className="h-3.5 w-3.5" /> : i + 1}
                   </div>
                   <span
                     className={cn(
-                      'text-[9px] font-bold tracking-widest uppercase',
-                      disabled
-                        ? 'text-on-surface-variant'
-                        : completed
-                          ? 'text-secondary'
-                          : isCurrent
-                            ? 'text-primary'
-                            : 'text-on-surface-variant',
+                      'text-sm',
+                      isCurrent
+                        ? 'font-semibold text-on-surface'
+                        : 'font-medium text-on-surface-variant',
                     )}
                   >
                     {STEP_LABELS[step]}
                   </span>
                 </button>
-                {i < STEP_ORDER.length - 1 && (
+                {i < WIZARD_STEPS.length - 1 && (
                   <div
                     className={cn(
-                      'mx-2 mb-4 h-0.5 w-12',
-                      completed ? 'bg-secondary' : 'bg-surface-container-highest',
+                      'mx-1 h-0.5 w-4 lg:w-12',
+                      completed ? 'bg-outline' : 'bg-surface-container-highest',
                     )}
                   />
                 )}
@@ -115,9 +90,18 @@ export function TopAppBar({
         </nav>
 
         {/* Mobile: compact interactive step buttons */}
-        <nav aria-label="Wizard steps" className="ml-auto flex flex-1 justify-end md:hidden">
-          <div className="grid grid-cols-4 gap-1">
-            {STEP_ORDER.map((step, i) => {
+        <nav
+          aria-label="Wizard steps"
+          className="ml-auto flex flex-1 items-center justify-end gap-2 md:hidden"
+        >
+          <span
+            aria-hidden
+            className="truncate text-sm font-semibold text-on-surface max-[359px]:hidden"
+          >
+            {STEP_LABELS[activeStep]}
+          </span>
+          <div className="grid shrink-0 grid-cols-4">
+            {WIZARD_STEPS.map((step, i) => {
               const completed = i < stepIndex;
               const isCurrent = step === activeStep;
               const disabled = !stepReachability[step];
@@ -131,36 +115,17 @@ export function TopAppBar({
                   aria-current={isCurrent ? 'step' : undefined}
                   aria-label={`Step ${i + 1}: ${STEP_LABELS[step]}`}
                   className={cn(
-                    'flex h-9 w-9 items-center justify-center rounded-xl transition-all',
-                    disabled
-                      ? 'cursor-not-allowed opacity-45'
-                      : isCurrent
-                        ? 'bg-primary/10'
-                        : 'active:scale-95',
+                    'flex h-9 w-8 items-center justify-center rounded-full transition-all',
+                    disabled ? 'cursor-not-allowed opacity-45' : !isCurrent && 'active:scale-95',
                   )}
                 >
                   <span
                     className={cn(
                       'flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold transition-all',
-                      disabled
-                        ? 'bg-surface-container-highest text-on-surface-variant'
-                        : completed
-                          ? 'bg-secondary text-on-secondary'
-                          : isCurrent
-                            ? 'bg-primary text-on-primary ring-4 ring-primary/10'
-                            : 'bg-surface-container-highest text-on-surface-variant',
+                      stepDotClass({ disabled, completed, isCurrent }),
                     )}
                   >
-                    {completed ? (
-                      <span
-                        className="material-symbols-outlined text-[20px]!"
-                        style={{ fontVariationSettings: "'FILL' 1" }}
-                      >
-                        check
-                      </span>
-                    ) : (
-                      i + 1
-                    )}
+                    {completed ? <CheckIcon className="h-3.5 w-3.5" /> : i + 1}
                   </span>
                 </button>
               );
@@ -168,29 +133,24 @@ export function TopAppBar({
           </div>
         </nav>
 
-        {/* Right: step count on desktop */}
-        <div data-testid="wizard-step-context" className="hidden w-44 shrink-0 text-right md:block">
-          <p className="truncate text-xs font-bold tracking-widest text-primary uppercase">
-            Step {stepNumber} of {STEP_ORDER.length}
-          </p>
-          {contextText && (
-            <p className="truncate text-[10px] text-on-surface-variant">{contextText}</p>
-          )}
-        </div>
+        {/* Balances the logo so the steps stay centred. */}
+        <div aria-hidden="true" className="hidden w-44 shrink-0 lg:block" />
 
-        {/* GitHub link */}
-        <a
-          href="https://github.com/eugene3231/split"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="View source on GitHub"
-          className="shrink-0 text-on-surface-variant transition-colors hover:text-primary"
-        >
-          <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
-            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.385-1.335-1.755-1.335-1.755-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12z" />
-          </svg>
-        </a>
+        {actions}
       </div>
     </header>
   );
+}
+
+interface StepDotState {
+  disabled: boolean;
+  completed: boolean;
+  isCurrent: boolean;
+}
+
+// Done steps recede so the current one, the only solid dot, stands out.
+function stepDotClass({ disabled, completed, isCurrent }: StepDotState): string {
+  if (isCurrent) return 'bg-primary text-on-primary';
+  if (completed && !disabled) return 'bg-on-surface/9 text-on-surface';
+  return 'text-on-surface-variant ring-1 ring-outline-variant ring-inset';
 }

@@ -4,31 +4,57 @@ import {
   defaultDiscountState,
   defaultGstState,
   defaultServiceChargeState,
+  LOCAL_STORAGE_DRAFT_KEY,
   LOCAL_STORAGE_OCR_SETTINGS_KEY,
   SESSION_STORAGE_GEMINI_API_KEY,
 } from '@features/split-workspace/constants';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import {
+  loadSavedWorkspace,
+  selectActiveReceipt,
+  useReceiptStore,
+} from '@features/split-workspace/stores/receiptStore';
+import { loadPersistedDraft } from '@features/split-workspace/logic/draftStorage';
 import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
-import type { Person, Receipt } from '@shared/types';
+import type { OcrResponse, Person, Receipt } from '@shared/types';
+import { makeItem, makeReceipt } from '../../../tests/integration/testHelpers';
+import { PRESET_WORKSPACES } from '@features/split-workspace/logic/presetWorkspaces';
+import { NOBODY, equalShares, makeAssignment } from '@features/split-workspace/logic/assignment';
+import {
+  setPersonOnEveryItem,
+  splitUnassignedItemsEqually,
+} from '@features/split-workspace/logic/assignmentInteraction';
+import { assignEveryItemEqually } from '@features/split-workspace/logic/evenSplit';
 
 const FIRST_LOADING_MESSAGE = 'Asking Gemini to decipher cryptic cashier handwriting...';
 const SECOND_LOADING_MESSAGE = 'Negotiating with suspiciously smudged totals...';
 
 const TEST_RECEIPT_ID = 'test-receipt-1';
 
+function makeScanPayload(): OcrResponse {
+  return {
+    items: [{ description: 'Scanned meal', amount: 12 }],
+    subtotal: 12,
+    total: 12,
+    detected: {
+      serviceCharge: {
+        enabled: false,
+        amount: null,
+        percent: null,
+        confidence: null,
+        source: 'none',
+      },
+      gst: { enabled: false, amount: null, percent: null, confidence: null, source: 'none' },
+    },
+    warnings: [],
+  };
+}
+
 function resetStore() {
-  useReceiptStore.setState({
-    peopleInput: '',
-    initialized: false,
-    people: [],
-    receipts: [],
-    activeReceiptId: '',
-  });
+  useReceiptStore.getState().resetSplit();
   useScanStore.setState({ scanStateByReceipt: {} });
   useGeminiStore.setState({
     geminiApiKeyInput: '',
-    rememberGeminiApiKey: false,
     geminiModel: DEFAULT_GEMINI_MODEL,
     showApiKeyModal: false,
   });
@@ -50,7 +76,6 @@ describe('scanStore + geminiStore', () => {
     const scanState = useScanStore.getState().scanStateByReceipt[TEST_RECEIPT_ID];
 
     expect(scanState.isScanning).toBe(true);
-    expect(scanState.scanStatus).toBe('Preparing Gemini request...');
     expect(scanState.scanError).toBeNull();
     expect(scanState.scanWarnings).toEqual([]);
     expect(scanState.loadingMessage).toBe(FIRST_LOADING_MESSAGE);
@@ -78,7 +103,6 @@ describe('scanStore + geminiStore', () => {
       scanStateByReceipt: {
         [TEST_RECEIPT_ID]: {
           isScanning: false,
-          scanStatus: '',
           scanError: null,
           scanWarnings: [],
           loadingMessage: 'old message',
@@ -102,7 +126,6 @@ describe('scanStore + geminiStore', () => {
     useScanStore.getState().finishScan(TEST_RECEIPT_ID);
     const scanState = useScanStore.getState().scanStateByReceipt[TEST_RECEIPT_ID];
     expect(scanState.isScanning).toBe(false);
-    expect(scanState.scanStatus).toBe('');
     expect(scanState.loadingMessage).toBe('');
     expect(scanState.loadingMessageIndex).toBe(0);
     expect(scanState.scanError).toBe('network issue');
@@ -114,7 +137,6 @@ describe('scanStore + geminiStore', () => {
       scanStateByReceipt: {
         [TEST_RECEIPT_ID]: {
           isScanning: true,
-          scanStatus: 'Calling Gemini...',
           scanError: 'boom',
           scanWarnings: ['low confidence'],
           loadingMessage: 'Working...',
@@ -126,31 +148,12 @@ describe('scanStore + geminiStore', () => {
     useScanStore.getState().clearScanFeedback(TEST_RECEIPT_ID);
     const scanState = useScanStore.getState().scanStateByReceipt[TEST_RECEIPT_ID];
 
-    expect(scanState.scanStatus).toBe('');
     expect(scanState.scanError).toBeNull();
     expect(scanState.scanWarnings).toEqual([]);
     expect(scanState.loadingMessage).toBe('');
     expect(scanState.loadingMessageIndex).toBe(0);
 
     expect(scanState.isScanning).toBe(true);
-  });
-
-  it('setScanStatus/setScanError/setScanWarnings support value and updater forms', () => {
-    useScanStore.getState().setScanStatus(TEST_RECEIPT_ID, 'Encoding receipt...');
-    useScanStore.getState().setScanStatus(TEST_RECEIPT_ID, (current) => `${current} done`);
-
-    useScanStore.getState().setScanError(TEST_RECEIPT_ID, 'first');
-    useScanStore
-      .getState()
-      .setScanError(TEST_RECEIPT_ID, (current) => (current ? `${current}!` : current));
-
-    useScanStore.getState().setScanWarnings(TEST_RECEIPT_ID, ['a']);
-    useScanStore.getState().setScanWarnings(TEST_RECEIPT_ID, (current) => [...current, 'b']);
-
-    const scanState = useScanStore.getState().scanStateByReceipt[TEST_RECEIPT_ID];
-    expect(scanState.scanStatus).toBe('Encoding receipt... done');
-    expect(scanState.scanError).toBe('first!');
-    expect(scanState.scanWarnings).toEqual(['a', 'b']);
   });
 
   it('persists gemini model changes through the store action', () => {
@@ -162,23 +165,93 @@ describe('scanStore + geminiStore', () => {
     );
   });
 
-  it('persists and clears the session gemini api key through store actions', () => {
-    useGeminiStore.getState().setRememberGeminiApiKey(true);
+  it('keeps the gemini api key for the session and forgets it when cleared', () => {
     useGeminiStore.getState().setGeminiApiKeyInput('session-key');
     expect(window.sessionStorage.getItem(SESSION_STORAGE_GEMINI_API_KEY)).toBe('session-key');
 
     useGeminiStore.getState().setGeminiApiKeyInput('');
     expect(window.sessionStorage.getItem(SESSION_STORAGE_GEMINI_API_KEY)).toBeNull();
+  });
+});
 
-    useGeminiStore.getState().setGeminiApiKeyInput('session-key');
-    useGeminiStore.getState().setRememberGeminiApiKey(false);
-    expect(window.sessionStorage.getItem(SESSION_STORAGE_GEMINI_API_KEY)).toBeNull();
+describe('saving and loading the workspace', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('opens with the saved workspace when the app loads', async () => {
+    useReceiptStore.getState().addPeople(['Alice']);
+    useReceiptStore.getState().setPayerMobile('91234567');
+    const receiptId = useReceiptStore.getState().activeReceiptId;
+
+    vi.resetModules();
+    const reloaded = await import('@features/split-workspace/stores/receiptStore');
+
+    const state = reloaded.useReceiptStore.getState();
+    expect(reloaded.useReceiptStore).not.toBe(useReceiptStore);
+    expect(state.people.map((person) => person.name)).toEqual(['Alice']);
+    expect(state.payerMobile).toBe('91234567');
+    expect(state.receipts.map((receipt) => receipt.id)).toEqual([receiptId]);
+    expect(state.activeReceiptId).toBe(receiptId);
+  });
+
+  it('opens with one blank receipt when nothing is saved', () => {
+    const workspace = loadSavedWorkspace();
+
+    expect(workspace.people).toEqual([]);
+    expect(workspace.payerMobile).toBe('');
+    expect(workspace.receipts).toHaveLength(1);
+    expect(workspace.receipts[0].name).toBe('Receipt 1');
+    expect(workspace.receipts[0].items).toHaveLength(1);
+    expect(workspace.activeReceiptId).toBe(workspace.receipts[0].id);
+  });
+
+  it('opens with one blank receipt when what is saved cannot be read', () => {
+    window.localStorage.setItem(LOCAL_STORAGE_DRAFT_KEY, '{broken');
+
+    expect(loadSavedWorkspace().receipts).toHaveLength(1);
+    expect(loadSavedWorkspace().people).toEqual([]);
+  });
+
+  it('saves every change as it is made', () => {
+    useReceiptStore.getState().addPeople(['Alice', 'Bob']);
+    expect(loadPersistedDraft()?.people.map((person) => person.name)).toEqual(['Alice', 'Bob']);
+
+    const receiptId = useReceiptStore.getState().activeReceiptId;
+    useReceiptStore.getState().patchReceipt(receiptId, { receiptTotalInput: '42.00' });
+    expect(loadPersistedDraft()?.receipts[0].receiptTotalInput).toBe('42.00');
+
+    useReceiptStore.getState().resetSplit();
+    expect(loadPersistedDraft()?.people).toEqual([]);
+    expect(loadPersistedDraft()?.receipts[0].id).toBe(useReceiptStore.getState().activeReceiptId);
+  });
+
+  it('falls back to the first receipt when the active id names none', () => {
+    const [first] = useReceiptStore.getState().receipts;
+    useReceiptStore.setState({ activeReceiptId: 'gone' });
+
+    expect(selectActiveReceipt(useReceiptStore.getState())).toBe(first);
   });
 });
 
 describe('receipt management', () => {
+  it('replaces the workspace with a blank one under a new receipt ID', () => {
+    useReceiptStore.getState().addPeople(['Alice']);
+    useReceiptStore.getState().setPayerMobile('91234567');
+    const oldReceiptId = useReceiptStore.getState().activeReceiptId;
+
+    useReceiptStore.getState().resetSplit();
+
+    const state = useReceiptStore.getState();
+    expect(state.people).toEqual([]);
+    expect(state.payerMobile).toBe('');
+    expect(state.receipts).toHaveLength(1);
+    expect(state.receipts[0].id).not.toBe(oldReceiptId);
+    expect(state.activeReceiptId).toBe(state.receipts[0].id);
+    expect(state.receipts[0].items[0].amountInput).toBe('');
+  });
+
   it('addReceipt creates a new receipt and activates it', () => {
-    useReceiptStore.getState().initialize();
     expect(useReceiptStore.getState().receipts).toHaveLength(1);
 
     useReceiptStore.getState().addReceipt();
@@ -189,8 +262,56 @@ describe('receipt management', () => {
     expect(state.receipts[1].name).toBe('Receipt 2');
   });
 
+  it('addReceipt never reuses a name another receipt has', () => {
+    useReceiptStore.getState().addReceipt();
+    useReceiptStore.getState().removeReceipt(useReceiptStore.getState().receipts[0].id);
+
+    useReceiptStore.getState().addReceipt();
+
+    expect(useReceiptStore.getState().receipts.map((receipt) => receipt.name)).toEqual([
+      'Receipt 2',
+      'Receipt 3',
+    ]);
+  });
+
+  it('addReceipt starts in the currency of the open receipt, at the automatic rate', () => {
+    const firstId = useReceiptStore.getState().receipts[0].id;
+    useReceiptStore.getState().setReceiptCurrency(firstId, 'MYR');
+    useReceiptStore.getState().patchReceipt(firstId, { exchangeRateOverride: 0.31 });
+
+    useReceiptStore.getState().addReceipt();
+
+    const added = useReceiptStore.getState().receipts[1];
+    expect(added.currency).toBe('MYR');
+    expect(added.exchangeRateOverride).toBeNull();
+  });
+
+  it('addReceipt follows the open receipt, not the last one', () => {
+    const firstId = useReceiptStore.getState().receipts[0].id;
+    useReceiptStore.getState().setReceiptCurrency(firstId, 'MYR');
+    useReceiptStore.getState().addReceipt();
+    const second = useReceiptStore.getState().receipts[1];
+    useReceiptStore.getState().setReceiptCurrency(second.id, 'IDR');
+    useReceiptStore.getState().setActiveReceiptId(firstId);
+
+    useReceiptStore.getState().addReceipt();
+
+    expect(useReceiptStore.getState().receipts[2].currency).toBe('MYR');
+  });
+
+  it('addReceipt skips a name a receipt was renamed to, whatever its case', () => {
+    const firstId = useReceiptStore.getState().receipts[0].id;
+    useReceiptStore.getState().renameReceipt(firstId, 'receipt 2');
+
+    useReceiptStore.getState().addReceipt();
+
+    expect(useReceiptStore.getState().receipts.map((receipt) => receipt.name)).toEqual([
+      'receipt 2',
+      'Receipt 3',
+    ]);
+  });
+
   it('removeReceipt removes a receipt and updates activeReceiptId', () => {
-    useReceiptStore.getState().initialize();
     useReceiptStore.getState().addReceipt();
 
     const stateBefore = useReceiptStore.getState();
@@ -206,7 +327,6 @@ describe('receipt management', () => {
   });
 
   it('removeReceipt does not remove the last remaining receipt', () => {
-    useReceiptStore.getState().initialize();
     const receiptId = useReceiptStore.getState().receipts[0].id;
 
     useReceiptStore.getState().removeReceipt(receiptId);
@@ -215,7 +335,6 @@ describe('receipt management', () => {
   });
 
   it('setActiveReceiptId switches the active receipt', () => {
-    useReceiptStore.getState().initialize();
     useReceiptStore.getState().addReceipt();
 
     const firstId = useReceiptStore.getState().receipts[0].id;
@@ -225,7 +344,6 @@ describe('receipt management', () => {
   });
 
   it('setActiveReceiptId ignores unknown receipt ids', () => {
-    useReceiptStore.getState().initialize();
     const currentId = useReceiptStore.getState().activeReceiptId;
 
     useReceiptStore.getState().setActiveReceiptId('nonexistent-id');
@@ -234,7 +352,6 @@ describe('receipt management', () => {
   });
 
   it('renameReceipt updates the receipt name', () => {
-    useReceiptStore.getState().initialize();
     const receiptId = useReceiptStore.getState().receipts[0].id;
 
     useReceiptStore.getState().renameReceipt(receiptId, 'Dinner at Mario');
@@ -244,7 +361,6 @@ describe('receipt management', () => {
   });
 
   it('renameReceipt ignores blank names', () => {
-    useReceiptStore.getState().initialize();
     const receiptId = useReceiptStore.getState().receipts[0].id;
     const originalName = useReceiptStore.getState().receipts[0].name;
 
@@ -252,6 +368,66 @@ describe('receipt management', () => {
     const receipt = useReceiptStore.getState().receipts.find((r) => r.id === receiptId);
 
     expect(receipt?.name).toBe(originalName);
+  });
+});
+
+describe('receipt scan commits', () => {
+  it('commits extraction once and rejects another result captured from the same receipt', () => {
+    const captured = useReceiptStore.getState();
+    const args = {
+      receipt: captured.receipts[0],
+      people: captured.people,
+      payload: makeScanPayload(),
+    };
+
+    expect(useReceiptStore.getState().applyReceiptScan(args)).toEqual({ kind: 'applied' });
+    const applied = useReceiptStore.getState().receipts[0];
+    expect(applied.items[0].name).toBe('Scanned meal');
+    expect(useReceiptStore.getState().applyReceiptScan(args)).toEqual({ kind: 'changed' });
+    expect(useReceiptStore.getState().receipts[0]).toBe(applied);
+  });
+
+  it('leaves every receipt field unchanged for empty extraction', () => {
+    const captured = useReceiptStore.getState();
+
+    const result = captured.applyReceiptScan({
+      receipt: captured.receipts[0],
+      people: captured.people,
+      payload: { ...makeScanPayload(), items: [] },
+    });
+
+    expect(result).toEqual({ kind: 'empty' });
+    expect(useReceiptStore.getState().receipts[0]).toBe(captured.receipts[0]);
+  });
+
+  it('rejects a changed people snapshot even if the receipt is unchanged', () => {
+    const captured = useReceiptStore.getState();
+    useReceiptStore.setState({ people: [...captured.people] });
+
+    const result = captured.applyReceiptScan({
+      receipt: captured.receipts[0],
+      people: captured.people,
+      payload: makeScanPayload(),
+    });
+
+    expect(result).toEqual({ kind: 'changed' });
+    expect(useReceiptStore.getState().receipts[0]).toBe(captured.receipts[0]);
+  });
+
+  it('rejects a scan for a receipt removed from the workspace', () => {
+    const captured = useReceiptStore.getState();
+    useReceiptStore.getState().addReceipt();
+    useReceiptStore.getState().removeReceipt(captured.receipts[0].id);
+
+    const result = captured.applyReceiptScan({
+      receipt: captured.receipts[0],
+      people: captured.people,
+      payload: makeScanPayload(),
+    });
+
+    expect(result).toEqual({ kind: 'removed' });
+    expect(useReceiptStore.getState().receipts).toHaveLength(1);
+    expect(useReceiptStore.getState().receipts[0].items[0].amountInput).toBe('');
   });
 });
 
@@ -264,158 +440,75 @@ describe('receiptStore additional coverage', () => {
     vi.restoreAllMocks();
   });
 
-  it('initialize is a no-op on second call', () => {
-    useReceiptStore.getState().initialize();
-    const firstState = useReceiptStore.getState();
-    const receiptId = firstState.receipts[0].id;
-
-    useReceiptStore.getState().addPeopleFromInput('Alice');
-    useReceiptStore.getState().initialize();
-
-    expect(useReceiptStore.getState().people).toHaveLength(1);
-    expect(useReceiptStore.getState().receipts[0].id).toBe(receiptId);
-  });
-
-  it('addPeopleFromInput does nothing for empty input', () => {
-    useReceiptStore.getState().initialize();
-    useReceiptStore.getState().addPeopleFromInput('   ');
+  it('addPeople ignores blank names', () => {
+    useReceiptStore.getState().addPeople(['   ', '']);
     expect(useReceiptStore.getState().people).toHaveLength(0);
   });
 
-  it('addPeopleFromInput skips duplicates', () => {
-    useReceiptStore.getState().initialize();
-    useReceiptStore.getState().addPeopleFromInput('Alice');
-    expect(useReceiptStore.getState().people).toHaveLength(1);
+  it('keeps only the first spelling of each name within a batch', () => {
+    useReceiptStore.getState().addPeople(['Alice']);
 
-    useReceiptStore.getState().addPeopleFromInput('Alice, Bob');
-    expect(useReceiptStore.getState().people).toHaveLength(2);
+    useReceiptStore.getState().addPeople([' Sam', ' sam', 'BOB', ' Bob', ' alice ']);
+
+    expect(useReceiptStore.getState().people.map((person) => person.name)).toEqual([
+      'Alice',
+      'Sam',
+      'BOB',
+    ]);
   });
 
   it('removeItem is a no-op when only one item remains', () => {
-    useReceiptStore.getState().initialize();
     const receiptId = useReceiptStore.getState().activeReceiptId;
     const itemId = useReceiptStore.getState().receipts.find((r) => r.id === receiptId)!.items[0].id;
 
-    useReceiptStore.getState().removeItem(itemId);
+    useReceiptStore.getState().removeItem(receiptId, itemId);
     const items = useReceiptStore.getState().receipts.find((r) => r.id === receiptId)!.items;
     expect(items).toHaveLength(1);
   });
 
-  it('setServiceCharge updates the active receipt', () => {
-    useReceiptStore.getState().initialize();
+  it('keeps receipt draft fields when selecting a file', () => {
     const receiptId = useReceiptStore.getState().activeReceiptId;
-
-    useReceiptStore.getState().setServiceCharge({
-      enabled: true,
-      mode: 'percent',
-      amountInput: '',
-      percentInput: '15',
-      detectedConfidence: null,
-      detectedSource: null,
-    });
-
-    const receipt = useReceiptStore.getState().receipts.find((r) => r.id === receiptId)!;
-    expect(receipt.serviceCharge.percentInput).toBe('15');
-  });
-
-  it('setGst updates the active receipt', () => {
-    useReceiptStore.getState().initialize();
-
-    useReceiptStore.getState().setGst({
-      enabled: false,
-      mode: 'percent',
-      amountInput: '',
-      percentInput: '',
-      detectedConfidence: null,
-      detectedSource: null,
-    });
-
-    const receipt = useReceiptStore.getState().receipts[0];
-    expect(receipt.gst.enabled).toBe(false);
-  });
-
-  it('setReceiptTotalInput updates the active receipt', () => {
-    useReceiptStore.getState().initialize();
-
-    useReceiptStore.getState().setReceiptTotalInput('99.50');
-    expect(useReceiptStore.getState().receipts[0].receiptTotalInput).toBe('99.50');
-  });
-
-  it('handleReceiptFileSelected resets receipt draft fields', () => {
-    useReceiptStore.getState().initialize();
-    const receiptId = useReceiptStore.getState().activeReceiptId;
-
-    useScanStore.getState().setScanError(receiptId, 'old error');
+    useReceiptStore.getState().patchReceipt(receiptId, { receiptTotalInput: '15.00' });
+    const before = useReceiptStore.getState().receipts[0];
 
     const file = new File(['receipt'], 'receipt.jpg', { type: 'image/jpeg' });
-    useReceiptStore.getState().handleReceiptFileSelected(file);
+    useReceiptStore.getState().patchReceipt(receiptId, { receiptFile: file });
 
     const receipt = useReceiptStore.getState().receipts.find((r) => r.id === receiptId)!;
     expect(receipt.receiptFile).toBe(file);
-    expect(receipt.items).toHaveLength(1);
-    expect(receipt.serviceCharge.enabled).toBe(true);
-    expect(receipt.gst.enabled).toBe(true);
-    expect(receipt.receiptTotalInput).toBe('');
+    expect(receipt.items).toBe(before.items);
+    expect(receipt.discount).toBe(before.discount);
+    expect(receipt.serviceCharge).toBe(before.serviceCharge);
+    expect(receipt.gst).toBe(before.gst);
+    expect(receipt.receiptTotalInput).toBe('15.00');
   });
 
-  it('handleReceiptFileSelected clears receiptFile when null is passed', () => {
-    useReceiptStore.getState().initialize();
-    const receiptId = useReceiptStore.getState().activeReceiptId;
+  it('loadWorkspace replaces people, receipts and payer mobile with the loaded split', () => {
+    useReceiptStore.getState().addPeople(['Zed']);
 
-    const file = new File(['receipt'], 'receipt.jpg', { type: 'image/jpeg' });
-    useReceiptStore.getState().handleReceiptFileSelected(file);
-    expect(useReceiptStore.getState().receipts[0].receiptFile).toBe(file);
+    const draft = PRESET_WORKSPACES[1].build();
+    useReceiptStore.getState().loadWorkspace(draft);
 
-    useReceiptStore.getState().handleReceiptFileSelected(null);
-    expect(
-      useReceiptStore.getState().receipts.find((r) => r.id === receiptId)!.receiptFile,
-    ).toBeNull();
+    const state = useReceiptStore.getState();
+    expect(state.people).toHaveLength(12);
+    expect(state.receipts.map((receipt) => receipt.name)).toEqual(['Dinner']);
+    expect(state.activeReceiptId).toBe(draft.receipts[0].id);
+    expect(state.payerMobile).toBe('81234567');
   });
 
-  it('importFromJson ignores invalid JSON', () => {
-    useReceiptStore.getState().initialize();
-    useReceiptStore.getState().addPeopleFromInput('Alice');
+  it('addPeople leaves the split unchanged when every name is already in it', () => {
+    useReceiptStore.getState().addPeople(['Alice']);
+    const before = useReceiptStore.getState();
 
-    useReceiptStore.getState().importFromJson('not valid json');
-    expect(useReceiptStore.getState().people).toHaveLength(1);
-  });
+    useReceiptStore.getState().addPeople(['alice', ' Alice ']);
 
-  it('importFromJson ignores malformed draft', () => {
-    useReceiptStore.getState().initialize();
-    useReceiptStore.getState().addPeopleFromInput('Alice');
-
-    useReceiptStore.getState().importFromJson(JSON.stringify({ version: 999 }));
-    expect(useReceiptStore.getState().people).toHaveLength(1);
-  });
-
-  it('setReceiptExchangeRateOverride updates the correct receipt', () => {
-    useReceiptStore.getState().initialize();
-    const receiptId = useReceiptStore.getState().activeReceiptId;
-
-    useReceiptStore.getState().setReceiptExchangeRateOverride(receiptId, 1.35);
-    const receipt = useReceiptStore.getState().receipts.find((r) => r.id === receiptId)!;
-    expect(receipt.exchangeRateOverride).toBe(1.35);
-
-    useReceiptStore.getState().setReceiptExchangeRateOverride(receiptId, null);
-    expect(
-      useReceiptStore.getState().receipts.find((r) => r.id === receiptId)!.exchangeRateOverride,
-    ).toBeNull();
-  });
-
-  it('addPeopleFromInput returns unchanged state when all names are duplicates', () => {
-    useReceiptStore.getState().initialize();
-    useReceiptStore.getState().addPeopleFromInput('Alice');
-    expect(useReceiptStore.getState().people).toHaveLength(1);
-
-    useReceiptStore.getState().addPeopleFromInput('Alice');
-    expect(useReceiptStore.getState().people).toHaveLength(1);
+    expect(useReceiptStore.getState()).toBe(before);
   });
 
   it('setReceiptCurrency clears exchangeRateOverride', () => {
-    useReceiptStore.getState().initialize();
     const receiptId = useReceiptStore.getState().activeReceiptId;
 
-    useReceiptStore.getState().setReceiptExchangeRateOverride(receiptId, 1.5);
+    useReceiptStore.getState().patchReceipt(receiptId, { exchangeRateOverride: 1.5 });
     const receiptBefore = useReceiptStore.getState().receipts.find((r) => r.id === receiptId)!;
     expect(receiptBefore.exchangeRateOverride).toBe(1.5);
 
@@ -426,44 +519,65 @@ describe('receiptStore additional coverage', () => {
   });
 
   it('removeItem removes an item when receipt has more than one', () => {
-    useReceiptStore.getState().initialize();
-    useReceiptStore.getState().addPeopleFromInput('Alice');
-    useReceiptStore.getState().addItem();
-
+    useReceiptStore.getState().addPeople(['Alice']);
     const receiptId = useReceiptStore.getState().activeReceiptId;
+    useReceiptStore.getState().addItem(receiptId);
+
     const items = useReceiptStore.getState().receipts.find((r) => r.id === receiptId)!.items;
     expect(items).toHaveLength(2);
 
-    useReceiptStore.getState().removeItem(items[0].id);
+    useReceiptStore.getState().removeItem(receiptId, items[0].id);
     const updatedItems = useReceiptStore.getState().receipts.find((r) => r.id === receiptId)!.items;
     expect(updatedItems).toHaveLength(1);
   });
 
-  it('setPayerMobile updates payer mobile', () => {
-    useReceiptStore.getState().initialize();
-    useReceiptStore.getState().setPayerMobile('+6591234567');
-    expect(useReceiptStore.getState().payerMobile).toBe('+6591234567');
-  });
-
   it('patchReceipt applies a partial receipt update by id', () => {
-    useReceiptStore.getState().initialize();
     const receiptId = useReceiptStore.getState().activeReceiptId;
+    const before = useReceiptStore.getState().receipts[0];
     useReceiptStore.getState().patchReceipt(receiptId, {
       receiptTotalInput: '42.00',
+      exchangeRateOverride: 1.35,
       currency: 'USD',
     });
 
     const receipt = useReceiptStore.getState().receipts.find((r) => r.id === receiptId)!;
     expect(receipt.receiptTotalInput).toBe('42.00');
+    expect(receipt.exchangeRateOverride).toBe(1.35);
     expect(receipt.currency).toBe('USD');
+    expect(receipt.items).toBe(before.items);
+    expect(receipt.serviceCharge).toBe(before.serviceCharge);
   });
 
-  it('splitUnassignedItemsEquallyForActiveReceipt updates only the active receipt', () => {
+  it('patchReceipt leaves the other receipts as they were', () => {
+    useReceiptStore.getState().addReceipt();
+    const [first, second] = useReceiptStore.getState().receipts;
+
+    useReceiptStore.getState().patchReceipt(first.id, { receiptTotalInput: '42.00' });
+
+    expect(useReceiptStore.getState().receipts[1]).toBe(second);
+  });
+
+  it('addItem, updateItem and removeItem act on the named receipt, not the active one', () => {
+    const firstId = useReceiptStore.getState().activeReceiptId;
+    useReceiptStore.getState().addReceipt();
+    const second = useReceiptStore.getState().receipts[1];
+    expect(useReceiptStore.getState().activeReceiptId).toBe(second.id);
+
+    useReceiptStore.getState().addItem(firstId);
+    const [kept, added] = useReceiptStore.getState().receipts[0].items;
+    useReceiptStore.getState().updateItem(firstId, added.id, (item) => ({ ...item, name: 'Tea' }));
+    useReceiptStore.getState().removeItem(firstId, kept.id);
+
+    expect(useReceiptStore.getState().receipts[0].items.map((item) => item.name)).toEqual(['Tea']);
+    expect(useReceiptStore.getState().receipts[1]).toBe(second);
+  });
+
+  it('updateItems rewrites the named receipt with the people in the split', () => {
     const people: Person[] = [
       { id: 'p1', name: 'Alice' },
       { id: 'p2', name: 'Bob' },
     ];
-    const receipts: Receipt[] = [
+    const receipts: [Receipt, Receipt] = [
       {
         id: 'r1',
         name: 'Receipt 1',
@@ -473,13 +587,14 @@ describe('receiptStore additional coverage', () => {
             name: 'Unassigned',
             amountInput: '10.00',
             discountPercentInput: '',
-            assignment: { mode: 'equal', personId: '', personIds: [] },
+            assignment: NOBODY,
           },
         ],
         discount: { ...defaultDiscountState },
         serviceCharge: { ...defaultServiceChargeState },
         gst: { ...defaultGstState },
         receiptTotalInput: '',
+        roundingInput: '',
         currency: 'SGD',
         exchangeRateOverride: null,
       },
@@ -492,29 +607,114 @@ describe('receiptStore additional coverage', () => {
             name: 'Other receipt item',
             amountInput: '12.00',
             discountPercentInput: '',
-            assignment: { mode: 'equal', personId: '', personIds: [] },
+            assignment: NOBODY,
           },
         ],
         discount: { ...defaultDiscountState },
         serviceCharge: { ...defaultServiceChargeState },
         gst: { ...defaultGstState },
         receiptTotalInput: '',
+        roundingInput: '',
         currency: 'SGD',
         exchangeRateOverride: null,
       },
     ];
     useReceiptStore.setState({
-      initialized: true,
       people,
       receipts,
       activeReceiptId: 'r1',
     });
 
-    useReceiptStore.getState().splitUnassignedItemsEquallyForActiveReceipt();
+    useReceiptStore.getState().updateItems('r2', splitUnassignedItemsEqually);
 
     const state = useReceiptStore.getState();
-    expect(state.receipts[0].items[0].assignment.personIds).toEqual(['p1', 'p2']);
-    expect(state.receipts[1]).toBe(receipts[1]);
-    expect(state.receipts[1].items[0].assignment.personIds).toEqual([]);
+    expect(state.receipts[0]).toBe(receipts[0]);
+    expect(state.receipts[1].items[0].assignment).toEqual(equalShares(['p1', 'p2']));
+  });
+});
+
+describe('equal sharing on a chosen receipt', () => {
+  it('replaces existing weights on the chosen receipt and preserves other receipts', () => {
+    const receipt = makeReceipt({
+      id: 'r1',
+      items: [
+        makeItem({
+          id: 'i1',
+          assignment: makeAssignment({ p1: 2 }, 1),
+        }),
+      ],
+    });
+    useReceiptStore.setState({
+      people: [
+        { id: 'p1', name: 'Ana' },
+        { id: 'p2', name: 'Ben' },
+      ],
+      receipts: [receipt, { ...receipt, id: 'r2' }],
+      activeReceiptId: 'r2',
+    });
+
+    useReceiptStore.getState().updateItems('r1', assignEveryItemEqually);
+
+    expect(useReceiptStore.getState().receipts[0].items[0].assignment).toEqual(
+      equalShares(['p1', 'p2']),
+    );
+    expect(useReceiptStore.getState().receipts[1]).toEqual({ ...receipt, id: 'r2' });
+  });
+
+  it('selects and deselects one person on every item of the named receipt only', () => {
+    const receipt = makeReceipt({
+      id: 'r1',
+      items: [
+        makeItem({ id: 'i1', assignment: NOBODY }),
+        makeItem({ id: 'i2', assignment: equalShares(['p1']) }),
+      ],
+    });
+    useReceiptStore.setState({
+      people: [
+        { id: 'p1', name: 'Ana' },
+        { id: 'p2', name: 'Ben' },
+      ],
+      receipts: [receipt, { ...receipt, id: 'r2' }],
+      activeReceiptId: 'r2',
+    });
+    const personIdsOf = (index: number) =>
+      useReceiptStore
+        .getState()
+        .receipts[index].items.map((item) => Object.keys(item.assignment.shares));
+
+    useReceiptStore
+      .getState()
+      .updateItems('r1', (items) => setPersonOnEveryItem(items, 'p2', true));
+    expect(personIdsOf(0)).toEqual([['p2'], ['p1', 'p2']]);
+    expect(personIdsOf(1)).toEqual([[], ['p1']]);
+
+    useReceiptStore
+      .getState()
+      .updateItems('r1', (items) => setPersonOnEveryItem(items, 'p2', false));
+    expect(personIdsOf(0)).toEqual([[], ['p1']]);
+  });
+
+  it('changes nothing when the named receipt does not exist', () => {
+    const receipt = makeReceipt({
+      id: 'r1',
+      items: [
+        makeItem({
+          id: 'i1',
+          assignment: NOBODY,
+        }),
+      ],
+    });
+    useReceiptStore.setState({
+      people: [
+        { id: 'p1', name: 'Ana' },
+        { id: 'p2', name: 'Ben' },
+      ],
+      receipts: [receipt],
+      activeReceiptId: 'missing',
+    });
+
+    useReceiptStore.getState().updateItems('missing', assignEveryItemEqually);
+
+    expect(useReceiptStore.getState().receipts).toEqual([receipt]);
   });
 });

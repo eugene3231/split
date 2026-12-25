@@ -1,16 +1,16 @@
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { cn } from '@shared/utils/cn';
-import { getContinueLabel } from '@features/split-workspace/logic/wizardSteps';
-import type { ItemsSubPhase, WizardStep } from '@features/split-workspace/types';
+import type { WizardStep } from '@features/split-workspace/types';
 
 interface Props {
   activeStep: WizardStep;
-  itemsSubPhase: ItemsSubPhase;
-  isLastAssignableItem: boolean;
+  continueLabel: string;
   canContinue: boolean;
   onBack: () => void;
   onNext: () => void;
-  grandTotalFormatted?: string;
+  status?: ReactNode;
+  /** On the summary, the step renders its own primary action into this element. */
+  finalActionRef?: (element: HTMLDivElement | null) => void;
 }
 
 function getVisualViewportBottomInset() {
@@ -62,86 +62,96 @@ function useVisualViewportBottomInset() {
 
 export function BottomNav({
   activeStep,
-  itemsSubPhase,
-  isLastAssignableItem,
+  continueLabel,
   canContinue,
   onBack,
   onNext,
-  grandTotalFormatted,
+  status,
+  finalActionRef,
 }: Props) {
   const isFirstStep = activeStep === 'people';
   const isFinalStep = activeStep === 'final';
-  const isSummaryStep = activeStep === 'items' && itemsSubPhase === 'review';
-  const continueLabel = getContinueLabel(activeStep, itemsSubPhase, isLastAssignableItem);
-  const continueDisabled = !canContinue && !(activeStep === 'items' && itemsSubPhase === 'assign');
   const bottomInset = useVisualViewportBottomInset();
 
   return (
     <footer
-      className="fixed bottom-0 left-0 z-50 w-full border-t border-surface-container-highest bg-surface/90 shadow-[0_-8px_24px_rgba(25,28,29,0.06)] backdrop-blur-xl"
+      className="sticky bottom-0 z-50 w-full pb-[max(1rem,env(safe-area-inset-bottom))]"
       style={{ bottom: bottomInset }}
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3 md:px-10">
-        {/* Back */}
-        {!isFirstStep && (
-          <button
-            type="button"
-            data-testid="wizard-back-btn"
-            onClick={onBack}
-            disabled={isFirstStep}
-            className={cn(
-              'flex items-center gap-2 rounded-xl px-3 py-2 text-on-surface-variant transition-all hover:bg-surface-container-low',
-              isFirstStep && 'pointer-events-none cursor-not-allowed opacity-40',
-            )}
-          >
-            <span className="material-symbols-outlined text-xl">arrow_back</span>
-            <span className="font-label text-xs font-bold tracking-widest uppercase">Back</span>
-          </button>
-        )}
+      {/* One width on every step, centred on the page, padded like <main>. */}
+      <div className="px-4 md:px-8">
+        <div className="mx-auto flex max-w-2xl items-center gap-2 rounded-3xl bg-primary p-2 text-on-primary shadow-[0_8px_24px_-10px_rgba(23,28,39,0.35)] md:gap-3">
+          {!isFirstStep && (
+            <button
+              type="button"
+              data-testid="wizard-back-btn"
+              aria-label="Back"
+              onClick={onBack}
+              className="flex shrink-0 items-center gap-1.5 rounded-2xl px-3 py-3 text-sm font-semibold text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <span className="material-symbols-outlined text-xl">arrow_back</span>
+              <span className="hidden md:inline">Back</span>
+            </button>
+          )}
 
-        {/* Center: grand total or context hint */}
-        <div className="flex flex-col items-center">
-          {grandTotalFormatted && (activeStep === 'receipt' || activeStep === 'items') ? (
-            <div className="hidden items-center gap-2 md:flex">
-              <span className="text-xs font-extrabold tracking-widest text-on-surface-variant uppercase">
-                Grand Total
-              </span>
-              <span className="font-headline text-base font-extrabold text-primary">
-                {grandTotalFormatted}
-              </span>
+          {isFinalStep ? (
+            <div ref={finalActionRef} className="contents" />
+          ) : (
+            <div
+              data-testid="wizard-status"
+              className={cn(
+                'flex min-h-12 min-w-0 flex-1 flex-col justify-center pl-1 md:pl-3',
+                isFirstStep && 'pl-3',
+              )}
+            >
+              {status}
             </div>
-          ) : isFirstStep ? (
-            <p className="hidden text-xs font-semibold tracking-wide text-primary md:block">
-              Add at least one person to continue
-            </p>
-          ) : null}
+          )}
+          {!isFinalStep && (
+            <>
+              <button
+                type="button"
+                data-testid="wizard-continue-btn"
+                onClick={onNext}
+                disabled={!canContinue}
+                className={cn(
+                  'flex max-w-[60%] shrink-0 items-center justify-center gap-1 rounded-2xl px-5 py-3 text-sm font-semibold transition-all active:scale-95 max-[399px]:px-3.5',
+                  canContinue
+                    ? 'bg-white text-primary'
+                    : 'cursor-not-allowed bg-white/15 text-white/50',
+                )}
+              >
+                <span key={continueLabel} className="block truncate motion-safe:animate-nudge">
+                  {continueLabel}
+                </span>
+                <span className="material-symbols-outlined text-lg">arrow_forward</span>
+              </button>
+            </>
+          )}
         </div>
-
-        {/* Final step actions / Continue */}
-        {isFinalStep ? null : (
-          <button
-            type="button"
-            data-testid="wizard-continue-btn"
-            onClick={onNext}
-            disabled={continueDisabled}
-            className={cn(
-              'flex items-center gap-2 rounded-xl px-5 py-2 shadow-md transition-all active:scale-95',
-              continueDisabled
-                ? 'cursor-not-allowed bg-surface-container-high text-on-surface-variant opacity-60'
-                : isSummaryStep
-                  ? 'bg-gradient-to-br from-primary to-primary-container text-on-primary shadow-primary/20'
-                  : 'bg-white text-neutral-900 shadow-black/10',
-            )}
-          >
-            <span className="font-label text-xs font-bold tracking-wider uppercase">
-              {continueLabel}
-            </span>
-            <span className="material-symbols-outlined text-xl transition-transform group-hover:translate-x-1">
-              arrow_forward
-            </span>
-          </button>
-        )}
       </div>
     </footer>
+  );
+}
+
+interface BottomNavStatusProps {
+  /** What sits left of the label, such as a person's avatar. */
+  leading?: ReactNode;
+  label: ReactNode;
+  value: ReactNode;
+  className?: string;
+}
+
+export function BottomNavStatus({ leading, label, value, className }: BottomNavStatusProps) {
+  return (
+    <div className={cn('min-w-0', className)}>
+      <div className="flex h-4 items-center gap-1.5">
+        {leading}
+        <span aria-live="polite" className="min-w-0 truncate text-xs text-white/60">
+          {label}
+        </span>
+      </div>
+      <p className="truncate font-headline text-xl leading-tight font-bold tabular-nums">{value}</p>
+    </div>
   );
 }

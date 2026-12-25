@@ -1,30 +1,16 @@
-import type { ItemsSubPhase, WizardStep } from '@features/split-workspace/types';
+import type { WizardStep } from '@features/split-workspace/types';
 
-export const STEP_ORDER: WizardStep[] = ['people', 'receipt', 'items', 'final'];
-
-export function getStepNumber(step: WizardStep): number {
-  return STEP_ORDER.indexOf(step) + 1;
-}
-
-export function isStepCompleted(step: WizardStep, activeStep: WizardStep): boolean {
-  return STEP_ORDER.indexOf(step) < STEP_ORDER.indexOf(activeStep);
-}
-
-export function getContinueLabel(
-  activeStep: WizardStep,
-  itemsSubPhase: ItemsSubPhase,
-  isLastAssignableItem: boolean,
-): string {
-  if (activeStep === 'people') return 'Add Receipts';
-  if (activeStep === 'receipt') return 'Assign Items';
-  if (activeStep === 'items' && itemsSubPhase === 'assign')
-    return isLastAssignableItem ? 'Review Items' : 'Next Item';
+/** The items step's label depends on whose turn it is, so the caller passes it in. */
+export function getContinueLabel(activeStep: WizardStep, claimLabel: string): string {
+  if (activeStep === 'people') return 'Add receipts';
+  if (activeStep === 'receipt') return 'Who had what';
+  if (activeStep === 'items') return claimLabel;
   return 'Summary';
 }
 
 export const STEP_LABELS: Record<WizardStep, string> = {
   people: 'People',
   receipt: 'Receipt',
-  items: 'Assign',
+  items: 'Items',
   final: 'Summary',
 };

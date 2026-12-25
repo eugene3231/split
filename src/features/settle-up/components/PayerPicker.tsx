@@ -17,7 +17,7 @@ export function PayerPicker({ receipt, people, payerId, onPayerChange }: PayerPi
       <legend className="sr-only">Who paid for {receipt.name}?</legend>
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <p className="truncate font-bold text-on-surface">{receipt.name}</p>
-        <p className="font-headline shrink-0 font-extrabold text-primary">
+        <p className="shrink-0 font-headline font-extrabold text-primary">
           {formatCurrencyFromCents(getReceiptTotalCents(receipt))}
         </p>
       </div>

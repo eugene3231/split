@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useSettleUpTrip } from '@features/settle-up/hooks/useSettleUpTrip';
 import { resolveBalances, resolveTransfers } from '@features/settle-up/logic/settleUp';
+import { equalShares } from '@features/split-workspace/logic/assignment';
 import { makeItem, makePerson, makeReceipt, resetAllStores, seedStore } from './testHelpers';
 
 beforeEach(resetAllStores);
@@ -23,7 +24,7 @@ describe('Settle-up trip integration', () => {
       items: [
         makeItem({
           amountInput: '40.00',
-          assignment: { mode: 'equal', personId: '', personIds: [alice.id, bob.id] },
+          assignment: equalShares([alice.id, bob.id]),
         }),
       ],
     });
@@ -33,7 +34,7 @@ describe('Settle-up trip integration', () => {
       items: [
         makeItem({
           amountInput: '30.00',
-          assignment: { mode: 'equal', personId: '', personIds: [bob.id] },
+          assignment: equalShares([bob.id]),
         }),
       ],
     });

@@ -33,7 +33,7 @@ export function ShareLinkBuilder() {
       <a href="#" className="text-sm font-semibold text-primary">
         ← Back to Split
       </a>
-      <h1 className="font-headline mt-4 text-3xl font-extrabold tracking-tight md:text-4xl">
+      <h1 className="mt-4 font-headline text-3xl font-extrabold tracking-tight md:text-4xl">
         Let everyone work out their share
       </h1>
       <p className="mt-1 mb-6 text-on-surface-variant">

@@ -3,6 +3,7 @@ import {
   defaultGstState,
   defaultServiceChargeState,
 } from '@features/split-workspace/constants';
+import { NOBODY } from '@features/split-workspace/logic/assignment';
 import type { EditableItem, Receipt } from '@shared/types';
 
 function sampleItem(id: string, name: string, amountInput: string): EditableItem {
@@ -11,7 +12,7 @@ function sampleItem(id: string, name: string, amountInput: string): EditableItem
     name,
     amountInput,
     discountPercentInput: '',
-    assignment: { mode: 'equal', personId: '', personIds: [] },
+    assignment: NOBODY,
   };
 }
 
@@ -29,9 +30,10 @@ export const SAMPLE_RECEIPT: Receipt = {
     sampleItem('sample-lime', 'Lime juice', '6.50'),
   ],
   discount: { ...defaultDiscountState },
-  serviceCharge: { ...defaultServiceChargeState },
-  gst: { ...defaultGstState },
+  serviceCharge: { ...defaultServiceChargeState, enabled: true },
+  gst: { ...defaultGstState, enabled: true },
   receiptTotalInput: '',
+  roundingInput: '',
   currency: 'SGD',
   exchangeRateOverride: null,
 };

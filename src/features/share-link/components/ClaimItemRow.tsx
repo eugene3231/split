@@ -1,10 +1,11 @@
+import type { CurrencyCode } from '@shared/constants';
 import { formatCurrencyFromCents } from '@shared/logic/core/money';
 import { cn } from '@shared/utils/cn';
 import type { SharedItem } from '../logic/shareLink';
 
 interface ClaimItemRowProps {
   item: SharedItem;
-  currency: string;
+  currency: CurrencyCode;
   splitCount: number | undefined;
   maxSplit: number;
   onToggle: () => void;

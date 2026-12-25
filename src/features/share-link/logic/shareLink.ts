@@ -1,6 +1,8 @@
 import { z } from 'zod';
-import { resolveDiscountedAmountCents } from '@shared/logic/split/pricing';
-import { computeSplit } from '@shared/logic/split/split';
+import { resolveDiscountedAmountCents } from '@features/split-workspace/logic/split/pricing';
+import { computeSplit } from '@features/split-workspace/logic/split/split';
+import { equalShares } from '@features/split-workspace/logic/assignment';
+import { CURRENCY_CODES, type CurrencyCode } from '@shared/constants';
 import type { Receipt } from '@shared/types';
 
 export interface SharedItem {
@@ -10,7 +12,7 @@ export interface SharedItem {
 
 export interface SharedReceipt {
   name: string;
-  currency: string;
+  currency: CurrencyCode;
   people: string[];
   payerName: string;
   payerMobile: string;
@@ -31,7 +33,7 @@ export interface MyShare {
 const encodedSchema = z.object({
   v: z.literal(1),
   n: z.string(),
-  c: z.string(),
+  c: z.enum(CURRENCY_CODES),
   p: z.array(z.string()),
   pn: z.string(),
   pm: z.string(),
@@ -50,16 +52,11 @@ export function buildSharedReceipt(
   payer: { name: string; mobile: string },
 ): SharedReceipt {
   const whole = { id: 'whole', name: 'Whole receipt' };
-  const split = computeSplit({
-    people: [whole],
-    items: receipt.items.map((item) => ({
-      ...item,
-      assignment: { mode: 'equal', personId: '', personIds: [whole.id] },
-    })),
-    discount: receipt.discount,
-    serviceCharge: receipt.serviceCharge,
-    gst: receipt.gst,
-  });
+  const assignment = equalShares([whole.id]);
+  const { totals } = computeSplit(
+    { ...receipt, items: receipt.items.map((item) => ({ ...item, assignment })) },
+    [whole],
+  );
 
   const items = receipt.items.flatMap((item) => {
     const cents = resolveDiscountedAmountCents(item);
@@ -73,8 +70,8 @@ export function buildSharedReceipt(
     payerName: payer.name,
     payerMobile: payer.mobile,
     items,
-    subtotalCents: split.subtotalCents,
-    totalCents: split.grandTotalCents,
+    subtotalCents: totals.subtotalCents,
+    totalCents: totals.totalCents,
   };
 }
 
