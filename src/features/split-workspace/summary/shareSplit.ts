@@ -14,14 +14,13 @@ export function buildSplitShareText(args: {
   const { payer } = args;
   const total = formatCurrencyFromCents(args.split.totals.totalCents, args.currency);
   const lines = args.people.map((person) => {
-    const amount = formatCurrencyFromCents(
-      args.split.byPerson[person.id].totalCents,
-      args.currency,
-    );
+    const { totalCents } = args.split.byPerson[person.id];
+    const amount = formatCurrencyFromCents(totalCents, args.currency);
     if (!payer) return `${person.name}: ${amount}`;
-    return person.id === payer.id
-      ? `${person.name}'s own share: ${amount}`
-      : `${person.name} pays ${payer.name} ${amount}`;
+    if (person.id === payer.id) return `${person.name}'s own share: ${amount}`;
+    return totalCents > 0
+      ? `${person.name} pays ${payer.name} ${amount}`
+      : `${person.name} owes nothing`;
   });
 
   return [

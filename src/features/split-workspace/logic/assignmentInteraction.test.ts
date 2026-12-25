@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EditableItem, Person } from '@shared/types';
-import { makeAssignment } from './assignment';
+import { NOBODY, equalShares, makeAssignment, treatAssignment } from './assignment';
 import {
   applyAssignmentCommand,
   setPersonOnEveryItem,
@@ -185,5 +185,46 @@ describe('setPersonOnEveryItem', () => {
     const unpriced = buildItem({}, 0, { amountInput: '' });
 
     expect(setPersonOnEveryItem([unpriced], 'p1', true)).toEqual([unpriced]);
+  });
+});
+
+describe('a treated item', () => {
+  const treated = applyAssignmentCommand(buildItem({ p1: 2, p2: 1 }), {
+    type: 'treat',
+    personId: 'p1',
+  });
+
+  it('is paid for in full by the person treating', () => {
+    expect(treated.assignment).toEqual(treatAssignment('p1'));
+    expect(sharesOf(treated)).toEqual({ p1: 1200 });
+  });
+
+  it('stays closed to everyone else, one at a time or all at once', () => {
+    expect(togglePersonInAssignment('p2', true, treated)).toBe(treated);
+    expect(setPersonOnEveryItem([treated], 'p2', true)).toEqual([treated]);
+    expect(splitUnassignedItemsEqually([treated], people)).toEqual([treated]);
+  });
+
+  it('is free again once the person treating is unticked', () => {
+    expect(togglePersonInAssignment('p1', false, treated).assignment).toEqual(NOBODY);
+  });
+
+  it.each([
+    [
+      'typing a share',
+      { type: 'set-share', personId: 'p1', input: { kind: 'percent', value: 50 } },
+    ],
+    ['stepping the share', { type: 'step-share', personId: 'p1', step: 'decrease' }],
+  ] as const)('ends by %s, which leaves the rest unassigned', (_, command) => {
+    expect(applyAssignmentCommand(treated, command).assignment).toEqual(
+      makeAssignment({ p1: 1 }, 1),
+    );
+  });
+
+  it('is undone by giving the item to the same person alone', () => {
+    const undone = applyAssignmentCommand(treated, { type: 'only-person', personId: 'p1' });
+
+    expect(undone.assignment).toEqual(equalShares(['p1']));
+    expect(undone.assignment.treatedBy).toBeUndefined();
   });
 });

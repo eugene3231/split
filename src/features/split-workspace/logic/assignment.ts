@@ -29,6 +29,14 @@ export function equalShares(personIds: string[]): ItemAssignment {
   return makeAssignment(Object.fromEntries(personIds.map((id) => [id, 1])));
 }
 
+/**
+ * The whole item on one person, as a treat nobody else can join. Every other way of building an
+ * assignment leaves `treatedBy` out, so changing who has the item ends the treat.
+ */
+export function treatAssignment(personId: string): ItemAssignment {
+  return { ...equalShares([personId]), treatedBy: personId };
+}
+
 /** Everyone on the item has the same share and none of it is left over. */
 export function hasEqualShares({ shares, unassignedShare }: ItemAssignment): boolean {
   return unassignedShare === 0 && new Set(Object.values(shares)).size <= 1;

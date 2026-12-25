@@ -73,6 +73,9 @@ export function ItemClaimRow({
                 {item.leftLabel ?? 'Nobody yet'}
               </span>
             )}
+            {item.treatLabel !== null && !isOpen && (
+              <span className="block text-xs text-on-surface-variant">{item.treatLabel}</span>
+            )}
           </span>
         </span>
         {!isOpen && (
@@ -97,6 +100,7 @@ export function ItemClaimRow({
               <PersonChip
                 key={chip.person.id}
                 chip={chip}
+                disabled={item.treatLabel !== null && !chip.selected}
                 testId={`item-claim-chip-${item.id}-${chip.person.id}`}
                 onToggle={() =>
                   onCommand({
@@ -113,9 +117,15 @@ export function ItemClaimRow({
               Shares here are uneven. Change them in By person.
             </p>
           )}
+          {item.treatLabel !== null && (
+            <p className="mt-2 text-xs text-on-surface-variant">
+              {item.treatLabel}. Tap their name to end it.
+            </p>
+          )}
           <div className="mt-3 flex justify-between gap-2">
             <EveryoneButton
               pressed={item.isSplitEvenly}
+              disabled={item.treatLabel !== null}
               testId={`item-claim-everyone-${item.id}`}
               onClick={() =>
                 onCommand({
@@ -146,22 +156,24 @@ export function ItemClaimRow({
 
 interface EveryoneButtonProps {
   pressed: boolean;
+  disabled: boolean;
   testId: string;
   onClick: () => void;
 }
 
-function EveryoneButton({ pressed, testId, onClick }: EveryoneButtonProps) {
+function EveryoneButton({ pressed, disabled, testId, onClick }: EveryoneButtonProps) {
   return (
     <button
       type="button"
       aria-pressed={pressed}
+      disabled={disabled}
       data-testid={testId}
       onClick={onClick}
       className={cn(
-        'flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition-colors',
+        'flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition-colors disabled:opacity-40',
         pressed
           ? 'border-primary bg-surface-container-lowest text-on-surface ring-1 ring-primary'
-          : 'border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:text-on-surface',
+          : 'border-outline-variant bg-surface-container-lowest text-on-surface-variant enabled:hover:text-on-surface',
       )}
     >
       <span aria-hidden className="material-symbols-outlined text-lg">

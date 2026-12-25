@@ -3,6 +3,7 @@ import {
   equalShares,
   isItemAssigned,
   makeAssignment,
+  treatAssignment,
 } from '@features/split-workspace/logic/assignment';
 import { resolveDiscountedAmountCents } from '@features/split-workspace/logic/split/pricing';
 import {
@@ -17,7 +18,8 @@ export type AssignmentCommand =
   | { type: 'step-share'; personId: string; step: ShareStep }
   | { type: 'set-share'; personId: string; input: ShareInput }
   | { type: 'split-evenly'; personIds: string[] }
-  | { type: 'only-person'; personId: string };
+  | { type: 'only-person'; personId: string }
+  | { type: 'treat'; personId: string };
 
 export function applyAssignmentCommand(
   item: EditableItem,
@@ -35,6 +37,9 @@ export function applyAssignmentCommand(
   if (command.type === 'only-person') {
     return { ...item, assignment: equalShares([command.personId]) };
   }
+  if (command.type === 'treat') {
+    return { ...item, assignment: treatAssignment(command.personId) };
+  }
   return setPersonShare(item, command.personId, command.input);
 }
 
@@ -43,8 +48,9 @@ export function togglePersonInAssignment(
   checked: boolean,
   currentItem: EditableItem,
 ): EditableItem {
-  const { shares, unassignedShare } = currentItem.assignment;
+  const { shares, unassignedShare, treatedBy } = currentItem.assignment;
   if (checked === Object.hasOwn(shares, personId)) return currentItem;
+  if (checked && treatedBy !== undefined) return currentItem;
 
   return {
     ...currentItem,
