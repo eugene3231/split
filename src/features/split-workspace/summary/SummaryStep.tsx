@@ -68,7 +68,7 @@ export function SummaryStep({ actionSlot, onAddReceipt }: SummaryStepProps) {
     onAddReceipt();
   };
 
-  const canShareImage = canShareImages();
+  const [canShareImage] = useState(canShareImages);
   const isOverview = mode === 'overview';
 
   return (

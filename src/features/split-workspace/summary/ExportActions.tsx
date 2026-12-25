@@ -57,6 +57,11 @@ interface Props {
   className?: string;
 }
 
+/** The button that failed is in the bottom bar, and on a phone this sits below every card. */
+function scrollIntoView(element: HTMLElement | null) {
+  element?.scrollIntoView?.({ block: 'center' });
+}
+
 export function ExportActions({
   exportState,
   text,
@@ -120,7 +125,7 @@ export function ExportActions({
         )}
       </div>
       {error && (
-        <p id={`${textId}-error`} role="alert" className="text-sm text-error">
+        <p ref={scrollIntoView} id={`${textId}-error`} role="alert" className="text-sm text-error">
           {error}
         </p>
       )}
