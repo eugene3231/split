@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveClientIp } from './clientIp';
+import { networkOf, resolveClientIp } from './clientIp';
 
 describe('finding the client address', () => {
   it('uses CF-Connecting-IP when it is trusted', () => {
@@ -64,4 +64,19 @@ describe('finding the client address', () => {
       ).toEqual({ ok: false });
     },
   );
+});
+
+describe('grouping addresses by network', () => {
+  it.each([
+    ['203.0.113.7', '203.0.113.7'],
+    ['::ffff:203.0.113.7', '::ffff:203.0.113.7'],
+    ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2::/64'],
+    ['2001:DB8:1:2::9', '2001:db8:1:2::/64'],
+    ['2001:db8::1', '2001:db8:0:0::/64'],
+    ['::1', '0:0:0:0::/64'],
+    ['fe80::1%eth0', 'fe80:0:0:0::/64'],
+    ['unknown', 'unknown'],
+  ])('puts %s in %s', (ip, network) => {
+    expect(networkOf(ip)).toBe(network);
+  });
 });

@@ -48,6 +48,17 @@ describe('minting a device pass', () => {
     expect((await from('203.0.113.8')).status).toBe(200);
   });
 
+  it('counts every address in one IPv6 /64 as the same network', async () => {
+    harness = await startHarness({
+      TRUST_CF_CONNECTING_IP: '1',
+      DEVICE_MINT_LIMIT_PER_IP: '1',
+    });
+    const from = (ip: string) => mint(harness, PASS_TOKEN, { 'CF-Connecting-IP': ip });
+    expect((await from('2001:db8:1:2::1')).status).toBe(200);
+    expect((await from('2001:db8:1:2:ffff:ffff:ffff:ffff')).status).toBe(429);
+    expect((await from('2001:db8:1:3::1')).status).toBe(200);
+  });
+
   it('answers misconfigured before it asks Turnstile when the header is missing and trusted', async () => {
     harness = await startHarness({ TRUST_CF_CONNECTING_IP: '1' });
     const response = await mint(harness, DOWN_TOKEN);
