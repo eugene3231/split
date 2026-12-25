@@ -50,7 +50,9 @@ export async function generateOverviewImage({
   ctx.fillStyle = PAGE;
   ctx.fillRect(0, 0, width, height);
 
-  drawTitle(ctx, title || 'Who had what', PAD, PAD + 36);
+  // Image only: on screen the total card above the table says who paid.
+  const paidBy = overview.payer && `Paid by ${overview.payer.name}`;
+  drawTitle(ctx, title || 'Who had what', PAD, PAD + 36, paidBy);
 
   const cardY = PAD + TITLE_H + TITLE_AFTER_GAP;
   const cardWidth = width - PAD * 2;
