@@ -60,7 +60,7 @@ const PAD = 48;
 const COLUMN_GAP = 32;
 const MAX_COLUMNS = 4;
 const TITLE_H = 96;
-const BAND_H = 124;
+const BAND_H = 112;
 const BAND_AFTER_GAP = 40;
 const AVATAR_RADIUS = 24;
 
@@ -139,11 +139,11 @@ function drawGrandTotalBand(
   ctx.fillText(summaryBreakdown.totalLabel, PAD + CARD_PAD, y + 38);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = `700 condensed 72px ${HEADLINE_FONT}`;
+  ctx.font = `700 54px ${HEADLINE_FONT}`;
   ctx.fillText(
     formatCurrencyFromCents(summaryBreakdown.totalCents, summaryBreakdown.currency),
     PAD + CARD_PAD,
-    y + 102,
+    y + 90,
   );
 
   // The same "Split across" line as the total card on screen.
@@ -155,7 +155,7 @@ function drawGrandTotalBand(
   ctx.fillText(
     `Split across ${peopleCount} ${peopleCount === 1 ? 'person' : 'people'}`,
     right,
-    y + 102,
+    y + 90,
   );
 
   // Image only: the cards on screen each keep their rate, but side by side in one image
@@ -200,12 +200,12 @@ function drawPersonHeader(
   ctx.textAlign = 'right';
   ctx.fillStyle = MUTED;
   ctx.font = `500 18px ${FONT}`;
-  ctx.fillText(breakdown.headerLabel, right, y + 10);
+  ctx.fillText(breakdown.headerLabel, right, y + 18);
   const labelWidth = ctx.measureText(breakdown.headerLabel).width;
 
   ctx.fillStyle = INK;
-  ctx.font = `700 condensed 60px ${HEADLINE_FONT}`;
-  ctx.fillText(total, right, y + 62);
+  ctx.font = `700 40px ${HEADLINE_FONT}`;
+  ctx.fillText(total, right, y + 56);
   const totalWidth = ctx.measureText(total).width;
 
   let conversionWidth = 0;
@@ -214,7 +214,7 @@ function drawPersonHeader(
     const conversion = formatConversionAmount(breakdown.conversion);
     ctx.fillStyle = MUTED;
     ctx.font = `500 22px ${FONT}`;
-    ctx.fillText(conversion, right, y + 62 + HEADER_CONVERSION_H);
+    ctx.fillText(conversion, right, y + 56 + HEADER_CONVERSION_H);
     conversionWidth = ctx.measureText(conversion).width;
   }
   ctx.textAlign = 'left';

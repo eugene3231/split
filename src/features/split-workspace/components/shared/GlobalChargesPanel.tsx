@@ -83,7 +83,7 @@ export function GlobalChargesPanel({ receipt }: Props) {
               format={(input) => formatMoneyInput(input, currency)}
               onValueChange={(value) => patchReceipt(id, { receiptTotalInput: value })}
               placeholder={formatMoneyAmount(0, currency)}
-              className="w-full min-w-0 flex-1 border-none bg-transparent text-right double-height text-xl text-on-surface outline-none placeholder:text-outline"
+              className="w-full min-w-0 flex-1 border-none bg-transparent text-right font-headline text-xl font-bold text-on-surface tabular-nums outline-none placeholder:text-outline"
             />
           </div>
         </div>

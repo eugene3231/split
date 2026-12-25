@@ -8,3 +8,4 @@ ts	phase	decision	why	evidence	result
 2026-12-24T05:48:28Z	summary	an amount counts only through one person's own change	counting between two people showed figures nobody owed	src/features/split-workspace/components/shared/CountUpAmount.tsx	covered by CountUpAmount.test.tsx
 2026-12-24T05:48:28Z	summary	the saved PNG has the same slips and total type as the screen	screen and PNG are drawn by two renderers	docs/EXPORT-PARITY.md	PNGs compared by eye against 5f99d13
 2026-12-24T05:48:28Z	review	kept the All assigned sparkle against the outside design review	it was there before this work	n/a	unchanged
+2026-12-25T09:08:34Z	summary	totals go back to the headline font at normal width, and the total card is shorter with its people count beside the total	the owner found the tall condensed totals too big and did not like the font	src/features/split-workspace/summary/GrandTotalCard.tsx	replaces the condensed totals on screen and in the PNG

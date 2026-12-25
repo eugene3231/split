@@ -40,7 +40,7 @@ export function GrandTotalCard({
   return (
     <div
       data-testid="grand-total-card"
-      className="@container slip mb-2 px-4 pt-4 pb-3 text-left text-on-primary [--slip:var(--color-primary)] sm:px-6 sm:pt-5 sm:pb-4"
+      className="@container slip mb-2 px-4 pt-3 pb-3 text-left text-on-primary [--slip:var(--color-primary)] sm:px-6 sm:pt-4 sm:pb-3"
     >
       <div className="flex items-center justify-between gap-3">
         <span className="min-w-0 flex-1 text-sm font-semibold text-white/80">
@@ -71,24 +71,26 @@ export function GrandTotalCard({
           PayNow
         </button>
       </div>
-      <p className="mt-2 flex items-start gap-1.5">
-        <span className="double-height text-2xl leading-none text-white/70 md:text-3xl">
-          {getCurrencySymbol(displayCurrency)}
-        </span>
-        <SlipTotal className="text-white [--fit-inset:5.5rem] [--fit-size:4.5rem] md:[--fit-size:6rem]">
-          {formatMoneyAmount(grandTotal, displayCurrency)}
-        </SlipTotal>
-      </p>
-      <p className="mt-3 flex items-center gap-1.5 text-sm text-white/70">
-        <span
-          aria-hidden="true"
-          className="material-symbols-outlined !text-base"
-          style={{ fontVariationSettings: "'FILL' 1" }}
-        >
-          group
-        </span>
-        Split across {people.length} {people.length === 1 ? 'person' : 'people'}
-      </p>
+      <div className="mt-1.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <p className="flex items-baseline gap-1">
+          <span className="text-lg font-semibold text-white/60">
+            {getCurrencySymbol(displayCurrency)}
+          </span>
+          <SlipTotal className="text-white [--fit-inset:5.5rem] [--fit-size:2rem] md:[--fit-size:2.5rem]">
+            {formatMoneyAmount(grandTotal, displayCurrency)}
+          </SlipTotal>
+        </p>
+        <p className="flex items-center gap-1.5 text-sm text-white/70">
+          <span
+            aria-hidden="true"
+            className="material-symbols-outlined !text-base"
+            style={{ fontVariationSettings: "'FILL' 1" }}
+          >
+            group
+          </span>
+          Split across {people.length} {people.length === 1 ? 'person' : 'people'}
+        </p>
+      </div>
 
       {(showPayNow || statusMessage) && (
         <div className="mt-3 border-t border-white/10 pt-3">

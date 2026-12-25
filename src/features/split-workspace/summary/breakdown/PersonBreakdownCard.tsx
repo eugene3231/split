@@ -41,8 +41,8 @@ export function PersonBreakdownCard({ breakdown }: Props) {
           <span className="mb-1 block text-xs leading-none font-medium text-on-surface-variant">
             {breakdown.headerLabel}
           </span>
-          <p className="leading-[0.85]">
-            <SlipTotal className="[--fit-inset:3rem] [--fit-size:3rem]">
+          <p className="leading-none">
+            <SlipTotal className="[--fit-inset:3rem] [--fit-size:1.875rem]">
               {formatCurrencyFromCents(breakdown.totalCents, breakdown.currency)}
             </SlipTotal>
           </p>

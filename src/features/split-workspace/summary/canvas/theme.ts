@@ -1,5 +1,5 @@
 export const FONT = 'Inter, system-ui, -apple-system, sans-serif';
-/** Headings and stressed totals, like `double-height` on screen. */
+/** Headings and totals, like `font-headline` on screen. */
 export const HEADLINE_FONT = `"Bricolage Grotesque", ${FONT}`;
 export const INK = '#171c27';
 export const MUTED = '#586071';

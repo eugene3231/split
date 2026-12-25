@@ -42,7 +42,7 @@ Every amount in a person's column, the person's name above it included, ends on 
 
 ## Slips
 
-The total and each person's card are pieces of one torn receipt: `slip` on screen, `drawSlip` in `canvas/draw.ts` for the PNG. Each total is in `double-height`, which is `700 condensed` in `HEADLINE_FONT` on the canvas. The overview table is not a slip in either.
+The total and each person's card are pieces of one torn receipt: `slip` on screen, `drawSlip` in `canvas/draw.ts` for the PNG. Each total is in bold `font-headline`, which is `700` in `HEADLINE_FONT` on the canvas. The overview table is not a slip in either.
 
 ## Charge rows
 

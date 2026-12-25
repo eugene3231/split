@@ -253,20 +253,11 @@
   filter: drop-shadow(0 1px 1px rgb(27 33 48 / 0.06)) drop-shadow(0 8px 16px rgb(27 33 48 / 0.06));
 }
 
-/* A total the way a receipt printer stresses one: the same width, twice the height. */
-@utility double-height {
-  font-family: var(--font-headline);
-  font-weight: 700;
-  font-stretch: 75%;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Shrinks a `double-height` total that would run off its slip. Needs an `@container` around it,
+/* Shrinks a headline total that would run off its slip. Needs an `@container` around it,
    `--chars` for its length, `--fit-size` for the size it has otherwise and `--fit-inset` for the
-   width it can't use. 0.43em is a hair over the average character. */
+   width it can't use. 0.54em is a hair over the average character. */
 @utility fit-total {
-  font-size: min(var(--fit-size), calc((100cqi - var(--fit-inset)) / (var(--chars) * 0.43)));
+  font-size: min(var(--fit-size), calc((100cqi - var(--fit-inset)) / (var(--chars) * 0.54)));
 }
 
 /* A scanned receipt feeds out a line at a time. Set `--lines` to how many it has. A utility, not an
