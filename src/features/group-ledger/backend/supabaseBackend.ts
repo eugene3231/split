@@ -88,8 +88,8 @@ const opRowsSchema = z.array(
 );
 
 /**
- * An op as `append_ops` and `create_group` take it. The change goes as text, so the server counts the bytes this
- * phone counted rather than the bytes of its own jsonb rendering, which spaces things apart.
+ * An op as `append_ops` and `create_group` take it. The change goes as text, so the server counts
+ * the bytes this phone counted rather than those of its own jsonb rendering, which spaces things apart.
  */
 function toWire({ id, at, change }: OutgoingOp) {
   return { id, at, change: changeText(change) };

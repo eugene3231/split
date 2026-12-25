@@ -1,10 +1,11 @@
 import type { OpId } from '@features/group-ledger/domain/types';
 import { idSchemas } from '@features/group-ledger/logic/codec';
 import { discardReceiptDraft } from '@features/split-workspace';
-import { jsonStorage } from '@shared/logic/jsonStorage';
+import { jsonStorage, removeStored } from '@shared/logic/jsonStorage';
 
+const baseKey = (draftKey: string) => `${draftKey}:base`;
 const baseStorage = (draftKey: string) =>
-  jsonStorage('localStorage', `${draftKey}:base`, idSchemas.opId);
+  jsonStorage('localStorage', baseKey(draftKey), idSchemas.opId);
 
 function draftKept(draftKey: string): boolean {
   try {
@@ -29,9 +30,5 @@ export function receiptDraftBase(draftKey: string, latest: OpId): OpId {
 
 export function discardGroupReceiptDraft(draftKey: string): void {
   discardReceiptDraft(draftKey);
-  try {
-    window.localStorage.removeItem(`${draftKey}:base`);
-  } catch {
-    // Storage is blocked, so nothing was kept.
-  }
+  removeStored('localStorage', baseKey(draftKey));
 }

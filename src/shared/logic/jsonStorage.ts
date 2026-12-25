@@ -29,6 +29,14 @@ export function jsonStorage<T>(
   };
 }
 
+export function removeStored(kind: 'localStorage' | 'sessionStorage', key: string): void {
+  try {
+    window[kind].removeItem(key);
+  } catch {
+    // Storage is blocked, so nothing was kept under the key.
+  }
+}
+
 /** Null when the text is not JSON or the schema rejects it. */
 export function parseJson<T>(raw: string, schema: z.ZodType<T>): T | null {
   try {

@@ -16,7 +16,7 @@ import type {
 } from '@features/group-ledger/backend/port';
 import { confirmedOpSchema } from '@features/group-ledger/logic/codec';
 import { newUuid } from '@features/group-ledger/logic/ids';
-import { jsonStorage } from '@shared/logic/jsonStorage';
+import { jsonStorage, removeStored } from '@shared/logic/jsonStorage';
 
 export interface FakeBackendOptions {
   server: FakeServer;
@@ -96,11 +96,7 @@ export function createFakeBackend({
 
     signOut: () =>
       online(async () => {
-        try {
-          window.localStorage.removeItem(sessionKey);
-        } catch {
-          // Storage is blocked; there was no stored session to remove.
-        }
+        removeStored('localStorage', sessionKey);
         return { ok: true, value: undefined };
       }),
 

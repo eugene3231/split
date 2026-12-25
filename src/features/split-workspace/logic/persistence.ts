@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ASSIGN_MODES, WIZARD_STEPS } from '@features/split-workspace/types';
-import { jsonStorage } from '@shared/logic/jsonStorage';
+import { jsonStorage, removeStored } from '@shared/logic/jsonStorage';
 
 // Saves from the item-by-item assign step carry extra fields; they are ignored and the
 // person falls back to the first one.
@@ -28,11 +28,6 @@ export function wizardKeyFor(draftKey: string): string {
 
 /** Forgets the work kept under `draftKey`, once the receipt has been saved where it belongs. */
 export function discardReceiptDraft(draftKey: string): void {
-  for (const key of [draftKey, wizardKeyFor(draftKey)]) {
-    try {
-      window.localStorage.removeItem(key);
-    } catch {
-      // Storage is blocked, so nothing was kept under the key.
-    }
-  }
+  removeStored('localStorage', draftKey);
+  removeStored('localStorage', wizardKeyFor(draftKey));
 }

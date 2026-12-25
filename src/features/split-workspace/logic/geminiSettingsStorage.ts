@@ -3,7 +3,7 @@ import {
   LOCAL_STORAGE_OCR_SETTINGS_KEY,
   SESSION_STORAGE_GEMINI_API_KEY,
 } from '@features/split-workspace/constants';
-import { jsonStorage } from '@shared/logic/jsonStorage';
+import { jsonStorage, removeStored } from '@shared/logic/jsonStorage';
 
 const ocrSettingsSchema = z.object({
   version: z.literal(1),
@@ -46,9 +46,5 @@ export function loadSessionGeminiApiKey(): string {
 }
 
 export function clearSessionGeminiApiKey(): void {
-  try {
-    window.sessionStorage.removeItem(SESSION_STORAGE_GEMINI_API_KEY);
-  } catch {
-    // Storage is blocked.
-  }
+  removeStored('sessionStorage', SESSION_STORAGE_GEMINI_API_KEY);
 }
