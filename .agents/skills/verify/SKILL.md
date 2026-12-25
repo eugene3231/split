@@ -48,6 +48,7 @@ Shipped journeys, all proven:
 - `test-split-summary` loads `Lunch for 3` from the header menu, opens the summary, checks each card's total, opens one to its items, copies the text summary, saves the PNG, and reloads to prove persistence.
 - `foreign-totals` bills one receipt in MYR beside a blank SGD one, and checks that the Items rail, the bottom bar, the summary, the copied text and both PNGs stay in MYR.
 - `who-paid` names Alice as the payer, adds her PayNow number, and checks the cards, the codes, the copied text and the PNG.
+- `share-image` stands in for the phone's share sheet, checks that a refused first tap asks for one more, and reads the shared PNG.
 - `receipt-scan` saves a Gemini key, uploads a photo, answers Gemini with a fixture through `page.route`, and checks the request, the filled items, the detected charges, and the saved draft.
 - `receipt-tabs` adds three receipts, removes one that is not open with a real press and a confirm, and checks the open receipt stays open, focus lands on its tab, and the next new receipt gets an unused name and the open receipt's currency.
 - `confirm-destructive` proves `Remove all`, `Split all evenly` and removing a receipt each ask first, that Cancel changes nothing, and that the saved draft changes only after the confirm.
@@ -81,7 +82,7 @@ export default async function ({ page, step, assert }) {
 
 Selectors, in order of preference. Look the handle up before writing it (`grep -rho 'data-testid=[^ >]*' src`, or an `aria()` snapshot of the screen); guessed selectors were the most common cause of failed runs.
 
-1. `data-testid`: `people-input`, `people-add-btn`, `receipt-add-item-btn`, `wizard-continue-btn`, `wizard-back-btn`, `wizard-step-nav-<step>` (desktop) and `wizard-step-nav-mobile-<step>`, `grand-total-card`, `export-copy-text-btn`, `export-save-image-btn`, `workspace-menu-btn`, `workspace-preset-<id>`.
+1. `data-testid`: `people-input`, `people-add-btn`, `receipt-add-item-btn`, `wizard-continue-btn`, `wizard-back-btn`, `wizard-step-nav-<step>` (desktop) and `wizard-step-nav-mobile-<step>`, `grand-total-card`, `export-copy-text-btn`, `export-save-image-btn`, `export-share-image-btn` (only where images can be shared), `workspace-menu-btn`, `workspace-preset-<id>`.
 2. Role and accessible name: `getByRole('checkbox', { name: 'Laksa' })` for an item row on the Items step, `getByRole('radio', { name: 'Table' })`, `getByRole('dialog', { name: 'Gemini API key' })`.
 3. Placeholder text, for the item-name field only (`getByPlaceholder('Item name')`).
 

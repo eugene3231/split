@@ -20,7 +20,7 @@ Scan a receipt, assign items, and share the result via image or text — no acco
 - **Multi-currency** — each receipt can use a different currency, with live exchange rates and a toggle to view totals in SGD
 - **Who paid** — choose the person who paid and every other card, the copied text and the image say who to pay
 - **PayNow QR** — enter the payer's PayNow mobile number and per-person QR codes are generated for instant payment (also embedded in exported images)
-- **Shareable summary** — export as an image or text summary to send to your group chat for easy bill collection
+- **Shareable summary** — share the summary image straight to your group chat, or save it or copy it as text
 
 ## Stack
 
