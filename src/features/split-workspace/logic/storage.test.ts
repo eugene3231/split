@@ -564,7 +564,7 @@ describe('importDraftFromJson', () => {
     const draft = { ...minimalDraftState, version: 3, receipts: [receipt] };
     window.localStorage.setItem(LOCAL_STORAGE_DRAFT_KEY, JSON.stringify(draft));
 
-    expect(loadPersistedDraft()?.receipts[0]).toMatchObject({
+    expect(loadPersistedDraft(LOCAL_STORAGE_DRAFT_KEY)?.receipts[0]).toMatchObject({
       serviceCharge: receipt.serviceCharge,
       gst: receipt.gst,
     });
