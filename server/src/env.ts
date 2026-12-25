@@ -12,7 +12,7 @@ const originList = z
       .map((origin) => origin.trim())
       .filter(Boolean),
   )
-  .pipe(z.array(z.url()));
+  .pipe(z.array(z.url().transform((url) => new URL(url).origin)));
 
 const anchoredPattern = z.string().transform((source, ctx) => {
   try {

@@ -24,6 +24,7 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
 
   const handleReceiptFileChange = (file: File | null) => {
     patchReceipt(activeReceiptId, { receiptFile: file });
+    useScanStore.getState().finishScan(activeReceiptId);
     useScanStore.getState().clearScanFeedback(activeReceiptId);
     useScanStore.getState().setPhotoState(activeReceiptId, undefined);
   };

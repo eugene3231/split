@@ -34,17 +34,20 @@ function TurnstileWidget({ resolve, reject }: TurnstileWidgetProps) {
 
     let widgetId: string | null = null;
     let cancelled = false;
+    const fail = () => reject(new ScanError('bot-check-failed'));
     loadTurnstile().then(
       (turnstile) => {
         if (cancelled) return;
         widgetId = turnstile.render(container, {
           sitekey: siteKey,
           callback: resolve,
-          'error-callback': () => reject(new ScanError('bot-check-failed')),
+          'error-callback': fail,
+          'timeout-callback': fail,
+          'unsupported-callback': fail,
         });
       },
       () => {
-        if (!cancelled) reject(new ScanError('bot-check-failed'));
+        if (!cancelled) fail();
       },
     );
 

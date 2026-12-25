@@ -5,7 +5,7 @@ import {
   defaultGstState,
   defaultServiceChargeState,
 } from '@features/split-workspace/constants';
-import { makeItem, makeReceipt } from '../../../tests/integration/testHelpers';
+import { makeItem, makeReceipt, percentCharge } from '../../../tests/integration/testHelpers';
 import type { Receipt } from '@shared/types';
 import { buildReceiptOcrReplacement, hasDataScanReplaces } from './applyOcrResultToReceipt';
 
@@ -120,6 +120,7 @@ describe('hasDataScanReplaces', () => {
       name: 'Dinner in Bangkok',
       currency: 'THB',
       exchangeRateOverride: 0.04,
+      tip: percentCharge('20'),
       receiptFile: new File(['a'], 'a.jpg'),
     });
     expect(hasDataScanReplaces(receipt)).toBe(false);

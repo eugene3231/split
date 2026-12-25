@@ -19,7 +19,6 @@ export const SCAN_ERROR_KINDS = [
   'bad-image',
   'model-failed',
   'unreachable',
-  'no-server',
   'unknown',
   'misconfigured',
 ] as const;

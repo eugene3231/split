@@ -32,12 +32,12 @@ export async function scanReceipt({
     return null;
   }
 
-  useScanStore.getState().startScan(receiptId);
+  const scanId = useScanStore.getState().startScan(receiptId);
 
   try {
     const payload =
       transport.kind === 'server'
-        ? await scanViaServer(receiptFile, transport.apiUrl)
+        ? await scanViaServer(receiptFile, transport.apiUrl, isCurrent)
         : await analyzeReceiptWithGemini(receiptFile, apiKeyInput, model);
     if (!isCurrent()) return null;
     useScanStore.getState().setScanWarnings(receiptId, payload.warnings);
@@ -54,6 +54,6 @@ export async function scanReceipt({
     useScanStore.getState().setScanError(receiptId, message);
     return null;
   } finally {
-    useScanStore.getState().finishScan(receiptId);
+    useScanStore.getState().finishScan(receiptId, scanId);
   }
 }

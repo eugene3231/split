@@ -22,12 +22,12 @@ type GeminiStore = {
   geminiApiKeyInput: string;
   geminiModel: string;
   showApiKeyModal: boolean;
-  /** A failed scan waiting on a key. Null when the dialog was opened by hand. */
+  /** The failed scans waiting on a key. Null when the dialog was opened by hand. */
   apiKeyRequest: ApiKeyRequest | null;
   setGeminiApiKeyInput: (next: string) => void;
   setGeminiModel: (next: string) => void;
   setShowApiKeyModal: (show: boolean) => void;
-  /** Opens the dialog with a reason. Resolves to null when it closes without a key. */
+  /** Opens the dialog with a reason. One key answers every waiting scan; closing it answers null. */
   askForApiKey: (reason: string) => Promise<SavedApiKey | null>;
 };
 
@@ -62,9 +62,13 @@ export const useGeminiStore = create<GeminiStore>((set, get) => ({
     set({ showApiKeyModal: show, apiKeyRequest: null });
   },
   askForApiKey: (reason) => {
-    get().apiKeyRequest?.resolve(null);
+    const earlier = get().apiKeyRequest;
     return new Promise((resolve) => {
-      set({ showApiKeyModal: true, apiKeyRequest: { reason, resolve } });
+      const resolveAll = (saved: SavedApiKey | null) => {
+        earlier?.resolve(saved);
+        resolve(saved);
+      };
+      set({ showApiKeyModal: true, apiKeyRequest: { reason, resolve: resolveAll } });
     });
   },
 }));
