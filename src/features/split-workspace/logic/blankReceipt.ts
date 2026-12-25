@@ -14,7 +14,8 @@ export function isBlankReceipt({
 /** Whether a charge or rounding adds to the bill, which a blank receipt can still have. */
 export function hasCharges(receipt: Receipt): boolean {
   return (
-    [receipt.discount, receipt.serviceCharge, receipt.gst].some((charge) => charge.enabled) ||
-    receipt.roundingInput.trim() !== ''
+    [receipt.discount, receipt.serviceCharge, receipt.gst, receipt.tip].some(
+      (charge) => charge.enabled,
+    ) || receipt.roundingInput.trim() !== ''
   );
 }

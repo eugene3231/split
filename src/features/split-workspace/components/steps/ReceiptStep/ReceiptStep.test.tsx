@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Receipt } from '@shared/types';
 import {
+  amountCharge,
   disabledCharge,
   makeItem,
   makeReceipt,
@@ -81,6 +82,15 @@ describe('ReceiptStep', () => {
 
     fireEvent.click(screen.getByRole('switch', { name: 'Service Charge' }));
     expect(screen.queryByRole('switch', { name: 'Service Charge' })).not.toBeInTheDocument();
+  });
+
+  it('keeps a tip in reach when the last item is cleared', () => {
+    renderReceipt({
+      items: [makeItem({ name: '', amountInput: '' })],
+      gst: disabledCharge,
+      tip: amountCharge('5.00'),
+    });
+    expect(screen.getByRole('switch', { name: 'Tip' })).toBeInTheDocument();
   });
 
   it('counts only the items with a price', () => {

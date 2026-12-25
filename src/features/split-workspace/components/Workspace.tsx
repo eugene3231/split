@@ -16,6 +16,7 @@ import {
   computeReceiptTotals,
   resolveReconciliation,
 } from '@features/split-workspace/logic/reconciliation';
+import { totalBeforeTip } from '@features/split-workspace/logic/split/amounts';
 import { TopAppBar } from '@features/split-workspace/components/TopAppBar';
 import { WorkspaceMenu } from '@features/split-workspace/components/WorkspaceMenu';
 import { BottomNav, BottomNavStatus } from '@features/split-workspace/components/BottomNav';
@@ -146,7 +147,7 @@ export function Workspace() {
               activePerson ? totals.split.byPerson[activePerson.id].totalCents : 0
             }
             totalsCurrency={totals.currency}
-            receiptTotalCents={computeReceiptTotals(activeReceipt, people).totalCents}
+            receiptTotalCents={totalBeforeTip(computeReceiptTotals(activeReceipt, people))}
             mismatchCents={resolveReconciliation(activeReceipt, people).cents ?? 0}
             receiptCurrency={activeReceipt.currency}
             peopleCount={people.length}

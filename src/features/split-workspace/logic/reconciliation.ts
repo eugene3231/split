@@ -1,5 +1,6 @@
 import type { Amounts, ChargeState, Person, Receipt } from '@shared/types';
 import { parseCurrencyToCents, parseNumber } from '@shared/logic/core/money';
+import { totalBeforeTip } from '@features/split-workspace/logic/split/amounts';
 import { resolveReceiptCharges } from '@features/split-workspace/logic/split/charges';
 import { computeSplit, type ReceiptPricing } from '@features/split-workspace/logic/split/split';
 import { splitUnassignedItemsEqually } from '@features/split-workspace/logic/assignmentInteraction';
@@ -21,7 +22,7 @@ export function computeReceiptTotals(receipt: ReceiptPricing, people: Person[]):
 export type ReconciliationFix = { discount: ChargeState } | { roundingInput: string };
 
 export interface Reconciliation {
-  /** Printed total minus computed total. Null when no total was entered. */
+  /** Printed total minus computed total before tip. Null when no total was entered. */
   cents: number | null;
   /** Null when the totals agree, or when nothing can close the gap. */
   fix: ReconciliationFix | null;
@@ -39,7 +40,7 @@ export function resolveReconciliation(
   if (receiptTotalCents === null) return { cents: null, fix: null };
 
   const totals = computeReceiptTotals(receipt, people);
-  const cents = receiptTotalCents - totals.totalCents;
+  const cents = receiptTotalCents - totalBeforeTip(totals);
   if (cents === 0) return { cents, fix: null };
   if (cents > 0) {
     return {
