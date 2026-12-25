@@ -8,6 +8,11 @@ export function SyncBadge({ sync, className }: { sync: SyncStatus; className?: s
   if (sync.state === 'not-a-member') label = "Can't sync: this group's link stopped working";
   else if (sync.unstored > 0)
     label = `Phone storage is full · keep Split open until ${sync.unstored} sync`;
+  else if (sync.rejected.length > 0)
+    label =
+      sync.rejected.length === 1
+        ? "A change couldn't be saved to the group, so it was dropped"
+        : `${sync.rejected.length} changes couldn't be saved to the group, so they were dropped`;
   else if (sync.outboxStuck) label = `Some changes can't sync · ${sync.pending} kept on this phone`;
   else if (stuck && sync.pending > 0) label = `Saved on this phone · ${sync.pending} waiting`;
   else if (sync.state === 'offline') label = 'Offline';

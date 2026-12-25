@@ -20,7 +20,7 @@ export function ActivityScreen({ group }: { group: MyGroup }) {
         title={<ScreenTitle>Activity</ScreenTitle>}
       />
       <main className="mx-auto max-w-xl px-4 pt-5 motion-safe:animate-slide-in-forward">
-        <ul className="divide-y divide-surface-container-highest surface-card">
+        <ul className="divide-y divide-surface-container-high surface-card">
           {ledger.activity.map((activity) => (
             <li key={activity.opId}>
               <ActivityRow group={group} activity={activity} now={now} />

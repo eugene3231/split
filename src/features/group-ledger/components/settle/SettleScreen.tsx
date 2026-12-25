@@ -41,7 +41,7 @@ export function SettleScreen({ group }: { group: MyGroup }) {
       <main className="mx-auto max-w-xl px-4 pt-6 motion-safe:animate-slide-in-forward">
         {transfers.length === 0 ? (
           <div className="flex flex-col items-center px-6 pt-16 text-center">
-            <span className="flex size-16 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container motion-safe:animate-pop-in">
+            <span className="flex size-16 items-center justify-center rounded-full bg-surface-container text-secondary motion-safe:animate-pop-in">
               <Icon name="done_all" className="text-3xl!" />
             </span>
             <h1 className="mt-5 font-headline text-2xl font-bold">Everyone's settled up</h1>
@@ -61,14 +61,14 @@ export function SettleScreen({ group }: { group: MyGroup }) {
                 : `${transfers.length} payments settle`}{' '}
               everyone. Mark each one paid once the money has moved.
             </p>
-            <ul className="mt-4 space-y-3">
+            <ul className="mt-4 space-y-5">
               {transfers.map((transfer) => (
                 <li key={`${transfer.from}:${transfer.to}`}>
                   <TransferCard group={group} transfer={transfer} />
                 </li>
               ))}
             </ul>
-            <Button variant="ghost" className="mt-4 w-full" onClick={copySummary}>
+            <Button variant="ghost" className="mt-6 w-full" onClick={copySummary}>
               <Icon name={copied ? 'check' : 'content_copy'} className="text-xl!" />
               {copied ? 'Copied for the group chat' : 'Copy summary for the group chat'}
             </Button>
@@ -86,7 +86,6 @@ function TransferCard({ group, transfer }: { group: MyGroup; transfer: Transfer 
   const mobile = ledger.currency === 'SGD' ? (payee?.paynowMobile ?? null) : null;
   const amount = formatCurrencyFromCents(transfer.cents, ledger.currency);
   const words = transferWords(ledger, transfer, 'due');
-  const mine = transfer.from === ledger.me || transfer.to === ledger.me;
 
   const markPaid = () => {
     const paid = act.markPaid(transfer);
@@ -97,7 +96,7 @@ function TransferCard({ group, transfer }: { group: MyGroup; transfer: Transfer 
   };
 
   return (
-    <div className={cn('surface-card p-4', mine && 'border-outline-variant')}>
+    <div className="slip p-4 slip-raised">
       <div className="flex items-center gap-3">
         <div className="flex shrink-0 items-center">
           <MemberAvatar ledger={ledger} memberId={transfer.from} />

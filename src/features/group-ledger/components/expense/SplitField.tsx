@@ -109,7 +109,7 @@ export function SplitField({ ledger, members, draft, owed, onChange }: SplitFiel
             onValueChange={(kind) => setSplit(changeSplitKind(splitBy, kind))}
             className="m-1 [&>button]:px-4 [&>button]:py-1.5"
           />
-          <ul className="mt-1 divide-y divide-surface-container-highest">
+          <ul className="mt-1 divide-y divide-surface-container-high">
             {members.map((member) => (
               <li key={member.id} className="flex items-center gap-3 px-2 py-2">
                 <MemberAvatar ledger={ledger} memberId={member.id} size="sm" />

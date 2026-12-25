@@ -1,22 +1,13 @@
-import type { CSSProperties } from 'react';
 import type { ClaimChip } from '@features/split-workspace/logic/claim';
 import { CheckIcon } from '@features/split-workspace/components/shared/CheckIcon';
 import { PersonAvatar } from '@shared/components/PersonAvatar';
-import { personColor } from '@shared/utils/personColors';
+import { personColor, selectedPersonStyle } from '@shared/utils/personColors';
 import { cn } from '@shared/utils/cn';
 
 interface Props {
   chip: ClaimChip;
   onToggle: () => void;
   testId: string;
-}
-
-/** A faint tint and an outline in the person's colour. Tailwind can't build either from a runtime hex. */
-function selectedStyle(color: string): CSSProperties {
-  return {
-    backgroundColor: `color-mix(in oklab, ${color} 8%, var(--color-surface-container-lowest))`,
-    borderColor: `color-mix(in oklab, ${color} 55%, transparent)`,
-  };
 }
 
 /** Fills its grid cell, so a tap that adds or changes an amount never moves another chip. */
@@ -37,7 +28,7 @@ export function PersonChip({ chip, onToggle, testId }: Props) {
           ? 'text-on-surface'
           : 'border-surface-container-highest bg-surface-container-lowest text-on-surface-variant hover:border-outline-variant hover:text-on-surface',
       )}
-      style={selected ? selectedStyle(color) : undefined}
+      style={selected ? selectedPersonStyle(person.colorIndex) : undefined}
     >
       <PersonAvatar
         name={person.name}

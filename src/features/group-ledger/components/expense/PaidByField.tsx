@@ -47,7 +47,7 @@ export function PaidByField({ ledger, members, draft, onChange }: PaidByFieldPro
       </div>
       {paidBy.kind === 'several' && (
         <div className="mt-3 surface-card p-2 motion-safe:animate-rise-in">
-          <ul className="divide-y divide-surface-container-highest">
+          <ul className="divide-y divide-surface-container-high">
             {members.map((member) => (
               <li key={member.id} className="flex items-center gap-3 px-2 py-2">
                 <MemberAvatar ledger={ledger} memberId={member.id} size="sm" />

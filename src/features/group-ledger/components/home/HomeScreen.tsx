@@ -22,7 +22,7 @@ export function HomeScreen() {
 
   return (
     <div className="min-h-dvh bg-surface pb-12 font-body text-on-surface">
-      <header className="sticky top-0 z-40 bg-surface/80 backdrop-blur-md">
+      <header className="sticky top-0 z-40 bg-surface">
         <div className="mx-auto flex h-(--app-bar-height) max-w-xl items-center justify-between border-b border-surface-container-highest pr-2 pl-5 sm:pr-4">
           <span className="font-headline text-2xl font-bold tracking-tight text-primary">
             Split
@@ -37,7 +37,7 @@ export function HomeScreen() {
 
       <main className="mx-auto max-w-xl px-4 pt-6 motion-safe:animate-fade-in">
         <section className="flex items-center gap-4 surface-card p-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-on-primary">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-surface-container text-on-surface">
             <Icon name="receipt_long" />
           </span>
           <div className="min-w-0 flex-1">
@@ -81,7 +81,7 @@ export function HomeScreen() {
             </Button>
           </div>
         ) : (
-          <ul className="divide-y divide-surface-container-highest overflow-hidden surface-card">
+          <ul className="divide-y divide-surface-container-high overflow-hidden surface-card">
             {sorted.map((held) => (
               <li key={held.groupId}>
                 <GroupRow held={held} />

@@ -78,12 +78,7 @@ export function GroupScreen({ group }: { group: MyGroup }) {
           <>
             <section aria-label="Your balance" className="px-1">
               <p className="section-label">In {ledger.name}</p>
-              <p
-                className={cn(
-                  'mt-1 font-headline text-[2rem] leading-tight font-bold tracking-tight first-letter:uppercase',
-                  mine.direction === 'even' ? 'text-on-surface' : DIRECTION_TEXT[mine.direction],
-                )}
-              >
+              <p className="mt-1 font-headline text-[2rem] leading-tight font-bold tracking-tight first-letter:uppercase">
                 {mine.text}
               </p>
             </section>
@@ -91,7 +86,7 @@ export function GroupScreen({ group }: { group: MyGroup }) {
             {others.length > 0 && (
               <ul
                 aria-label="Everyone's balances"
-                className="mt-4 divide-y divide-surface-container-highest surface-card"
+                className="slip mt-4 divide-y divide-surface-container-high slip-raised"
               >
                 {others.map((id) => {
                   const words = describeBalance(balances[id], ledger.currency);
@@ -117,7 +112,7 @@ export function GroupScreen({ group }: { group: MyGroup }) {
             {transfers.length > 0 && (
               <Link
                 to={{ kind: 'settle', groupId: ledger.groupId }}
-                className={cn(buttonClass('secondary', 'lg'), 'mt-3 w-full')}
+                className={cn(buttonClass('secondary', 'lg'), 'mt-5 w-full')}
               >
                 <Icon name="handshake" className="text-xl!" />
                 Settle up

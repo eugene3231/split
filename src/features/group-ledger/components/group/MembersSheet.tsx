@@ -56,7 +56,7 @@ export function MembersSheet({ group, open, onOpenChange }: MembersSheetProps) {
 
       <DuplicateHints group={group} />
 
-      <ul className="mt-4 divide-y divide-surface-container-highest">
+      <ul className="mt-4 divide-y divide-surface-container-high">
         {ledger.members.map((member) =>
           editing === member.id ? (
             <li key={member.id} className="py-3">

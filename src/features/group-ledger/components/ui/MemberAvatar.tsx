@@ -1,3 +1,4 @@
+import { memberColorIndex } from './memberColor';
 import { PersonAvatar } from '@shared/components/PersonAvatar';
 import type { Ledger, MemberId } from '@features/group-ledger/domain/types';
 import { memberName } from '@features/group-ledger/logic/describe';
@@ -18,11 +19,10 @@ const SIZES = {
 };
 
 export function MemberAvatar({ ledger, memberId, size = 'md', className }: MemberAvatarProps) {
-  const index = ledger.members.findIndex((member) => member.id === memberId);
   return (
     <PersonAvatar
       name={memberName(ledger, memberId)}
-      colorIndex={Math.max(index, 0)}
+      colorIndex={memberColorIndex(ledger, memberId)}
       className={cn(SIZES[size], className)}
     />
   );

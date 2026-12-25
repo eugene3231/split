@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ReadyGroup } from '@features/group-ledger/hooks/useGroup';
 import { Button } from '@features/group-ledger/components/ui/Button';
+import { Icon } from '@features/group-ledger/components/ui/IconButton';
 import { MemberAvatar } from '@features/group-ledger/components/ui/MemberAvatar';
 import { ScreenHeader } from '@features/group-ledger/components/ui/ScreenHeader';
 import { TextField } from '@features/group-ledger/components/ui/TextField';
@@ -31,7 +32,7 @@ export function WhoAreYou({ group }: { group: ReadyGroup }) {
           Pick your name so Split knows which amounts are yours. You only do this once.
         </p>
 
-        <ul className="mt-6 grid grid-cols-2 gap-3">
+        <ul className="slip mt-6 divide-y divide-surface-container-high slip-raised">
           {ordered.map((member) => {
             const taken = ledger.claimed.has(member.id);
             return (
@@ -41,21 +42,24 @@ export function WhoAreYou({ group }: { group: ReadyGroup }) {
                   disabled={taken}
                   onClick={() => act.claim(member.id)}
                   className={cn(
-                    'flex h-16 w-full items-center gap-3 rounded-2xl border px-3 text-left transition motion-safe:animate-pop-in',
+                    'flex h-14 w-full items-center gap-3 px-4 text-left transition-colors',
                     taken
-                      ? 'cursor-not-allowed border-dashed border-outline-variant bg-transparent text-on-surface-variant'
-                      : 'border-surface-container-highest bg-surface-container-lowest hover:border-outline-variant active:scale-[0.98]',
+                      ? 'cursor-not-allowed text-on-surface-variant'
+                      : 'hover:bg-surface-container-low',
                   )}
                 >
                   <MemberAvatar
                     ledger={ledger}
                     memberId={member.id}
+                    size="sm"
                     className={cn(taken && 'opacity-60')}
                   />
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold">{member.name}</span>
-                    {taken && <span className="block text-xs">Taken</span>}
-                  </span>
+                  <span className="min-w-0 flex-1 truncate font-semibold">{member.name}</span>
+                  {taken ? (
+                    <span className="text-sm">Taken</span>
+                  ) : (
+                    <Icon name="chevron_right" className="text-outline" />
+                  )}
                 </button>
               </li>
             );
@@ -63,12 +67,12 @@ export function WhoAreYou({ group }: { group: ReadyGroup }) {
         </ul>
 
         {newName === null ? (
-          <Button variant="ghost" className="mt-4 w-full" onClick={() => setNewName('')}>
+          <Button variant="ghost" className="mt-6 w-full" onClick={() => setNewName('')}>
             I'm not on the list
           </Button>
         ) : (
           <form
-            className="mt-6 surface-card p-4 motion-safe:animate-rise-in"
+            className="mt-8 surface-card p-4 motion-safe:animate-rise-in"
             onSubmit={(event) => {
               event.preventDefault();
               joinAsNew();

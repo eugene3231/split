@@ -17,11 +17,11 @@ export function EntryList({ group }: { group: MyGroup }) {
   const today = todayLocalDate();
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-7">
       {[...days].map(([date, entries]) => (
         <section key={date} aria-label={dateLabel(date, today)}>
           <h3 className="mb-2 px-1 section-label">{dateLabel(date, today)}</h3>
-          <ul className="divide-y divide-surface-container-highest surface-card">
+          <ul className="slip divide-y divide-surface-container-high slip-raised">
             {entries.map((posted) => (
               <li key={posted.entry.id}>
                 <EntryRow group={group} posted={posted} />
@@ -47,7 +47,7 @@ function EntryRow({ group, posted }: { group: MyGroup; posted: PostedEntry }) {
       className="flex items-center gap-3 px-4 py-3 transition hover:bg-surface-container-low"
     >
       {entry.kind === 'transfer' ? (
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-container text-on-surface-variant">
           <Icon name="payments" className="text-xl!" />
         </span>
       ) : (
