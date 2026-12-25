@@ -16,13 +16,20 @@ import {
 } from '@features/split-workspace/summary/breakdown/breakdownFormat';
 import {
   canvasToBlob,
-  drawCardShell,
   drawPersonAvatar,
-  drawRoundedRect,
+  drawSlip,
   drawTitle,
   ellipsizeText,
+  loadHeadlineFont,
 } from '@features/split-workspace/summary/canvas/draw';
-import { FONT, INK, INSET, MUTED, PAGE } from '@features/split-workspace/summary/canvas/theme';
+import {
+  FONT,
+  HEADLINE_FONT,
+  INK,
+  MUTED,
+  PAGE,
+  SUCCESS,
+} from '@features/split-workspace/summary/canvas/theme';
 import { chooseGridLayout } from '@features/split-workspace/summary/breakdown/gridLayout';
 import {
   CARD_PAD,
@@ -46,14 +53,15 @@ interface GeneratePersonBreakdownImageOptions {
   receiptName?: string;
 }
 
-const RULE = 'rgba(202,196,208,0.45)';
+const RULE = '#e4e8ed';
+const DASHED_RULE = '#e0e4e9';
 
 const PAD = 48;
-const COLUMN_GAP = 24;
+const COLUMN_GAP = 32;
 const MAX_COLUMNS = 4;
 const TITLE_H = 96;
 const BAND_H = 112;
-const BAND_AFTER_GAP = 28;
+const BAND_AFTER_GAP = 40;
 const AVATAR_RADIUS = 24;
 
 // `PersonBreakdownCard.tsx` renders the same breakdown on screen. Where the two look
@@ -66,6 +74,7 @@ export async function generatePersonBreakdownImage({
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Unable to initialize canvas renderer.');
 
+  await loadHeadlineFont();
   const qrImages = await preloadQrImages(summaryBreakdown);
   const cards = summaryBreakdown.personBreakdowns.map((breakdown) => layoutCard(ctx, breakdown));
 
@@ -123,30 +132,36 @@ function drawGrandTotalBand(
   width: number,
   summaryBreakdown: SummaryBreakdown,
 ): void {
-  ctx.fillStyle = INK;
-  drawRoundedRect(ctx, PAD, y, width, BAND_H, 24);
-  ctx.fill();
+  drawSlip(ctx, PAD, y, width, BAND_H, INK);
 
   ctx.fillStyle = 'rgba(255,255,255,0.70)';
-  ctx.font = `700 18px ${FONT}`;
-  ctx.fillText(summaryBreakdown.totalLabel.toUpperCase(), PAD + CARD_PAD, y + 38);
+  ctx.font = `600 20px ${FONT}`;
+  ctx.fillText(summaryBreakdown.totalLabel, PAD + CARD_PAD, y + 38);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = `800 48px ${FONT}`;
+  ctx.font = `700 54px ${HEADLINE_FONT}`;
   ctx.fillText(
     formatCurrencyFromCents(summaryBreakdown.totalCents, summaryBreakdown.currency),
     PAD + CARD_PAD,
     y + 90,
   );
 
-  // Image only: the cards on screen each keep their rate, but side by side in one image
-  // the same rate would repeat on every card, so it is said once here.
-  const { exchangeRate } = summaryBreakdown;
-  if (!exchangeRate) return;
+  // The same "Split across" line as the total card on screen.
+  const right = PAD + width - CARD_PAD;
+  const peopleCount = summaryBreakdown.personBreakdowns.length;
   ctx.fillStyle = 'rgba(255,255,255,0.70)';
   ctx.font = `500 20px ${FONT}`;
   ctx.textAlign = 'right';
-  ctx.fillText(formatRateLine(exchangeRate), PAD + width - CARD_PAD, y + 90);
+  ctx.fillText(
+    `Split across ${peopleCount} ${peopleCount === 1 ? 'person' : 'people'}`,
+    right,
+    y + 90,
+  );
+
+  // Image only: the cards on screen each keep their rate, but side by side in one image
+  // the same rate would repeat on every card, so it is said once here.
+  const { exchangeRate } = summaryBreakdown;
+  if (exchangeRate) ctx.fillText(formatRateLine(exchangeRate), right, y + 38);
   ctx.textAlign = 'left';
 }
 
@@ -163,7 +178,7 @@ function drawPersonCard(
   card: CardLayout,
   { x, y, height, qrImage }: CardPlacement,
 ): void {
-  drawCardShell(ctx, x, y, COLUMN_WIDTH, height);
+  drawSlip(ctx, x, y, COLUMN_WIDTH, height, '#ffffff');
 
   const innerX = x + CARD_PAD;
   drawPersonHeader(ctx, card.breakdown, innerX, y + CARD_PAD);
@@ -189,7 +204,7 @@ function drawPersonHeader(
   const labelWidth = ctx.measureText(breakdown.headerLabel).width;
 
   ctx.fillStyle = INK;
-  ctx.font = `700 36px ${FONT}`;
+  ctx.font = `700 40px ${HEADLINE_FONT}`;
   ctx.fillText(total, right, y + 56);
   const totalWidth = ctx.measureText(total).width;
 
@@ -255,24 +270,27 @@ function drawReceiptTotal(
 
 function drawSection(
   ctx: CanvasRenderingContext2D,
-  { section, conversionLines, ruleY, rows, height }: SectionLayout,
+  { section, conversionLines, ruleY, rows }: SectionLayout,
   x: number,
   y: number,
 ): void {
-  ctx.fillStyle = INSET;
-  drawRoundedRect(ctx, x, y, INNER_WIDTH, height, 14);
-  ctx.fill();
+  // A hairline above each receipt, like the screen card, instead of a filled panel.
+  ctx.fillStyle = RULE;
+  ctx.fillRect(x, Math.round(y), INNER_WIDTH, 1);
 
-  const innerX = x + SECTION_PAD;
+  const innerX = x;
+  for (const row of rows) drawRow(ctx, row.item, innerX, y + row.y, row.height);
+  if (ruleY === null) return;
+
   drawAmountRow(ctx, {
     x: innerX,
     y: y + SECTION_PAD + 22,
     width: SECTION_INNER_WIDTH,
     label: section.title,
     value: formatCurrencyFromCents(section.totalCents, section.currency),
-    font: `700 22px ${FONT}`,
-    valueFont: `700 22px ${FONT}`,
-    labelColor: INK,
+    font: `500 22px ${FONT}`,
+    valueFont: `500 22px ${FONT}`,
+    valueColor: MUTED,
   });
 
   ctx.fillStyle = MUTED;
@@ -284,7 +302,6 @@ function drawSection(
   ctx.textAlign = 'left';
 
   drawRule(ctx, innerX, y + ruleY + SECTION_RULE_H / 2);
-  for (const row of rows) drawRow(ctx, row.item, innerX, y + row.y, row.height);
 }
 
 function drawRow(
@@ -299,7 +316,7 @@ function drawRow(
       drawItemRow(ctx, row, x, y);
       return;
     case 'rule':
-      drawRule(ctx, x, y + height / 2);
+      drawRule(ctx, x, y + height / 2, { dashed: true });
       return;
     case 'charge':
       drawChargeRow(ctx, row, x, y);
@@ -322,14 +339,11 @@ function drawItemRow(ctx: CanvasRenderingContext2D, row: BreakdownItemRow, x: nu
   ctx.font = `${style}400 22px ${FONT}`;
   lines.forEach((line, index) => ctx.fillText(line, x, y + 27 + index * ITEM_WRAP_H));
 
-  ctx.font = `${style}500 22px ${FONT}`;
   ctx.textAlign = 'right';
   ctx.fillText(formatItemAmount(row), x + SECTION_INNER_WIDTH, y + 27);
   ctx.restore();
 }
 
-// Image only: charges are upright with a green discount, where the screen sets every charge
-// in grey italics. The difference is on record in docs/EXPORT-PARITY.md.
 function drawChargeRow(
   ctx: CanvasRenderingContext2D,
   row: BreakdownChargeRow,
@@ -344,7 +358,7 @@ function drawChargeRow(
     value: formatChargeAmount(row),
     font: `400 20px ${FONT}`,
     valueFont: `400 20px ${FONT}`,
-    valueColor: row.sign === 'minus' ? '#16a34a' : MUTED,
+    valueColor: row.sign === 'minus' ? SUCCESS : MUTED,
   });
 }
 
@@ -379,9 +393,27 @@ function drawEmptyMessage(ctx: CanvasRenderingContext2D, message: string, x: num
   ctx.fillText(message, x, y + 28);
 }
 
-function drawRule(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-  ctx.fillStyle = RULE;
-  ctx.fillRect(x, Math.round(y), SECTION_INNER_WIDTH, 1);
+/** The rule above a card's charges is dashed, like the screen's. */
+function drawRule(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  { dashed = false } = {},
+): void {
+  if (!dashed) {
+    ctx.fillStyle = RULE;
+    ctx.fillRect(x, Math.round(y), SECTION_INNER_WIDTH, 1);
+    return;
+  }
+  ctx.save();
+  ctx.strokeStyle = DASHED_RULE;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(x, Math.round(y) + 0.5);
+  ctx.lineTo(x + SECTION_INNER_WIDTH, Math.round(y) + 0.5);
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** The image already carries "Pay to" and "Amount" beside the code, so it only needs scaling. */

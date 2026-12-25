@@ -270,3 +270,30 @@ describe('resolveSummaryView — one receipt', () => {
     expect(alone.receipts[0].name).toBe('Receipt 2');
   });
 });
+
+describe('resolveSummaryView — a blank receipt beside billed ones', () => {
+  const blank = { receipt: makeReceipt('blank'), split: makeSplit(0) };
+  const kl = { receipt: makeReceipt('kl', 'USD'), split: makeSplit(1600) };
+  const bar = { receipt: makeReceipt('bar', 'USD'), split: makeSplit(400) };
+
+  it.each([
+    ['one billed receipt', [blank, kl] as const, 1600],
+    ['two billed receipts', [kl, blank, bar] as const, 2000],
+  ])('totals as billed and still lists every receipt, with %s', (_, [first, ...rest], cents) => {
+    const view = resolveSummaryView(makeInput({ receiptSplits: [first, ...rest] }));
+
+    expect(view.scope).toBe('all');
+    expect(view.receipts).toHaveLength(1 + rest.length);
+    expect(view.total.currency).toBe('USD');
+    expect(view.total.split.totals.totalCents).toBe(cents);
+    expect(view.billedCurrencies).toEqual(['USD']);
+    expect(view.total.rate).toBe(view.receipts.find((r) => r.receipt.id === 'kl')?.rate);
+  });
+
+  it('still shows the blank receipt on its own tab', () => {
+    const view = resolveSummaryView(makeInput({ receiptSplits: [blank, kl], activeTab: 'blank' }));
+
+    expect(soleReceipt(view)).toBe(blank.receipt);
+    expect(view.total.currency).toBe('SGD');
+  });
+});

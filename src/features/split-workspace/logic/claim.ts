@@ -20,7 +20,8 @@ export interface ClaimPerson {
   id: string;
   name: string;
   colorIndex: number;
-  firstName: string;
+  /** What the Items step calls them: see `shortName()`. */
+  shortName: string;
   totalCents: number;
   isActive: boolean;
 }
@@ -116,6 +117,15 @@ export type ClaimContinue =
 
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? '';
+}
+
+/** A person's first name, or their full name when someone else has the same first name. */
+export function shortName(person: Person, people: Person[]): string {
+  const name = firstName(person.name);
+  const isShared = people.some(
+    (other) => other.id !== person.id && firstName(other.name).toLowerCase() === name.toLowerCase(),
+  );
+  return isShared ? person.name : name;
 }
 
 export function resolveActivePersonId(personId: string, people: Person[]): string {
@@ -241,7 +251,7 @@ export function resolveClaimContinue(
       return {
         kind: 'next-person',
         personId: nextPerson.id,
-        label: `Next: ${firstName(nextPerson.name)}`,
+        label: `Next: ${shortName(nextPerson, people)}`,
       };
     }
   }
@@ -266,7 +276,7 @@ function resolveClaimPeople(
     id: person.id,
     name: person.name,
     colorIndex: index,
-    firstName: firstName(person.name),
+    shortName: shortName(person, people),
     totalCents: totalByPersonCents[person.id] ?? 0,
     isActive: person.id === activePersonId,
   }));

@@ -19,13 +19,18 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
   const handleReceiptFileChange = (file: File | null) => {
     patchReceipt(activeReceiptId, { receiptFile: file });
     useScanStore.getState().clearScanFeedback(activeReceiptId);
+    useScanStore.getState().setPhotoState(activeReceiptId, undefined);
   };
 
-  const handleScanReceipt = async () => {
+  /** Resolves to whether the scan filled in the receipt. */
+  const handleScanReceipt = async (): Promise<boolean> => {
     const { receipts, people } = useReceiptStore.getState();
     const receipt = receipts.find((candidate) => candidate.id === activeReceiptId);
-    if (!receipt) return;
+    if (!receipt) return false;
     const scannedFile = receipt.receiptFile ?? null;
+    const { scanStateByReceipt, setPhotoState } = useScanStore.getState();
+    // A photo read once stays read, even if reading it again fails.
+    if (!scanStateByReceipt[receipt.id]?.photo) setPhotoState(receipt.id, 'sent');
 
     const payload = await scanReceipt({
       receiptId: activeReceiptId,
@@ -38,20 +43,24 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
     });
 
     if (!payload) {
-      return;
+      return false;
     }
 
     const currentReceipt = useReceiptStore
       .getState()
       .receipts.find((candidate) => candidate.id === activeReceiptId);
     if (currentReceipt && (currentReceipt.receiptFile ?? null) !== scannedFile) {
-      return;
+      return false;
     }
 
     const result = useReceiptStore.getState().applyReceiptScan({ receipt, people, payload });
+    if (result.kind === 'applied') {
+      useScanStore.getState().setPhotoState(receipt.id, 'read');
+      return true;
+    }
     if (result.kind === 'removed') {
       useScanStore.getState().clearScanFeedback(receipt.id);
-      return;
+      return false;
     }
     if (result.kind === 'changed') {
       useScanStore.getState().clearScanFeedback(receipt.id);
@@ -61,7 +70,7 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
           receipt.id,
           'The receipt changed during scanning. Your edits were kept. Scan again to replace items and charges.',
         );
-      return;
+      return false;
     }
     if (result.kind === 'empty') {
       useScanStore
@@ -71,6 +80,7 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
           'No items were found. Your receipt was kept. Try a clearer photo or enter items manually.',
         );
     }
+    return false;
   };
 
   return {

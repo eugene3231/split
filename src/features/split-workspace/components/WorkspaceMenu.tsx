@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent, type ComponentProps } from 'react';
 import { DropdownMenu } from 'radix-ui';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import { ResetSplitDialog } from '@features/split-workspace/components/ResetSplitDialog';
 import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
 import { PRESET_WORKSPACES } from '@features/split-workspace/logic/presetWorkspaces';
 import { exportDraftToJson } from '@features/split-workspace/logic/draftStorage';
@@ -14,6 +15,7 @@ import { cn } from '@shared/utils/cn';
 
 interface WorkspaceMenuProps {
   onLoadWorkspace: (draft: SessionDraft) => void;
+  onResetSplit: () => void;
 }
 
 interface PendingLoad {
@@ -21,10 +23,13 @@ interface PendingLoad {
   source: string;
 }
 
-export function WorkspaceMenu({ onLoadWorkspace }: WorkspaceMenuProps) {
+type Confirmation = ({ kind: 'load' } & PendingLoad) | { kind: 'reset' };
+
+export function WorkspaceMenu({ onLoadWorkspace, onResetSplit }: WorkspaceMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [importFailed, setImportFailed] = useState(false);
-  const [pendingLoad, setPendingLoad] = useState<PendingLoad | null>(null);
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const closeMenu = () => {
@@ -36,10 +41,15 @@ export function WorkspaceMenu({ onLoadWorkspace }: WorkspaceMenuProps) {
     closeMenu();
     const { people, receipts } = useReceiptStore.getState();
     if (hasWorkspaceContent(people, receipts)) {
-      setPendingLoad(load);
+      setConfirmation({ kind: 'load', ...load });
       return;
     }
     onLoadWorkspace(load.draft);
+  };
+
+  const handleResetClick = () => {
+    closeMenu();
+    setConfirmation({ kind: 'reset' });
   };
 
   const handleExport = () => {
@@ -76,6 +86,7 @@ export function WorkspaceMenu({ onLoadWorkspace }: WorkspaceMenuProps) {
     <div className="shrink-0">
       <DropdownMenu.Root open={isOpen} onOpenChange={handleOpenChange}>
         <DropdownMenu.Trigger
+          ref={triggerRef}
           data-testid="workspace-menu-btn"
           aria-label="Split menu"
           className="flex h-9 w-9 items-center justify-center rounded-xl text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface active:scale-95 data-[state=open]:bg-surface-container-low data-[state=open]:text-on-surface"
@@ -97,6 +108,16 @@ export function WorkspaceMenu({ onLoadWorkspace }: WorkspaceMenuProps) {
               </p>
             )}
             <MenuItem
+              icon="restart_alt"
+              tone="danger"
+              data-testid="workspace-reset-btn"
+              onSelect={handleResetClick}
+            >
+              Reset split
+            </MenuItem>
+
+            <MenuSeparator />
+            <MenuItem
               icon="upload_file"
               data-testid="workspace-import-btn"
               onSelect={handleImportClick}
@@ -107,7 +128,7 @@ export function WorkspaceMenu({ onLoadWorkspace }: WorkspaceMenuProps) {
               Export to file
             </MenuItem>
 
-            <DropdownMenu.Separator className="mx-3 my-1.5 border-t border-surface-container-high" />
+            <MenuSeparator />
             <DropdownMenu.Label className="px-3 pt-1 pb-1 text-xs font-bold tracking-widest text-on-surface-variant uppercase">
               Test splits
             </DropdownMenu.Label>
@@ -137,40 +158,61 @@ export function WorkspaceMenu({ onLoadWorkspace }: WorkspaceMenuProps) {
         onChange={handleFileChange}
       />
 
-      {pendingLoad && (
+      {confirmation?.kind === 'load' && (
         <ConfirmDialog
           title="Replace this split?"
           confirmLabel="Replace split"
-          onCancel={() => setPendingLoad(null)}
+          returnFocusRef={triggerRef}
+          onCancel={() => setConfirmation(null)}
           onConfirm={() => {
-            setPendingLoad(null);
-            onLoadWorkspace(pendingLoad.draft);
+            setConfirmation(null);
+            onLoadWorkspace(confirmation.draft);
           }}
         >
-          Loading {pendingLoad.source} removes everyone and every receipt in the current split.
+          Loading {confirmation.source} removes everyone and every receipt in the current split.
           Export it first if you want to keep a copy.
         </ConfirmDialog>
+      )}
+
+      {confirmation?.kind === 'reset' && (
+        <ResetSplitDialog
+          returnFocusRef={triggerRef}
+          onCancel={() => setConfirmation(null)}
+          onConfirm={() => {
+            setConfirmation(null);
+            onResetSplit();
+          }}
+        />
       )}
     </div>
   );
 }
 
-interface MenuItemProps extends ComponentProps<typeof DropdownMenu.Item> {
-  icon: string;
+function MenuSeparator() {
+  return <DropdownMenu.Separator className="mx-3 my-1.5 border-t border-surface-container-high" />;
 }
 
-function MenuItem({ icon, children, className, ...props }: MenuItemProps) {
+interface MenuItemProps extends ComponentProps<typeof DropdownMenu.Item> {
+  icon: string;
+  tone?: 'danger';
+}
+
+function MenuItem({ icon, tone, children, className, ...props }: MenuItemProps) {
   return (
     <DropdownMenu.Item
       className={cn(
         'flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-on-surface transition-colors outline-none data-[highlighted]:bg-surface-container-low',
+        tone === 'danger' && 'text-error data-[highlighted]:bg-error-container',
         className,
       )}
       {...props}
     >
       <span
         aria-hidden="true"
-        className="material-symbols-outlined text-lg text-on-surface-variant"
+        className={cn(
+          'material-symbols-outlined text-lg',
+          tone === 'danger' ? 'text-error' : 'text-on-surface-variant',
+        )}
       >
         {icon}
       </span>

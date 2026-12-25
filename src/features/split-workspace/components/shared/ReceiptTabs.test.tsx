@@ -69,6 +69,29 @@ describe('ReceiptTabs', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it('does not select an inactive tab when its remove button takes focus', () => {
+    const onSelect = vi.fn();
+    const onRemove = vi.fn();
+    renderTabs({ onSelect, onRemove });
+
+    const remove = screen.getByRole('button', { name: 'Remove Receipt 2' });
+    remove.focus();
+    fireEvent.click(remove);
+
+    expect(remove).toHaveFocus();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith('r2');
+  });
+
+  it('still selects a tab when the tab itself takes focus', () => {
+    const onSelect = vi.fn();
+    renderTabs({ onSelect });
+
+    screen.getByRole('tab', { name: /Receipt 2/ }).focus();
+
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('r2');
+  });
+
   it('offers no remove buttons when removing is not allowed', () => {
     renderTabs();
 

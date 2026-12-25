@@ -4,12 +4,13 @@ import { BottomNavStatus } from './BottomNav';
 import { CheckIcon } from './shared/CheckIcon';
 
 interface Props {
+  leading?: ReactNode;
   label: string;
   value: ReactNode;
   complete: boolean;
 }
 
-export function ClaimStatusReel({ label, value, complete }: Props) {
+export function ClaimStatusReel({ leading, label, value, complete }: Props) {
   return (
     <div data-testid="claim-status-reel" className="@container h-11 min-w-0 overflow-hidden">
       <div
@@ -23,7 +24,7 @@ export function ClaimStatusReel({ label, value, complete }: Props) {
           aria-hidden={complete}
           className="flex h-11 flex-col justify-center"
         >
-          <BottomNavStatus label={label} value={value} />
+          <BottomNavStatus leading={leading} label={label} value={value} />
         </div>
         <div
           role={complete ? 'status' : undefined}
