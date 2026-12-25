@@ -7,8 +7,8 @@ export default async function separateProfiles({ page, step, shot, profile, stor
 
   const other = await step('a second person opens the app in their own profile', async () => {
     const second = await profile();
-    await second.getByTestId('people-input').waitFor();
-    assert.equal(await second.getByTestId('people-list').count(), 0);
+    await second.getByTestId('try-sample-btn').waitFor();
+    assert.equal(await second.getByPlaceholder('Item name').inputValue(), '');
     await shot('second-profile', second);
     return second;
   });

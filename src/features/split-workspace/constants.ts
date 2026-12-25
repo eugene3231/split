@@ -9,8 +9,10 @@ export const defaultDiscountState: ChargeState = {
   detectedSource: null,
 };
 
+// Service charge and GST start off, because a typed bill may not have them. A scan switches on
+// what it finds. The usual Singapore rates are ready for when one is switched on.
 export const defaultServiceChargeState: ChargeState = {
-  enabled: true,
+  enabled: false,
   mode: 'percent',
   amountInput: '',
   percentInput: '10',
@@ -19,10 +21,19 @@ export const defaultServiceChargeState: ChargeState = {
 };
 
 export const defaultGstState: ChargeState = {
-  enabled: true,
+  enabled: false,
   mode: 'percent',
   amountInput: '',
   percentInput: '9',
+  detectedConfidence: null,
+  detectedSource: null,
+};
+
+export const defaultTipState: ChargeState = {
+  enabled: false,
+  mode: 'percent',
+  amountInput: '',
+  percentInput: '',
   detectedConfidence: null,
   detectedSource: null,
 };

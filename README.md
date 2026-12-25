@@ -18,8 +18,9 @@ Scan a receipt, assign items, and share the result via image or text — no acco
 - **Per-person breakdown** — view each person's total with a full item, taxes, and service charge breakdown
 - **Auto-save** — progress is saved to localStorage so nothing is lost on refresh
 - **Multi-currency** — each receipt can use a different currency, with live exchange rates and a toggle to view totals in SGD
-- **PayNow QR** — enter your PayNow mobile number and per-person QR codes are generated for instant payment (also embedded in exported images)
-- **Shareable summary** — export as an image or text summary to send to your group chat for easy bill collection
+- **Who paid** — choose the person who paid and every other card, the copied text and the image say who to pay
+- **PayNow QR** — enter the payer's PayNow mobile number and per-person QR codes are generated for instant payment (also embedded in exported images)
+- **Shareable summary** — share the summary image straight to your group chat, or save it or copy it as text
 
 ## Stack
 
@@ -58,9 +59,9 @@ pnpm dev
 - Your Gemini API key
 - The model to use
 
-## Test splits
+## Examples
 
-Open the three-dot menu in the header and pick one of the `Test splits` to load sample people, items and charges and see how the app works.
+Open the three-dot menu in the header and pick one under `Examples` to load sample people, items and charges and see how the app works.
 
 ## Notes
 

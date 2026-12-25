@@ -15,7 +15,16 @@ export default async function confirmDestructive({ page, step, shot, storage, as
     );
   };
 
+  await step('two receipts with one item each', async () => {
+    await page.getByPlaceholder('Item name').last().fill('Laksa');
+    await page.getByRole('textbox', { name: 'Price' }).last().fill('12.00');
+    await press(page.getByTestId('receipt-add-receipt-btn'));
+    await page.getByPlaceholder('Item name').last().fill('Kopi');
+    await page.getByRole('textbox', { name: 'Price' }).last().fill('3.00');
+  });
+
   await step('Remove all asks, and Cancel keeps everyone', async () => {
+    await page.getByTestId('wizard-continue-btn').click();
     await page.getByTestId('people-input').fill('Dana, Eli');
     await page.getByTestId('people-add-btn').click();
     await press(page.getByRole('button', { name: 'Remove all' }));
@@ -23,15 +32,6 @@ export default async function confirmDestructive({ page, step, shot, storage, as
     await shot('remove-all-dialog');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     assert.equal(await page.getByTestId('people-list').getByRole('button').count(), 2);
-  });
-
-  await step('two receipts with one item each', async () => {
-    await page.getByTestId('wizard-continue-btn').click();
-    await page.getByPlaceholder('Item name').last().fill('Laksa');
-    await page.getByRole('textbox', { name: 'Price' }).last().fill('12.00');
-    await press(page.getByTestId('receipt-add-receipt-btn'));
-    await page.getByPlaceholder('Item name').last().fill('Kopi');
-    await page.getByRole('textbox', { name: 'Price' }).last().fill('3.00');
   });
 
   await step('Dana takes the Kopi', async () => {

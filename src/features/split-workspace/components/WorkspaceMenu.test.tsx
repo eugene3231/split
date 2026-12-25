@@ -55,7 +55,7 @@ describe('WorkspaceMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('loads a test split without asking when there is nothing to lose', () => {
+  it('loads an example split without asking when there is nothing to lose', () => {
     seedBlankWorkspace();
     const onLoadWorkspace = vi.fn();
     render(<WorkspaceMenu onLoadWorkspace={onLoadWorkspace} onResetSplit={vi.fn()} />);
@@ -68,7 +68,7 @@ describe('WorkspaceMenu', () => {
     expect(onLoadWorkspace.mock.calls[0][0].people).toHaveLength(3);
   });
 
-  it('asks before a test split replaces people already in the split', () => {
+  it('asks before an example split replaces people already in the split', () => {
     seedWorkspaceWithPeople();
     const onLoadWorkspace = vi.fn();
     render(<WorkspaceMenu onLoadWorkspace={onLoadWorkspace} onResetSplit={vi.fn()} />);
@@ -95,6 +95,7 @@ describe('WorkspaceMenu', () => {
       people: [{ id: 'p9', name: 'Mei' }],
       receipts: [makeReceipt({ id: 'r9', items: [makeItem({ name: 'Satay' })] })],
       activeReceiptId: 'r9',
+      payerId: null,
       payerMobile: '',
     });
 

@@ -19,6 +19,7 @@ describe('readWorkspaceFile', () => {
       people: [{ id: 'p1', name: 'Alice' }],
       receipts: [makeReceipt({ id: 'r1', items: [makeItem({ id: 'i1', name: 'Laksa' })] })],
       activeReceiptId: 'r1',
+      payerId: 'p1',
       payerMobile: '91234567',
     });
 
@@ -26,6 +27,7 @@ describe('readWorkspaceFile', () => {
 
     expect(draft?.people).toEqual([{ id: 'p1', name: 'Alice' }]);
     expect(draft?.receipts[0].items[0].name).toBe('Laksa');
+    expect(draft?.payerId).toBe('p1');
     expect(draft?.payerMobile).toBe('91234567');
   });
 

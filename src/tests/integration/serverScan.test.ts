@@ -74,7 +74,7 @@ describe('receipt step scanning through the server', () => {
     patchReceipt(activeReceiptId, {
       receiptFile: new File(['%PDF-'], 'r.pdf', { type: 'application/pdf' }),
     });
-    render(createElement(ReceiptStep, { onAddReceipt: vi.fn() }));
+    render(createElement(ReceiptStep, { onAddReceipt: vi.fn(), onLoadWorkspace: vi.fn() }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Scan receipt' }));
 

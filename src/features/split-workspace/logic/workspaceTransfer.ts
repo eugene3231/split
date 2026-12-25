@@ -1,5 +1,6 @@
 import type { SessionDraft } from '@features/split-workspace/types';
 import type { Person, Receipt } from '@shared/types';
+import { isBlankReceipt } from '@features/split-workspace/logic/blankReceipt';
 import { importDraftFromJson } from '@features/split-workspace/logic/draftStorage';
 
 export function buildWorkspaceFileName(date: Date): string {
@@ -29,10 +30,6 @@ export async function readWorkspaceFile(file: File): Promise<SessionDraft | null
 /** Whether replacing the workspace would throw away anything the user entered. */
 export function hasWorkspaceContent(people: Person[], receipts: Receipt[]): boolean {
   return (
-    people.length > 0 ||
-    receipts.length > 1 ||
-    receipts.some((receipt) =>
-      receipt.items.some((item) => item.name.trim() || item.amountInput.trim()),
-    )
+    people.length > 0 || receipts.length > 1 || receipts.some((receipt) => !isBlankReceipt(receipt))
   );
 }

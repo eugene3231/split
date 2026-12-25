@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import type { Person } from '@shared/types';
-import type { SummaryDetail } from '@features/split-workspace/summary/breakdown/types';
 import { useCurrencyStore } from '@features/split-workspace/stores/currencyStore';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { generatePaynowQrDataUrls, normalizeMobile } from '@features/payments';
@@ -65,20 +64,15 @@ function useQrDataUrls(
 type UseSummaryModelProps = {
   activeTab: string;
   showBaseCurrency: boolean;
-  /** How much each person's card spells out. */
-  detail?: SummaryDetail;
 };
 
 export type SummaryModel = ReturnType<typeof useSummaryModel>;
 
-export function useSummaryModel({
-  activeTab,
-  showBaseCurrency,
-  detail = 'their-items',
-}: UseSummaryModelProps) {
+export function useSummaryModel({ activeTab, showBaseCurrency }: UseSummaryModelProps) {
   const people = useReceiptStore((s) => s.people);
   const receipts = useReceiptStore((s) => s.receipts);
   const renameReceipt = useReceiptStore((s) => s.renameReceipt);
+  const payerId = useReceiptStore((s) => s.payerId);
   const payerMobile = useReceiptStore((s) => s.payerMobile);
   const exchangeRates = useCurrencyStore((s) => s.exchangeRates);
   const { receiptSplits, consolidated } = useSplits();
@@ -94,15 +88,17 @@ export function useSummaryModel({
   const reconciliation = receipt ? resolveReconciliation(receipt, people) : NOTHING_TO_RECONCILE;
 
   const { urls: qrDataUrls, status: payNowStatus } = useQrDataUrls(
-    people,
+    people.filter((person) => person.id !== payerId),
     centsByPerson(view.total.baseSplit, 'total'),
     payerMobile,
   );
-  const summaryBreakdown = resolveSummaryBreakdown({ people, view, qrDataUrls, detail });
+  const payer = people.find((person) => person.id === payerId);
+  const summaryBreakdown = resolveSummaryBreakdown({ people, view, qrDataUrls, payer });
   const summaryOverview = resolveSummaryOverview({ people, view });
 
   return {
     people,
+    payer,
     receipts,
     renameReceipt,
     reconciliation,

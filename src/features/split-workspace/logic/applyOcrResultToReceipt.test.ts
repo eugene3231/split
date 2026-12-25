@@ -152,8 +152,8 @@ describe('hasDataScanReplaces', () => {
     ['rounding', { roundingInput: '0.02' }],
     ['a discount', { discount: { ...defaultDiscountState, enabled: true, percentInput: '5' } }],
     [
-      'service charge turned off',
-      { serviceCharge: { ...defaultServiceChargeState, enabled: false } },
+      'service charge turned on',
+      { serviceCharge: { ...defaultServiceChargeState, enabled: true } },
     ],
     ['a changed GST rate', { gst: { ...defaultGstState, percentInput: '8' } }],
     ['GST as an amount', { gst: { ...defaultGstState, mode: 'amount', amountInput: '1.20' } }],
