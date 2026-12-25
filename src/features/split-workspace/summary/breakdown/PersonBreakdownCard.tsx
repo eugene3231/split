@@ -176,7 +176,10 @@ function Row({ row }: { row: BreakdownRow }): ReactElement {
       // on a phone. The PNG stops at two lines.
       return (
         <div className="flex justify-between gap-4 text-[15px] text-on-surface tabular-nums">
-          <span className="min-w-0 break-words">{row.label}</span>
+          <span className="min-w-0 break-words">
+            {row.label}
+            {row.note && <span className="block text-xs text-on-surface-variant">{row.note}</span>}
+          </span>
           <span className="flex-shrink-0">{formatItemAmount(row)}</span>
         </div>
       );

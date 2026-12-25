@@ -315,6 +315,13 @@ function drawItemRow(ctx: CanvasRenderingContext2D, row: BreakdownItemRow, x: nu
   ctx.textAlign = 'right';
   ctx.fillText(formatItemAmount(row), x + SECTION_INNER_WIDTH, y + 27);
   ctx.textAlign = 'left';
+
+  if (row.note) {
+    ctx.fillStyle = MUTED;
+    ctx.font = `400 18px ${FONT}`;
+    const note = ellipsizeText(ctx, row.note, SECTION_INNER_WIDTH);
+    ctx.fillText(note, x, y + 24 + lines.length * ITEM_WRAP_H);
+  }
 }
 
 function drawChargeRow(

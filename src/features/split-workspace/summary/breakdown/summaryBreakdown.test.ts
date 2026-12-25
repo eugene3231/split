@@ -106,6 +106,19 @@ describe('resolveSummaryBreakdown', () => {
     expect(labels(alice)).toEqual(['Paid by Alice', 'Own share', 'Pays Alice']);
   });
 
+  it('asks nothing of someone who was treated to everything', () => {
+    const entry = receiptView({
+      receipt: makeReceipt({ id: 'r1', name: 'Dinner' }),
+      split: makeSplit({ alice: { subtotalCents: 1200 }, bob: { subtotalCents: 0 } }),
+    });
+    const breakdown = resolveSummaryBreakdown({
+      people: [alice, bob],
+      payer: alice,
+      view: oneReceipt(entry),
+    });
+    expect(breakdown.personBreakdowns[1].headerLabel).toBe('Owes nothing');
+  });
+
   it.each(['r1', 'total'])(
     'uses allocated SGD cents for conversion copy on the %s tab',
     (activeTab) => {

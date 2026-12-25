@@ -17,6 +17,8 @@ export interface BreakdownItemRow {
   kind: 'item';
   id: string;
   label: string;
+  /** A line under the label, such as "Alice's treat". */
+  note?: string;
   amountCents: number;
   currency: CurrencyCode;
 }

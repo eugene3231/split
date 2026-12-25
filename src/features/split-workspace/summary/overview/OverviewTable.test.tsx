@@ -123,4 +123,16 @@ describe('OverviewTable', () => {
     fireEvent.scroll(window);
     expect(pinned()).not.toHaveTextContent('Dinner');
   });
+
+  it("adds a treat after the item's price", () => {
+    const section = dinner();
+    const rows = section.rows.map((row) =>
+      row.kind === 'item' ? { ...row, note: "Bob's treat" } : row,
+    );
+    render(<OverviewTable overview={overview([{ ...section, rows }])} />);
+
+    expect(screen.getByRole('rowheader', { name: /Laksa/ })).toHaveTextContent(
+      "$10.00 · Bob's treat",
+    );
+  });
 });

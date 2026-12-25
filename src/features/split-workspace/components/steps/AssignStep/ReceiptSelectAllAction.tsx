@@ -30,6 +30,7 @@ export function ReceiptSelectAllAction({ section, personId, personName }: Props)
       <Checkbox.Root
         aria-label={`Select all items on ${section.name}`}
         checked={checked}
+        disabled={section.items.every((item) => item.isLocked)}
         onCheckedChange={(next) => {
           if (next === true) setSelected(true);
           else if (section.activeHasCustomShare) setConfirming(true);
