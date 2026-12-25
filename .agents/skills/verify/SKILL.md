@@ -43,7 +43,7 @@ Read-only, and it needs nothing beyond Node, so it runs on macOS and Linux. For 
 
 Shipped journeys, all proven:
 
-- `manual-split` adds two people, types two receipt items, assigns them By person, and checks the summary totals and the saved draft.
+- `manual-split` types two receipt items, adds two people, assigns them By person, and checks the summary totals and the saved draft.
 - `items-active-person` scrolls the Items step at several widths, with long names and after a change of person, and checks that the active person stays on screen.
 - `test-split-summary` loads `Lunch for 3` from the header menu, walks to the summary, checks each card's total, copies the text summary, saves the PNG, and reloads to prove persistence.
 - `foreign-totals` bills one receipt in MYR beside a blank SGD one, and checks that the Items rail, the bottom bar, the summary, the copied text and both PNGs stay in MYR.
@@ -53,8 +53,8 @@ Shipped journeys, all proven:
 - `separate-profiles` opens a second browser profile beside the first and proves each keeps its own saved split. Copy it for any flow with two people on two devices.
 - `scan-next-step` adds a photo with and without a key, checks that scanning is the card's one solid action and clear of the bottom bar at phone widths, and that the emphasis goes away after a successful scan.
 - `confirm-scan-replace` scans an untouched receipt, then checks that scanning over entered items asks first, sends nothing on cancel, and sends one request on confirm.
-- `try-sample` taps the Lunch for 3 link on a blank first screen and lands on Items, after checking the link goes while someone is listed.
-- `reset-split` opens `Reset split` from the header menu on Items, checks that Cancel and Escape keep the split, and that confirming empties it, lands on People and survives a reload.
+- `try-sample` taps the Lunch for 3 link on a blank first screen and lands on Items, after checking the link goes while an item is typed, without the row moving.
+- `reset-split` opens `Reset split` from the header menu on Items, checks that Cancel and Escape keep the split, and that confirming empties it, lands on the blank receipt and survives a reload.
 
 To prove a change, write a journey that does what a user would do. A journey is a module whose default export receives:
 

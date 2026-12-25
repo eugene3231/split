@@ -1,3 +1,4 @@
+import { isBlankReceipt } from '@features/split-workspace/logic/blankReceipt';
 import { z } from 'zod';
 import type { SessionDraft, WorkspaceState } from '@features/split-workspace/types';
 import { BASE_CURRENCY, CURRENCY_CODES } from '@shared/constants';
@@ -183,10 +184,7 @@ export function savePersistedDraft(draft: SessionDraft): void {
 
 /** Blank receipts used to be saved with service charge and GST on, before anyone asked for them. */
 function switchOffUnaskedCharges(receipt: Receipt): Receipt {
-  const isBlank =
-    !receipt.receiptTotalInput.trim() &&
-    receipt.items.every((item) => !item.name.trim() && !item.amountInput.trim());
-  if (!isBlank) return receipt;
+  if (!isBlankReceipt(receipt)) return receipt;
   return {
     ...receipt,
     serviceCharge: { ...receipt.serviceCharge, enabled: false },

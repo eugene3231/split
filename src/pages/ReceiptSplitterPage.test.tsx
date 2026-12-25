@@ -88,6 +88,13 @@ function addPeople(names: string) {
   fireEvent.click(screen.getByTestId('people-add-btn'));
 }
 
+/** The People step, with a priced receipt behind it and nobody listed yet. */
+function openPeopleStep() {
+  seedDraft({ people: [] });
+  render(<ReceiptSplitterPage />);
+  clickContinue();
+}
+
 function clickContinue() {
   fireEvent.click(screen.getByTestId('wizard-continue-btn'));
 }
@@ -140,29 +147,63 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('ReceiptSplitterPage integration', () => {
-  describe('People step', () => {
-    it('renders the people step as the initial step with continue disabled', () => {
+  describe('First screen', () => {
+    it('opens on a blank receipt with only the ways to fill it', () => {
       render(<ReceiptSplitterPage />);
-      expect(screen.getByTestId('workspace')).toBeInTheDocument();
+
+      expect(screen.getByText("What's on the bill?")).toBeInTheDocument();
+      expect(screen.getByText('Scan a receipt')).toBeInTheDocument();
+      expect(screen.getAllByPlaceholderText('Item name')).toHaveLength(1);
+      expect(screen.getByTestId('try-sample-btn')).toBeInTheDocument();
+      expect(screen.queryByTestId('receipt-add-receipt-btn')).not.toBeInTheDocument();
+      expect(screen.queryByText('Charges')).not.toBeInTheDocument();
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent('Add an item first');
+      expect(screen.getByTestId('wizard-continue-btn')).toBeDisabled();
+      expect(screen.queryByTestId('wizard-back-btn')).not.toBeInTheDocument();
+    });
+
+    it('brings in the tabs and charges with the first item, and totals it before anyone is listed', () => {
+      render(<ReceiptSplitterPage />);
+
+      fireEvent.change(screen.getByPlaceholderText('Item name'), { target: { value: 'Laksa' } });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Price' }), { target: { value: '12' } });
+
+      expect(screen.getByTestId('receipt-add-receipt-btn')).toBeInTheDocument();
+      expect(screen.getByText('Charges')).toBeInTheDocument();
+      expect(screen.queryByTestId('try-sample-btn')).not.toBeInTheDocument();
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent('Receipt total$12.00');
+      expect(screen.getByTestId('wizard-continue-btn')).toHaveTextContent('Add people');
+    });
+
+    it('goes straight to Items when the people are already listed', () => {
+      seedDraft({});
+      render(<ReceiptSplitterPage />);
+
+      expect(screen.getByTestId('wizard-continue-btn')).toHaveTextContent('Who had what');
+      clickContinue();
+
+      expectActiveStepNav('items');
+    });
+  });
+
+  describe('People step', () => {
+    it('follows the receipt, with continue disabled until someone is listed', () => {
+      openPeopleStep();
+      expectActiveStepNav('people');
       expect(screen.queryByTestId('people-list')).not.toBeInTheDocument();
       expect(screen.getByTestId('wizard-continue-btn')).toBeDisabled();
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     });
 
-    it('does not show a back button on the first step', () => {
-      render(<ReceiptSplitterPage />);
-      expect(screen.queryByTestId('wizard-back-btn')).not.toBeInTheDocument();
-    });
-
     it('adds people from comma-separated input and enables continue', () => {
-      render(<ReceiptSplitterPage />);
+      openPeopleStep();
       addPeople('Alice, Bob');
       expect(screen.getByTestId('people-list')).toBeInTheDocument();
       expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled();
     });
 
     it('ignores duplicate names case-insensitively', () => {
-      render(<ReceiptSplitterPage />);
+      openPeopleStep();
       addPeople('Alice, Bob');
       addPeople('alice, Carol');
       const chips = screen.getByTestId('people-list').querySelectorAll('button');
@@ -170,7 +211,7 @@ describe('ReceiptSplitterPage integration', () => {
     });
 
     it('removes a person with the button beside their name', () => {
-      render(<ReceiptSplitterPage />);
+      openPeopleStep();
       addPeople('Alice, Bob');
       expect(screen.getByTestId('people-list').querySelectorAll('button')).toHaveLength(2);
       fireEvent.click(screen.getByTestId('people-list').querySelectorAll('button')[0]);
@@ -178,7 +219,7 @@ describe('ReceiptSplitterPage integration', () => {
     });
 
     it('removing the last person takes the list away and disables continue', () => {
-      render(<ReceiptSplitterPage />);
+      openPeopleStep();
       addPeople('Alice');
       fireEvent.click(screen.getByTestId('people-list').querySelector('button')!);
       expect(screen.queryByTestId('people-list')).not.toBeInTheDocument();
@@ -186,13 +227,13 @@ describe('ReceiptSplitterPage integration', () => {
     });
 
     it('clears the input field after adding people', () => {
-      render(<ReceiptSplitterPage />);
+      openPeopleStep();
       addPeople('Alice');
       expect(screen.getByTestId('people-input')).toHaveValue('');
     });
 
     it('counts the people in the bottom bar once someone is added', () => {
-      render(<ReceiptSplitterPage />);
+      openPeopleStep();
       expect(screen.getByTestId('wizard-status')).not.toHaveTextContent(/people|person/);
       addPeople('Alice');
       expect(screen.getByTestId('wizard-status')).toHaveTextContent('1 person');
@@ -203,19 +244,37 @@ describe('ReceiptSplitterPage integration', () => {
 
   describe('Navigation', () => {
     it('progresses through all 4 steps with one page heading on each', async () => {
-      seedDraft({});
+      seedDraft({
+        people: [],
+        receipts: [
+          makeReceipt({
+            id: 'r1',
+            items: [
+              {
+                id: 'r1-i1',
+                name: 'Chicken Rice',
+                amountInput: '10.00',
+                discountPercentInput: '',
+                assignment: NOBODY,
+              },
+            ],
+          }),
+        ],
+      });
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
       const expectStep = (step: number) => {
-        expectActiveStepNav((['people', 'receipt', 'items', 'final'] as const)[step - 1]);
+        expectActiveStepNav((['receipt', 'people', 'items', 'final'] as const)[step - 1]);
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
       };
 
       expectStep(1);
       clickContinue();
       expectStep(2);
+      addPeople('Alice, Bob');
       clickContinue();
       expectStep(3);
+      fireEvent.click(screen.getAllByRole('checkbox', { name: 'Chicken Rice' })[0]);
       clickContinue(); // Alice → Bob
       clickContinue(); // Bob → final
       expect(screen.queryByTestId('wizard-continue-btn')).not.toBeInTheDocument();
@@ -240,7 +299,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
-      clickContinue(); // → receipt
       clickContinue(); // → claim, Alice
       clickContinue(); // → Bob
       clickContinue(); // → final
@@ -251,25 +309,24 @@ describe('ReceiptSplitterPage integration', () => {
       clickBack(); // Bob → Alice
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What did Alice have?');
 
-      clickBack(); // claim → receipt
-      expectActiveStepNav('receipt');
-
-      clickBack(); // receipt → people
+      clickBack(); // claim → people
       expectActiveStepNav('people');
+
+      clickBack(); // people → receipt
+      expectActiveStepNav('receipt');
       expect(screen.queryByTestId('wizard-back-btn')).not.toBeInTheDocument();
     });
 
     it('slides each step in from the side it was reached from', async () => {
-      seedDraft({});
+      seedDraft({ people: [] });
       render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
       const panelDirection = () =>
         screen.getByTestId('wizard-step-panel').getAttribute('data-direction');
 
       expect(panelDirection()).toBe('none');
-      clickContinue(); // → receipt
+      clickContinue(); // → people
       expect(panelDirection()).toBe('forward');
-      clickBack(); // → people
+      clickBack(); // → receipt
       expect(panelDirection()).toBe('back');
     });
 
@@ -278,7 +335,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
-      clickContinue();
       clickContinue();
       clickContinue();
       clickContinue();
@@ -298,7 +354,6 @@ describe('ReceiptSplitterPage integration', () => {
       clickContinue();
       clickContinue();
       clickContinue();
-      clickContinue();
       expectActiveStepNav('final');
 
       clickStepNav('receipt');
@@ -312,7 +367,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
-      clickContinue();
       expectActiveStepNav('receipt');
 
       clickStepNav('items');
@@ -347,7 +401,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
-      clickContinue();
       clickStepNav('items');
 
       expectActiveStepNav('items');
@@ -362,7 +415,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
-      clickContinue();
       expectActiveStepNav('receipt');
 
       clickStepNav('final');
@@ -374,20 +426,20 @@ describe('ReceiptSplitterPage integration', () => {
     it('disables top-nav jumps until each step prerequisite is met', () => {
       render(<ReceiptSplitterPage />);
 
-      expect(screen.getByTestId('wizard-step-nav-receipt')).toBeDisabled();
+      expect(screen.getByTestId('wizard-step-nav-people')).toBeDisabled();
       expect(screen.getByTestId('wizard-step-nav-items')).toBeDisabled();
       expect(screen.getByTestId('wizard-step-nav-final')).toBeDisabled();
 
+      fireEvent.change(screen.getByPlaceholderText('Item name'), { target: { value: 'Laksa' } });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Price' }), { target: { value: '12' } });
+
+      expect(screen.getByTestId('wizard-step-nav-people')).not.toBeDisabled();
+      expect(screen.getByTestId('wizard-step-nav-items')).toBeDisabled();
+
+      clickStepNav('people');
       addPeople('Alice, Bob');
 
-      expect(screen.getByTestId('wizard-step-nav-receipt')).not.toBeDisabled();
-      expect(screen.getByTestId('wizard-step-nav-items')).toBeDisabled();
-      expect(screen.getByTestId('wizard-step-nav-final')).toBeDisabled();
-
-      clickStepNav('receipt');
-
-      expectActiveStepNav('receipt');
-      expect(screen.getByTestId('wizard-step-nav-items')).toBeDisabled();
+      expect(screen.getByTestId('wizard-step-nav-items')).not.toBeDisabled();
       expect(screen.getByTestId('wizard-step-nav-final')).toBeDisabled();
     });
 
@@ -396,9 +448,6 @@ describe('ReceiptSplitterPage integration', () => {
         receipts: [{ ...makeReceipt({ id: 'r1' }), items: [] }],
       });
       render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-
-      clickContinue();
       expect(screen.getByTestId('wizard-continue-btn')).toBeDisabled();
 
       act(() =>
@@ -422,7 +471,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
-      clickContinue(); // → receipt
       clickContinue(); // → claim, Alice
       expect(screen.getByTestId('wizard-step-nav-final')).not.toBeDisabled();
       fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i1')); // Alice
@@ -453,7 +501,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
-      clickContinue(); // → receipt
       clickContinue(); // → items
       fireEvent.click(screen.getByRole('button', { name: 'Split all evenly' }));
       const dialog = screen.getByRole('alertdialog');
@@ -500,7 +547,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
       clickContinue();
-      clickContinue();
 
       fireEvent.click(
         within(screen.getByTestId('claim-section-r2')).getByRole('button', {
@@ -524,7 +570,6 @@ describe('ReceiptSplitterPage integration', () => {
       seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
       expect(screen.queryByRole('button', { name: 'Split all evenly' })).not.toBeInTheDocument();
       clickContinue();
       expect(screen.getByRole('button', { name: 'Split all evenly' })).toBeDisabled();
@@ -553,7 +598,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
-      clickContinue();
       expect(screen.queryByTestId('receipt-empty-state')).not.toBeInTheDocument();
 
       // Remove all items via the store to trigger empty state
@@ -566,8 +610,6 @@ describe('ReceiptSplitterPage integration', () => {
       seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-
-      clickContinue();
 
       // Clear items to trigger empty state
       const { activeReceiptId, patchReceipt } = useReceiptStore.getState();
@@ -584,7 +626,6 @@ describe('ReceiptSplitterPage integration', () => {
       seedDraft(receipts ? { receipts } : {});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue(); // → receipt
       clickContinue(); // → claim
     }
 
@@ -713,8 +754,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
-      clickContinue(); // → receipt
-
       expect(screen.getByTestId('wizard-status')).toHaveTextContent('Receipt total$2.00');
     });
 
@@ -800,7 +839,7 @@ describe('ReceiptSplitterPage integration', () => {
         'true',
       );
       clickBack();
-      expectActiveStepNav('receipt');
+      expectActiveStepNav('people');
     });
   });
 
@@ -809,7 +848,6 @@ describe('ReceiptSplitterPage integration', () => {
       seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue(); // → receipt
       clickContinue(); // → claim, Alice
       clickContinue(); // → Bob
       clickContinue(); // → final
@@ -862,7 +900,6 @@ describe('ReceiptSplitterPage integration', () => {
       });
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
       expect(screen.getByTestId('apply-discount-reconcile-btn')).toBeInTheDocument();
     });
 
@@ -886,7 +923,6 @@ describe('ReceiptSplitterPage integration', () => {
       });
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
       expect(screen.queryByTestId('apply-discount-reconcile-btn')).not.toBeInTheDocument();
     });
 
@@ -910,7 +946,6 @@ describe('ReceiptSplitterPage integration', () => {
       });
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
       expect(screen.queryByTestId('apply-discount-reconcile-btn')).not.toBeInTheDocument();
     });
 
@@ -934,7 +969,6 @@ describe('ReceiptSplitterPage integration', () => {
       });
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
       fireEvent.click(screen.getByTestId('apply-discount-reconcile-btn'));
       expect(screen.queryByTestId('apply-discount-reconcile-btn')).not.toBeInTheDocument();
     });
@@ -963,7 +997,6 @@ describe('ReceiptSplitterPage integration', () => {
         render(<ReceiptSplitterPage />);
         await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
         clickContinue();
-        clickContinue();
         const status = screen.getByTestId('wizard-status');
         expect(status).toHaveTextContent('Alice owes');
 
@@ -984,7 +1017,6 @@ describe('ReceiptSplitterPage integration', () => {
       });
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
       expect(screen.getByTestId('wizard-status')).toHaveTextContent('Mismatch$0.40');
       expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled();
 
@@ -1003,8 +1035,6 @@ describe('ReceiptSplitterPage integration', () => {
     async function openKeyDialog() {
       seedDraft({ receipts: [makeReceipt({ id: 'r1', items: [] })] });
       render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
       expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Add key' }));
     }
@@ -1056,14 +1086,12 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
-      clickContinue(); // → receipt
       clickContinue(); // → claim, Alice
       clickContinue(); // → Bob
       clickContinue(); // → final
 
       clickBack(); // → claim, Bob
       clickBack(); // → Alice
-      clickBack(); // → receipt
       clickBack(); // → people
 
       fireEvent.click(screen.getByTestId('remove-person-p1'));
@@ -1078,7 +1106,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
-      clickContinue();
       clickContinue();
       clickContinue();
       clickContinue();
@@ -1109,10 +1136,9 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.getByTestId('wizard-step-nav-final')).not.toBeDisabled();
     });
 
-    it('resets the split from Items, keeping it on cancel and landing on People once confirmed', () => {
+    it('resets the split from Items, keeping it on cancel and landing on the receipt once confirmed', () => {
       seedDraft({});
       render(<ReceiptSplitterPage />);
-      clickContinue(); // → receipt
       clickContinue(); // → claim
       expectActiveStepNav('items');
 
@@ -1131,7 +1157,7 @@ describe('ReceiptSplitterPage integration', () => {
       expect(useReceiptStore.getState().receipts[0].items[0].name).toBe('Chicken Rice');
 
       fireEvent.click(openResetDialog().getByRole('button', { name: 'Reset split' }));
-      expectActiveStepNav('people');
+      expectActiveStepNav('receipt');
       const { people, receipts } = useReceiptStore.getState();
       expect(people).toEqual([]);
       expect(receipts).toHaveLength(1);
@@ -1162,7 +1188,7 @@ describe('ReceiptSplitterPage integration', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByTestId('people-list')).toBeInTheDocument();
+        expect(screen.getByDisplayValue('Chicken Rice')).toBeInTheDocument();
       });
 
       const saved = window.localStorage.getItem('split:receipt-draft:v1');
@@ -1176,12 +1202,11 @@ describe('ReceiptSplitterPage integration', () => {
       const { unmount } = render(<ReceiptSplitterPage />);
 
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue(); // → receipt
-      expectActiveStepNav('receipt');
+      clickStepNav('people');
 
       await waitFor(() => {
         const saved = window.localStorage.getItem('split:simple-wizard-state:v1');
-        expect(saved).toContain('receipt');
+        expect(saved).toContain('people');
       });
 
       unmount();
@@ -1189,7 +1214,7 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
 
       await waitFor(() => {
-        expectActiveStepNav('receipt');
+        expectActiveStepNav('people');
       });
     });
 
@@ -1198,7 +1223,6 @@ describe('ReceiptSplitterPage integration', () => {
       const { unmount } = render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
-      clickContinue(); // → receipt
       clickContinue(); // → claim, Alice
       clickContinue(); // → Bob
       fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i1'));
@@ -1231,7 +1255,7 @@ describe('ReceiptSplitterPage integration', () => {
 it('completes a person removal when navigating away before the exit finishes', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   try {
-    render(<ReceiptSplitterPage />);
+    openPeopleStep();
     addPeople('Alice, Bob');
     const alice = useReceiptStore.getState().people.find((person) => person.name === 'Alice');
     if (!alice) throw new Error('Alice was not added');

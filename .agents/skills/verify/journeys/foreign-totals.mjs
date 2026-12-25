@@ -28,23 +28,28 @@ export default async function foreignTotals({ page, step, aria, save, assert, ev
     assert.ok(bytes.length > 10_000, 'the image is not blank');
   };
 
-  await step('add Dana and Eli', async () => {
-    await page.getByTestId('people-input').fill('Dana, Eli');
-    await page.getByTestId('people-add-btn').click();
-    await continueTo('');
-  });
-
   await step('leave Receipt 1 blank and bill Receipt 2 in MYR', async () => {
+    // Adding a receipt is offered once the first one has something on it.
+    await page.getByPlaceholder('Item name').fill('Typed by mistake');
     await page.getByTestId('receipt-add-receipt-btn').click();
     await page.getByRole('combobox', { name: 'Receipt currency' }).selectOption('MYR');
     await page.getByPlaceholder('Item name').last().fill('Nasi Lemak');
     await page.getByRole('textbox', { name: 'Price' }).last().fill('16');
     await page.getByRole('switch', { name: 'Service Charge' }).click();
     await page.getByRole('switch', { name: 'GST / Tax' }).click();
+    await page.getByRole('tab', { name: /Receipt 1/ }).click();
+    await page.getByPlaceholder('Item name').fill('');
+    await page.getByRole('tab', { name: /Receipt 2/ }).click();
+  });
+
+  await step('add Dana and Eli', async () => {
+    await continueTo('Add people');
+    await page.getByTestId('people-input').fill('Dana, Eli');
+    await page.getByTestId('people-add-btn').click();
   });
 
   await step('Items shows what Dana owes in MYR, in the rail and the bottom bar', async () => {
-    await continueTo('');
+    await continueTo('Who had what');
     const item = page.getByRole('checkbox', { name: 'Nasi Lemak', exact: true });
     await item.waitFor();
     if ((await item.getAttribute('aria-checked')) !== 'true') await item.click();

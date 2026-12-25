@@ -1,7 +1,7 @@
 import type { Person, Receipt } from '@shared/types';
 import type { NonEmptyArray } from '@features/split-workspace/logic/nonEmpty';
 
-export const WIZARD_STEPS = ['people', 'receipt', 'items', 'final'] as const;
+export const WIZARD_STEPS = ['receipt', 'people', 'items', 'final'] as const;
 
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 

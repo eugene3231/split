@@ -46,7 +46,7 @@ function renderReceipt(receipt: Partial<Receipt> = {}) {
       }),
     ],
   );
-  render(<ReceiptStep onAddReceipt={vi.fn()} />);
+  render(<ReceiptStep onAddReceipt={vi.fn()} onLoadWorkspace={vi.fn()} />);
 }
 
 function activeReceipt() {
@@ -91,7 +91,7 @@ describe('ReceiptStep', () => {
         }),
       ],
     );
-    render(<ReceiptStep onAddReceipt={vi.fn()} />);
+    render(<ReceiptStep onAddReceipt={vi.fn()} onLoadWorkspace={vi.fn()} />);
     expect(screen.getAllByRole('button', { name: 'Remove item' })).toHaveLength(1);
 
     act(() => useReceiptStore.getState().setActiveReceiptId('r2'));
@@ -196,7 +196,7 @@ describe('ReceiptStep', () => {
         ],
         { activeReceiptId: 'r2' },
       );
-      render(<ReceiptStep onAddReceipt={vi.fn()} />);
+      render(<ReceiptStep onAddReceipt={vi.fn()} onLoadWorkspace={vi.fn()} />);
     }
 
     // A real press focuses the button before it clicks it.

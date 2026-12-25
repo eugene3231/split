@@ -148,7 +148,7 @@ describe('workspace recovery', () => {
     expect(loadPersistedDraft()?.payerMobile).toBe('');
     expect(loadWizardState()).toEqual({
       version: 1,
-      step: 'people',
+      step: 'receipt',
       activePersonId: '',
       assignMode: 'person',
     });

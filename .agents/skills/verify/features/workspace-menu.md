@@ -24,7 +24,7 @@ Preconditions:
 
 - **Example split.** Run `page.getByTestId('workspace-menu-btn').click()` and `page.getByTestId('workspace-preset-lunch-for-three').click()`. The Items step shows `Truffle Fries`, and the bottom bar reads `Next: Bob`.
 - **Replace confirm.** With people already entered, load an example split. A dialog titled `Replace this split?` appears. `Replace split` confirms, and Cancel keeps the current split.
-- **Reset.** Run `page.getByTestId('workspace-reset-btn').click()` after opening the menu. A dialog titled `Reset this split?` appears, even on a blank split. `Reset split` confirms and lands on People with no people and one blank receipt. Cancel and Escape keep the split.
+- **Reset.** Run `page.getByTestId('workspace-reset-btn').click()` after opening the menu. A dialog titled `Reset this split?` appears, even on a blank split. `Reset split` confirms and lands on one blank receipt with nobody listed. Cancel and Escape keep the split.
 - **Export file.** Run `Promise.all([page.waitForEvent('download'), page.getByTestId('workspace-export-btn').click()])` after opening the menu. The download is JSON with `people` and `receipts`.
 - **Import file.** Run `page.getByTestId('workspace-import-input').setInputFiles(<path to an export>)`. The split is replaced and the app lands on Items. A non-export file shows `That file isn't a Split export.` inside the menu.
 - **Reload.** Run `page.reload()`. The same step and totals render.

@@ -20,9 +20,6 @@ export default async function receiptTabs({ page, step, shot, aria, storage, ass
   };
 
   await step('three receipts, with the second one open', async () => {
-    await page.getByTestId('people-input').fill('Dana, Eli');
-    await page.getByTestId('people-add-btn').click();
-    await page.getByTestId('wizard-continue-btn').click();
     await page.getByPlaceholder('Item name').last().fill('Laksa');
     await addReceipt('Kopi');
     await addReceipt('Satay');
