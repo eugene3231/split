@@ -284,6 +284,22 @@ describe('Split pipeline integration', () => {
       expect(reconcileActiveReceipt().cents).toBe(0);
     });
 
+    it('prices a receipt the same before anyone is listed', () => {
+      const receipt = makeReceipt({
+        items: [makeItem({ amountInput: '20.00', assignment: NOBODY })],
+        serviceCharge: percentCharge('10'),
+        receiptTotalInput: '25.00',
+      });
+
+      expect(computeReceiptTotals(receipt, [])).toEqual(
+        computeReceiptTotals(receipt, [alice, bob]),
+      );
+      expect(resolveReconciliation(receipt, [])).toEqual({
+        cents: 300,
+        fix: { roundingInput: '3.00' },
+      });
+    });
+
     it('counts unclaimed items in receipt totals and reconciliation, not in the split', () => {
       const receipt = makeReceipt({
         items: [solo(alice, '10.00'), makeItem({ amountInput: '20.00', assignment: NOBODY })],

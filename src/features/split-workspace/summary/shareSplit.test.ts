@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildDownloadFilename,
   buildSplitShareText,
+  canShareImages,
   copyShareText,
-  getShareSupport,
-  shareText,
+  shareImage,
 } from '@features/split-workspace/summary/shareSplit';
 import { makeSplit } from '../../../tests/integration/testHelpers';
 
@@ -57,110 +57,76 @@ describe('buildSplitShareText', () => {
       }),
     ).toBe('Split total: $37.50\n\nAlice: $12.50\nBen: $25.00');
   });
-});
 
-describe('getShareSupport', () => {
-  it('returns native when navigator.share is available', () => {
+  it('says who pays whom once a payer is chosen', () => {
+    const alice = { id: 'p1', name: 'Alice' };
     expect(
-      getShareSupport({
-        share: vi.fn(),
-        canShare: vi.fn(() => true),
-        clipboard: {} as Navigator['clipboard'],
+      buildSplitShareText({
+        people: [alice, { id: 'p2', name: 'Ben' }],
+        payer: alice,
+        receiptName: 'Dinner',
+        split: makeSplit({ p1: { subtotalCents: 1250 }, p2: { subtotalCents: 2500 } }),
+        currency: 'SGD',
       }),
-    ).toBe('native');
-  });
-
-  it('returns native when navigator.share exists but canShare is absent', () => {
-    expect(
-      getShareSupport({
-        share: vi.fn(),
-        canShare: undefined as unknown as Navigator['canShare'],
-        clipboard: {} as Navigator['clipboard'],
-      }),
-    ).toBe('native');
-  });
-
-  it('returns fallback when navigator.share is unavailable', () => {
-    expect(getShareSupport(undefined)).toBe('fallback');
+    ).toBe(
+      "Dinner total: $37.50, paid by Alice\n\nAlice's own share: $12.50\nBen pays Alice $25.00",
+    );
   });
 });
 
-describe('shareText', () => {
-  it('calls navigator.share with text and returns native', async () => {
+describe('canShareImages', () => {
+  it('is true only when the browser accepts an image file', () => {
+    const share = vi.fn();
+    const takesImages: Navigator['canShare'] = (data) => data?.files?.[0]?.type === 'image/png';
+    expect(canShareImages({ share, canShare: takesImages })).toBe(true);
+    expect(canShareImages({ share, canShare: () => false })).toBe(false);
+  });
+
+  it('is false in a browser that can only share text, or nothing', () => {
+    const missing = undefined as never;
+    expect(canShareImages({ share: vi.fn(), canShare: missing })).toBe(false);
+    expect(canShareImages({ share: missing, canShare: missing })).toBe(false);
+  });
+});
+
+describe('shareImage', () => {
+  const file = new File(['image'], 'split.png', { type: 'image/png' });
+  const failingWith = (error: Error) => ({
+    share: vi.fn().mockRejectedValue(error),
+    canShare: () => true,
+  });
+
+  it('hands the image to the share sheet', async () => {
     const share = vi.fn().mockResolvedValue(undefined);
-    const writeText = vi.fn().mockResolvedValue(undefined);
-
-    const result = await shareText('hello', {
-      share,
-      canShare: vi.fn(),
-      clipboard: { writeText } as unknown as Navigator['clipboard'],
-    });
-
-    expect(result).toBe('native');
-    expect(share).toHaveBeenCalledWith({ text: 'hello' });
-    expect(writeText).not.toHaveBeenCalled();
+    expect(await shareImage(file, { share, canShare: () => true })).toBe('done');
+    expect(share).toHaveBeenCalledWith({ files: [file] });
   });
 
-  it('falls back to clipboard when navigator.share is unavailable', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-
-    const result = await shareText('hello', {
-      share: undefined as unknown as Navigator['share'],
-      canShare: vi.fn(),
-      clipboard: { writeText } as unknown as Navigator['clipboard'],
-    });
-
-    expect(result).toBe('fallback');
-    expect(writeText).toHaveBeenCalledWith('hello');
+  it('treats closing the sheet as done', async () => {
+    const closed = failingWith(new DOMException('Closed', 'AbortError'));
+    expect(await shareImage(file, closed)).toBe('done');
   });
 
-  it('re-throws AbortError', async () => {
-    const share = vi.fn().mockRejectedValue(new DOMException('User cancelled', 'AbortError'));
-
-    await expect(
-      shareText('hello', {
-        share,
-        canShare: vi.fn(),
-        clipboard: {} as Navigator['clipboard'],
-      }),
-    ).rejects.toThrow('User cancelled');
+  it('asks for another tap when the browser says the last one is too old', async () => {
+    const tooLate = failingWith(new DOMException('Too late', 'NotAllowedError'));
+    expect(await shareImage(file, tooLate)).toBe('needs-tap');
   });
 
-  it('falls back to clipboard when share throws non-AbortError', async () => {
-    const share = vi.fn().mockRejectedValue(new TypeError('not supported'));
-    const writeText = vi.fn().mockResolvedValue(undefined);
-
-    const result = await shareText('hello', {
-      share,
-      canShare: vi.fn(),
-      clipboard: { writeText } as unknown as Navigator['clipboard'],
-    });
-
-    expect(result).toBe('fallback');
-    expect(writeText).toHaveBeenCalledWith('hello');
+  it('passes on any other failure', async () => {
+    await expect(shareImage(file, failingWith(new TypeError('No')))).rejects.toThrow('No');
   });
 });
 
 describe('copyShareText', () => {
   it('writes the text to the clipboard', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
-
-    await copyShareText('hello', {
-      share: vi.fn(),
-      canShare: vi.fn(() => false),
-      clipboard: { writeText } as unknown as Navigator['clipboard'],
-    });
-
+    await copyShareText('hello', { writeText } as unknown as Navigator['clipboard']);
     expect(writeText).toHaveBeenCalledWith('hello');
   });
 
-  it('throws when clipboard is not available', async () => {
-    await expect(
-      copyShareText('hello', {
-        share: vi.fn(),
-        canShare: vi.fn(() => false),
-        clipboard: undefined as unknown as Navigator['clipboard'],
-      }),
-    ).rejects.toThrow('Copy is not available');
+  it('throws when there is no clipboard', async () => {
+    vi.stubGlobal('navigator', {});
+    await expect(copyShareText('hello')).rejects.toThrow('Copy is not available');
+    vi.unstubAllGlobals();
   });
 });

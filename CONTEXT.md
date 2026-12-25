@@ -27,3 +27,7 @@ _Avoid_: Gratuity, which on a receipt is a service charge
 **Unassigned item**:
 A receipt item that has no currently valid person selected for its assignment, or still has an unassigned share.
 _Avoid_: Orphan item, missing split
+
+**Payer**:
+The one person who paid the whole bill, so everyone else owes them. A split may not have one yet.
+_Avoid_: Host, owner, creditor

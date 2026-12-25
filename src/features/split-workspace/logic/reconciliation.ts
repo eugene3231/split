@@ -5,13 +5,17 @@ import { resolveReceiptCharges } from '@features/split-workspace/logic/split/cha
 import { computeSplit, type ReceiptPricing } from '@features/split-workspace/logic/split/split';
 import { splitUnassignedItemsEqually } from '@features/split-workspace/logic/assignmentInteraction';
 
+/** Holds a receipt that is priced before anyone is listed, since a split needs someone in it. */
+const STAND_IN: Person = { id: 'stand-in', name: '' };
+
 /**
  * Prices the whole receipt for checking against its printed total. Anything still unclaimed
- * counts as shared, so the result doesn't move as people claim items.
+ * counts as shared, so the result doesn't move as people are added or claim items.
  */
 export function computeReceiptTotals(receipt: ReceiptPricing, people: Person[]): Amounts {
-  const items = splitUnassignedItemsEqually(receipt.items, people);
-  return computeSplit({ ...receipt, items }, people).totals;
+  const sharers = people.length > 0 ? people : [STAND_IN];
+  const items = splitUnassignedItemsEqually(receipt.items, sharers);
+  return computeSplit({ ...receipt, items }, sharers).totals;
 }
 
 /** A receipt patch that brings the computed total to the printed one. */

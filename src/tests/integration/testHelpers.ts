@@ -142,6 +142,7 @@ export function seedStore(
     people,
     receipts,
     activeReceiptId: options?.activeReceiptId ?? receipts[0].id,
+    payerId: null,
     payerMobile: '',
   });
   if (options?.exchangeRates) {

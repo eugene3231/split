@@ -88,10 +88,7 @@ export default async function scanNextStep({ page, step, aria, assert, evidenceD
     });
   });
 
-  await step('add Dana and reach the receipt with no key dialog in the way', async () => {
-    await page.getByTestId('people-input').fill('Dana');
-    await page.getByTestId('people-add-btn').click();
-    await page.getByTestId('wizard-continue-btn').click();
+  await step('the first screen has no key dialog in the way', async () => {
     await page.getByRole('button', { name: 'Add key' }).waitFor();
     assert.equal(await page.getByRole('dialog').count(), 0, 'the key dialog waits to be asked for');
     // The camera leads on a phone, a file on a computer.

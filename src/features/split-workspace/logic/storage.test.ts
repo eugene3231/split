@@ -299,6 +299,7 @@ const minimalDraftState: WorkspaceState = {
   people: [{ id: 'p1', name: 'Alice' }],
   receipts: [receipt1],
   activeReceiptId: 'r1',
+  payerId: null,
   payerMobile: '',
 };
 
@@ -350,6 +351,13 @@ describe('importDraftFromJson', () => {
     expect(imported?.people).toEqual([{ id: 'p1', name: 'Alice' }]);
     expect(imported?.receipts[0].items[0].name).toBe('Noodles');
     expect(imported?.receipts[0].receiptTotalInput).toBe('8.00');
+  });
+
+  it('has no payer when the saved one is missing, unreadable or not in the split', () => {
+    const draft = JSON.parse(exportDraftToJson(minimalDraftState));
+    for (const payerId of [undefined, 42, 'someone-else']) {
+      expect(importDraftFromJson(JSON.stringify({ ...draft, payerId }))?.payerId).toBeNull();
+    }
   });
 
   it('normalizes non-array people to empty list', () => {
@@ -514,6 +522,31 @@ describe('importDraftFromJson', () => {
     expect(imported?.receipts[0].discount).toEqual(defaultDiscountState);
     expect(imported?.receipts[0].serviceCharge).toEqual(defaultServiceChargeState);
     expect(imported?.receipts[0].gst).toEqual(defaultGstState);
+  });
+
+  it.each([
+    ['switches the charges off on a receipt saved blank', '', false],
+    ['keeps the charges of a receipt with something on it', 'Laksa', true],
+  ])('%s', (_, itemName, enabled) => {
+    const draft = {
+      version: 3,
+      people: [],
+      receipts: [
+        {
+          id: 'r1',
+          name: 'R1',
+          items: [{ id: 'i1', name: itemName, amountInput: '', discountPercentInput: '' }],
+          serviceCharge: { ...defaultServiceChargeState, enabled: true },
+          gst: { ...defaultGstState, enabled: true },
+        },
+      ],
+    };
+    window.localStorage.setItem(LOCAL_STORAGE_DRAFT_KEY, JSON.stringify(draft));
+
+    const receipt = loadPersistedDraft()?.receipts[0];
+
+    expect(receipt?.serviceCharge).toEqual({ ...defaultServiceChargeState, enabled });
+    expect(receipt?.gst).toEqual({ ...defaultGstState, enabled });
   });
 
   it('shares an item between everyone when its assignment cannot be read', () => {

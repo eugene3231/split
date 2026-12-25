@@ -33,10 +33,7 @@ export default async function receiptScan({ page, step, aria, storage, assert })
     });
   });
 
-  await step('add Dana, then save a Gemini key on the Receipt step', async () => {
-    await page.getByTestId('people-input').fill('Dana');
-    await page.getByTestId('people-add-btn').click();
-    await page.getByTestId('wizard-continue-btn').click();
+  await step('save a Gemini key on the first screen', async () => {
     await page.getByRole('button', { name: 'Add key' }).click();
     const dialog = page.getByRole('dialog', { name: 'Gemini API key' });
     await dialog.getByRole('textbox', { name: 'API key', exact: true }).fill(FAKE_KEY);

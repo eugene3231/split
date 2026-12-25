@@ -252,6 +252,7 @@ function buildPresetDraft(definition: PresetDefinition): SessionDraft {
     people,
     receipts,
     activeReceiptId: receipts[0].id,
+    payerId: null,
     payerMobile: definition.payerMobile,
     savedAt: new Date().toISOString(),
   };

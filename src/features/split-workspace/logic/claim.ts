@@ -238,13 +238,25 @@ export function resolveNextOpenItemId(
   return wrappedAfterFrom.find((item) => item.isLeft)?.id ?? null;
 }
 
+/** Everything has someone and everyone has something, so nobody is still waiting for a turn. */
+function isEveryoneDone(receipts: Receipt[], people: Person[], leftCount: number): boolean {
+  if (leftCount > 0) return false;
+  const priced = receipts
+    .flatMap((receipt) => receipt.items)
+    .filter((item) => resolveDiscountedAmountCents(item) !== null);
+  return people.every((person) =>
+    priced.some((item) => Object.hasOwn(item.assignment.shares, person.id)),
+  );
+}
+
 export function resolveClaimContinue(
   mode: AssignMode,
+  receipts: Receipt[],
   people: Person[],
   activePersonId: string,
-  leftCount: number,
 ): ClaimContinue {
-  if (mode === 'person') {
+  const leftCount = countItemsLeft(receipts, people);
+  if (mode === 'person' && !isEveryoneDone(receipts, people, leftCount)) {
     const index = people.findIndex((person) => person.id === activePersonId);
     const nextPerson = people[index + 1];
     if (nextPerson) {

@@ -11,7 +11,7 @@ const props = {
   grandTotal: 1000,
   displayCurrency: 'SGD' as const,
   currentReceipt: null,
-  people: [],
+  payer: undefined,
   showsPersonCards: true,
   onRenameReceipt: vi.fn(),
 };
@@ -19,7 +19,7 @@ const props = {
 describe('GrandTotalCard PayNow status', () => {
   it('shows where the completed QR codes are while the number field is collapsed', () => {
     render(<GrandTotalCard {...props} payNowStatus="ready" />);
-    expect(screen.getByRole('status')).toHaveTextContent(/bottom of each person.s card/i);
+    expect(screen.getByRole('status')).toHaveTextContent(/open a person.s card/i);
     expect(screen.getByLabelText('PayNow QR codes ready')).toBeInTheDocument();
     expect(screen.queryByLabelText('PayNow number')).toBeNull();
   });
@@ -34,7 +34,7 @@ describe('GrandTotalCard PayNow status', () => {
     render(<GrandTotalCard {...props} payNowStatus="ready" />);
     fireEvent.click(screen.getByRole('button', { name: 'PayNow' }));
     expect(screen.getByLabelText('PayNow number')).toHaveAccessibleDescription(
-      /bottom of each person.s card/i,
+      /open a person.s card/i,
     );
     expect(screen.queryByText(/Enter the bill payer.s number/)).toBeNull();
   });

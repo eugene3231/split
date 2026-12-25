@@ -1,6 +1,6 @@
 # Receipt entry
 
-The Receipt step is where a user records what was on the bill: items and prices, charges such as service charge and GST, the receipt's currency, and the printed total to check against. Items can be typed by hand or read from a photo by Gemini.
+The Receipt step is the first screen. It is where a user records what was on the bill: items and prices, charges such as service charge and GST, the receipt's currency, and the printed total to check against. Items can be typed by hand or read from a photo by Gemini.
 
 ## Sub-features
 
@@ -12,17 +12,18 @@ The Receipt step is where a user records what was on the bill: items and prices,
 - `receipt-scan` uploads a photo and fills items and charges from Gemini. **Proven by `receipt-scan`.**
 - `receipt-scan-next-step` makes scanning the one solid action on the card once a photo is there. Without a key that button reads `Add Gemini key to scan` and opens the key dialog. After a successful scan it drops to an outlined `Scan again`. **Proven by `scan-next-step`.**
 - `receipt-scan-replace` asks `Replace this receipt's items?` before a scan over anything it would replace: a named, priced or discounted item, a printed total, rounding, a changed charge, or an earlier scan. An untouched receipt scans straight away. **Proven by `confirm-scan-replace`.**
+- `receipt-try-sample` loads Lunch for 3 from a link shown only on a blank split with no saved groups. **Proven by `try-sample`.**
 
 ## How to get to it (user POV)
 
-- From People with at least one person, choose the bottom-bar continue button.
-- From any step, choose `Step 2: Receipt` in the step nav.
+- Open the app. A new split starts here, titled "What's on the bill?".
+- From any step, choose `Step 1: Receipt` in the step nav.
 
 ## Driving it with verify.mjs
 
 Preconditions:
 
-- At least one person exists (add them on People, or load a test split).
+- None. A fresh run opens here.
 
 - **Type items.** A new receipt starts with one blank row. Fill it with `page.getByPlaceholder('Item name').last().fill('Laksa')` and `page.getByRole('textbox', { name: 'Price' }).last().fill('12.00')`. Add the next row with `page.getByTestId('receipt-add-item-btn').click()`. The Items count beside the heading goes up and the totals panel updates.
 - **Charges.** Each charge is a `switch` named after it (for example `Service Charge`, or `Bill discount`). Its value field is named `<label> percent` or `<label> amount`, and `<label> as an amount` and `<label> as a percent` flip the mode. With `Tip` on, `getByRole('radio', { name: '20%' })` and the other presets sit under its field. The tip is left out of `Receipt total` in the panel and the bottom bar.
@@ -35,7 +36,8 @@ Preconditions:
 
 ## Gotchas
 
-- New receipts start with Service Charge 10% and GST 9% switched on. $15.00 of items totals $17.99, not $15.00.
+- While the only receipt is blank, the page has just the scan card, one item row and the sample link. The receipt tabs, `Add receipt` and the charges appear once something is typed or scanned.
+- New receipts start with Service Charge and GST switched off, so $15.00 of items totals $15.00. Switching one on fills in 10% or 9%.
 - `Add key` is on the scan card only while the receipt has no photo and opened with no priced items. With a photo, `scan-receipt-btn` opens the dialog instead.
 - On a touch screen `+ Discount` shows once its row has been used. Focus the item's name or price first.
 - On the phone viewport `locator.click()` sends mouse events, not a touch. Use `locator.tap()` to press as a finger does; `receipt-tabs` picks by `navigator.maxTouchPoints`.
