@@ -1,6 +1,13 @@
 # Supabase Setup
 
-Groups sync through Supabase. Until the two env vars below are set, the app uses a fake server kept in `localStorage`, so everything works on one machine: open two browser tabs to act as two phones. The design is in [GROUP-LEDGER.md](GROUP-LEDGER.md).
+Groups sync through Supabase. The two env vars below also turn groups on. `groupsEnabled()` in `src/features/group-ledger/config.ts` is the one check:
+
+| Build                     | Without the env vars                                   | With both set                   |
+| ------------------------- | ------------------------------------------------------ | ------------------------------- |
+| Production (`pnpm build`) | No groups. Every address opens the quick split wizard. | Groups, synced through Supabase |
+| Dev server (`pnpm dev`)   | Groups on a fake server kept in `localStorage`         | Groups, synced through Supabase |
+
+On the fake server everything works on one machine: open two browser tabs to act as two phones. The design is in [GROUP-LEDGER.md](GROUP-LEDGER.md).
 
 ## 1. Create the project
 
@@ -42,7 +49,7 @@ VITE_SUPABASE_URL=https://<ref>.supabase.co
 VITE_SUPABASE_ANON_KEY=<anon public key>
 ```
 
-On the host (Netlify or similar), add the same two variables to the build environment and redeploy. The anon key is meant to be public; row level security is what protects the data.
+On the host (Netlify or similar), add the same two variables to the build environment and redeploy. That deploy is the one that turns groups on: `/` becomes the home screen, and the wizard moves to `/split` with its draft kept. To turn groups off again, remove the variables and redeploy; groups stay on the server and on each phone. The anon key is meant to be public; row level security is what protects the data.
 
 ## 5. Check it
 

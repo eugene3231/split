@@ -37,4 +37,5 @@ This directory is the maintained source for verifying what a Split user can do. 
 - [Receipt entry](./receipt-entry.md) covers typing items, charges, currency, and scanning with Gemini.
 - [Assign items](./assign-items.md) covers By person and By item assignment, shares, and splitting leftovers.
 - [Summary and export](./summary-export.md) covers the per-person cards, the overview, copying text, saving the image, and PayNow.
+- [Groups](./groups.md) covers making and joining a group, expenses from two phones, offline changes, and settling up.
 - [Workspace menu and persistence](./workspace-menu.md) covers test splits, file import and export, and surviving a reload.

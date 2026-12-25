@@ -2,7 +2,7 @@
 
 A group is a running tab between friends ("Japan 2026", "Friday lunch"). Anyone in it adds what they paid from their own phone, offline or not, and everyone sees who owes whom. Joining takes a link and a name, with no account. Signing in with an email is optional and keeps your groups if you change phones. Product spec: issue #200, with #136 (several payers, settle up) and step 1 of #138 (installable app).
 
-All of it lives in `src/features/group-ledger/`. The server is Supabase; without its env vars the app runs on a fake server kept in `localStorage`, so every flow works locally. Setup: [SUPABASE.md](SUPABASE.md).
+All of it lives in `src/features/group-ledger/`. The server is Supabase. Without its env vars the dev server runs groups on a fake server kept in `localStorage`, so every flow works locally, and a production build leaves groups out. Setup: [SUPABASE.md](SUPABASE.md).
 
 ## The data
 
@@ -83,6 +83,7 @@ A change to one of these files runs its check, as its skill says, before it ship
 src/shared/routing/            Route union, parseRoute, href, navigate, useRoute
 src/shared/logic/core/allocation.ts   allocate, allocateCents (moved from split-workspace: both features use it)
 src/features/group-ledger/
+  config.ts                    supabaseConfig, and groupsEnabled: whether the app offers groups
   domain/types.ts              the data above
   logic/                       pure: ids, codec (zod), fold, post, balances, settleUp, duplicates
   backend/                     port.ts, fake (memory + localStorage servers), supabase adapter, createBackend
@@ -97,6 +98,8 @@ supabase/migrations/           the schema, RLS and functions
 Dependencies run one way: `group-ledger` imports `split-workspace` and `payments` through their barrels. `split-workspace` does not know groups exist. Its workspace store is scoped by a provider, so a receipt edited inside a group has its own draft key and never touches the quick split's draft.
 
 ## Routes
+
+These exist only while groups are on (`groupsEnabled()` in `config.ts`). Otherwise `App.tsx` shows the wizard at every address and never loads `GroupsApp.tsx`.
 
 | Route                    | Shows                                                     |
 | ------------------------ | --------------------------------------------------------- |
@@ -115,6 +118,13 @@ Routing is a typed `Route` union with an exhaustive switch, about 80 lines. A ro
 ## Offline
 
 The app is installable (manifest, icons, a service worker that precaches the shell, fonts bundled). Each group's log is in `localStorage`, so a group opens, and takes new expenses, with no signal. Pending changes sync when the phone is back online, when the tab becomes visible, and on a backoff timer.
+
+A new version of the app installs in the background (`src/serviceWorker.ts`) and takes over in one of two ways:
+
+- **At launch.** When a version was already waiting as the page loaded, the page switches to it at once.
+- **While open.** The page reloads the next time it is hidden, unless a screen holds unsaved work (`useHoldAppUpdate`): the expense and payment forms, a group receipt, and in the quick split the receipt step or a picked photo.
+
+When one tab lets the update in, the others follow the second rule rather than reloading at once.
 
 ## Decisions and alternatives
 
@@ -135,4 +145,6 @@ Four designs were sketched in parallel and cross-judged. All four chose an op lo
 - iOS Safari may clear storage for a site that is not installed and not opened for seven days. Pending changes on such a phone would be lost; installed apps are exempt.
 - A sync run in which the session changes twice (signed in, then out, in another tab) can end as "link stopped working" until the next poke, focus or reconnect (identity model, `LinkKeepsWorking`).
 - Carrying names across a sign-in has three narrow races the identity model finds (`formal/identity/known-findings.txt`): a name picked in another tab while the code is being checked stays with the old user; a name the account picks on another phone within one network round trip of the sign-in can be swapped for the carried one; and a restore after a wrong code that reaches the server late is not carried on the next try. Each needs two things to happen in the same second; the person can pick their name again. The first is tracked in [#208](https://github.com/eugene3231/split/issues/208).
+- A member can post any amount or exchange rate the codec accepts. Numbers large enough to overflow show as `NaN` in that group's balances until someone removes the entry; no other group is affected.
+- The server caps the size of one change (64 KB), not how many a member can post.
 - The invite link can't be rotated yet. The schema stores a hash per group, so a "Reset link" is one function away.
