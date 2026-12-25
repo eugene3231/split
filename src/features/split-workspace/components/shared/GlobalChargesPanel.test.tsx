@@ -279,5 +279,7 @@ describe('tip', () => {
     renderMeal(2, { tip: percentCharge('20'), receiptTotalInput: '10.00' });
 
     expect(screen.getByText('Totals match!')).toBeInTheDocument();
+    expect(screen.getByText('Receipt total').parentElement).toHaveTextContent('$10.00');
+    expect(screen.getByText('$12.00')).toBeInTheDocument();
   });
 });

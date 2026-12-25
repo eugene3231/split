@@ -992,6 +992,20 @@ describe('ReceiptSplitterPage integration', () => {
 
       expect(screen.getByTestId('wizard-status')).toHaveTextContent('Receipt total$10.40');
     });
+
+    it('leaves the tip out of the receipt total', async () => {
+      seedDraft({
+        receipts: [makeReceipt({ id: 'r1', receiptTotalInput: '10.00' })],
+      });
+      render(<ReceiptSplitterPage />);
+      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
+      clickContinue();
+
+      fireEvent.click(screen.getByRole('switch', { name: 'Tip' }));
+
+      expect(screen.getByText('$11.80')).toBeInTheDocument();
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent('Receipt total$10.00');
+    });
   });
 
   describe('GeminiApiKeyModal', () => {

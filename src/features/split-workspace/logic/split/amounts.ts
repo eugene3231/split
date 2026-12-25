@@ -24,6 +24,11 @@ export function signedCharge(kind: ChargeKind, cents: number): number {
   return CHARGE_SIGN[kind] === 'minus' ? -cents : cents;
 }
 
+/** What a receipt itself comes to. The tip goes on top of its printed total. */
+export function totalBeforeTip({ totalCents, chargeCents }: Amounts): number {
+  return totalCents - chargeCents.tip;
+}
+
 export function sumAmounts(amounts: Amounts[]): Amounts {
   const sum = (pick: (entry: Amounts) => number) =>
     amounts.reduce((total, entry) => total + pick(entry), 0);

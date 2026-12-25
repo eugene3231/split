@@ -25,7 +25,7 @@ Preconditions:
 - At least one person exists (add them on People, or load a test split).
 
 - **Type items.** A new receipt starts with one blank row. Fill it with `page.getByPlaceholder('Item name').last().fill('Laksa')` and `page.getByRole('textbox', { name: 'Price' }).last().fill('12.00')`. Add the next row with `page.getByTestId('receipt-add-item-btn').click()`. The Items count beside the heading goes up and the totals panel updates.
-- **Charges.** Each charge is a `switch` named after it (for example `Service Charge`, or `Bill discount`). Its value field is named `<label> percent` or `<label> amount`, and `<label> as an amount` and `<label> as a percent` flip the mode.
+- **Charges.** Each charge is a `switch` named after it (for example `Service Charge`, or `Bill discount`). Its value field is named `<label> percent` or `<label> amount`, and `<label> as an amount` and `<label> as a percent` flip the mode. With `Tip` on, `getByRole('radio', { name: '20%' })` and the other presets sit under its field. The tip is left out of `Receipt total` in the panel and the bottom bar.
 - **Currency.** Run `page.getByRole('combobox', { name: 'Receipt currency' }).selectOption('IDR')` (a native `select`). Prices re-render with that currency's symbol.
 - **Printed total.** Run `page.getByTestId('receipt-total-input').fill('20.00')`. A reconciliation notice appears when it differs from the computed total, and the bottom bar shows `Mismatch` with the gap.
 - **Another receipt.** Run `page.getByRole('button', { name: 'Add receipt' }).click()` (`receipt-add-receipt-btn`). A new tab appears in the `Receipts` tab list and opens.

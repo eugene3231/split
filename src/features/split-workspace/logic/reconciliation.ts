@@ -1,5 +1,6 @@
 import type { Amounts, ChargeState, Person, Receipt } from '@shared/types';
 import { parseCurrencyToCents, parseNumber } from '@shared/logic/core/money';
+import { totalBeforeTip } from '@features/split-workspace/logic/split/amounts';
 import { resolveReceiptCharges } from '@features/split-workspace/logic/split/charges';
 import { computeSplit, type ReceiptPricing } from '@features/split-workspace/logic/split/split';
 import { splitUnassignedItemsEqually } from '@features/split-workspace/logic/assignmentInteraction';
@@ -35,8 +36,7 @@ export function resolveReconciliation(
   if (receiptTotalCents === null) return { cents: null, fix: null };
 
   const totals = computeReceiptTotals(receipt, people);
-  // The printed total is the bill the tip is added to, so the tip is not part of the check.
-  const cents = receiptTotalCents - (totals.totalCents - totals.chargeCents.tip);
+  const cents = receiptTotalCents - totalBeforeTip(totals);
   if (cents === 0) return { cents, fix: null };
   if (cents > 0) {
     return {
