@@ -2,6 +2,7 @@ export { Workspace } from './components/Workspace';
 export { GeminiApiKeyModal } from './components/GeminiApiKeyModal';
 export { ReceiptEditor, type SavedReceipt } from './components/ReceiptEditor';
 export { discardReceiptDraft } from './logic/persistence';
+export { defaultTipState } from './constants';
 export { computeSplit, type ReceiptPricing } from './logic/split/split';
 export { resolveDiscountedAmountCents } from './logic/split/pricing';
 export { isItemAssigned } from './logic/assignment';

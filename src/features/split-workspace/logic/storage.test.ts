@@ -6,6 +6,7 @@ import {
   SESSION_STORAGE_GEMINI_API_KEY,
   defaultDiscountState,
   defaultGstState,
+  defaultTipState,
   defaultServiceChargeState,
 } from '@features/split-workspace/constants';
 import {
@@ -64,6 +65,7 @@ describe('draft storage', () => {
             discount: defaultDiscountState,
             serviceCharge: defaultServiceChargeState,
             gst: defaultGstState,
+            tip: defaultTipState,
             receiptTotalInput: '1.00',
             roundingInput: '',
           },
@@ -95,6 +97,7 @@ describe('draft storage', () => {
             discount: defaultDiscountState,
             serviceCharge: defaultServiceChargeState,
             gst: defaultGstState,
+            tip: defaultTipState,
             receiptTotalInput: '',
             roundingInput: '',
           },
@@ -122,7 +125,7 @@ describe('draft storage', () => {
             serviceCharge: defaultServiceChargeState,
             gst: defaultGstState,
             receiptTotalInput: '',
-            // no `roundingInput`, `currency` or `exchangeRateOverride` fields
+            // no `tip`, `roundingInput`, `currency` or `exchangeRateOverride` fields
           },
         ],
         activeReceiptId: 'r1',
@@ -150,6 +153,7 @@ describe('draft storage', () => {
             discount: defaultDiscountState,
             serviceCharge: defaultServiceChargeState,
             gst: defaultGstState,
+            tip: defaultTipState,
             receiptTotalInput: '',
             roundingInput: '0.40',
             currency: 'THB',
@@ -196,6 +200,7 @@ describe('draft storage', () => {
             discount: defaultDiscountState,
             serviceCharge: defaultServiceChargeState,
             gst: defaultGstState,
+            tip: defaultTipState,
             receiptTotalInput: '',
             roundingInput: '',
             currency: 'USD',
@@ -283,6 +288,7 @@ const receipt1: Receipt = {
   discount: defaultDiscountState,
   serviceCharge: defaultServiceChargeState,
   gst: defaultGstState,
+  tip: defaultTipState,
   receiptTotalInput: '8.00',
   roundingInput: '',
   currency: 'SGD',
@@ -293,6 +299,7 @@ const minimalDraftState: WorkspaceState = {
   people: [{ id: 'p1', name: 'Alice' }],
   receipts: [receipt1],
   activeReceiptId: 'r1',
+  payerId: null,
   payerMobile: '',
 };
 
@@ -346,6 +353,13 @@ describe('importDraftFromJson', () => {
     expect(imported?.receipts[0].receiptTotalInput).toBe('8.00');
   });
 
+  it('has no payer when the saved one is missing, unreadable or not in the split', () => {
+    const draft = JSON.parse(exportDraftToJson(minimalDraftState));
+    for (const payerId of [undefined, 42, 'someone-else']) {
+      expect(importDraftFromJson(JSON.stringify({ ...draft, payerId }))?.payerId).toBeNull();
+    }
+  });
+
   it('normalizes non-array people to empty list', () => {
     const json = JSON.stringify({
       version: 2,
@@ -358,6 +372,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },
@@ -381,6 +396,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },
@@ -404,6 +420,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },
@@ -439,6 +456,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },
@@ -469,6 +487,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },
@@ -505,6 +524,31 @@ describe('importDraftFromJson', () => {
     expect(imported?.receipts[0].gst).toEqual(defaultGstState);
   });
 
+  it.each([
+    ['switches the charges off on a receipt saved blank', '', false],
+    ['keeps the charges of a receipt with something on it', 'Laksa', true],
+  ])('%s', (_, itemName, enabled) => {
+    const draft = {
+      version: 3,
+      people: [],
+      receipts: [
+        {
+          id: 'r1',
+          name: 'R1',
+          items: [{ id: 'i1', name: itemName, amountInput: '', discountPercentInput: '' }],
+          serviceCharge: { ...defaultServiceChargeState, enabled: true },
+          gst: { ...defaultGstState, enabled: true },
+        },
+      ],
+    };
+    window.localStorage.setItem(LOCAL_STORAGE_DRAFT_KEY, JSON.stringify(draft));
+
+    const receipt = loadPersistedDraft(LOCAL_STORAGE_DRAFT_KEY)?.receipts[0];
+
+    expect(receipt?.serviceCharge).toEqual({ ...defaultServiceChargeState, enabled });
+    expect(receipt?.gst).toEqual({ ...defaultGstState, enabled });
+  });
+
   it('shares an item between everyone when its assignment cannot be read', () => {
     const json = JSON.stringify({
       version: 2,
@@ -525,6 +569,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },
@@ -585,6 +630,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },
@@ -624,6 +670,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },
@@ -662,6 +709,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },
@@ -702,6 +750,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },
@@ -738,6 +787,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },
@@ -776,6 +826,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },
@@ -815,6 +866,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },
@@ -854,6 +906,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },
@@ -877,6 +930,7 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
           roundingInput: '',
         },

@@ -19,7 +19,6 @@ import { getContinueLabel } from '@features/split-workspace/logic/wizardSteps';
 import { isStepValid } from '@features/split-workspace/logic/wizardValidation';
 import {
   resolveActivePersonId,
-  countItemsLeft,
   listItemsLeft,
   resolveClaimContinue,
   resolvePreviousPersonId,
@@ -59,27 +58,25 @@ export function useWizard(
   const resolvedStep = resolveWizardStep(activeStepState, items, allReceiptItems, people);
   const activeStep = steps.includes(resolvedStep) ? resolvedStep : steps[0];
   const activePersonId = resolveActivePersonId(activePersonIdState, people);
-  const claimContinue = resolveClaimContinue(
-    assignMode,
-    people,
-    activePersonId,
-    countItemsLeft(receipts, people),
-  );
+  const claimContinue = resolveClaimContinue(assignMode, receipts, people, activePersonId);
 
   useEffect(() => {
     saveWizardState(wizardKey, { step: activeStep, activePersonId, assignMode });
   }, [wizardKey, activeStep, activePersonId, assignMode]);
 
   const canContinue = activeStep === 'items' || isStepValid(activeStep, { items, people });
-  const continueLabel = getContinueLabel(activeStep, claimContinue.label);
+  const continueLabel = getContinueLabel(activeStep, {
+    hasPeople: people.length > 0,
+    claimLabel: claimContinue.label,
+  });
 
-  const canReachReceipt = isStepValid('people', { items, people });
-  const canReachItems = canReachReceipt && isStepValid('receipt', { items, people });
+  const canReachPeople = isStepValid('receipt', { items, people });
+  const canReachItems = canReachPeople && isStepValid('people', { items, people });
   const canReachFinal = canReachItems && allItemsAssigned;
 
   const stepReachability: Record<WizardStep, boolean> = {
-    people: steps.includes('people'),
-    receipt: canReachReceipt,
+    receipt: true,
+    people: canReachPeople,
     items: canReachItems,
     final: canReachFinal,
   };
@@ -92,38 +89,23 @@ export function useWizard(
   const handleStepSelect = (targetStep: WizardStep) => {
     if (!stepReachability[targetStep]) return;
 
-    if (targetStep === 'people') {
+    if (targetStep === 'items') startClaiming();
+    else setActiveStep(targetStep);
+  };
+
+  const handleNext = () => {
+    if (!canContinue || activeStep === 'final') return;
+
+    // Someone adding another receipt has listed everyone already.
+    if (activeStep === 'receipt' && people.length === 0) {
       setActiveStep('people');
       return;
     }
 
-    if (targetStep === 'receipt') {
-      setActiveStep('receipt');
-      return;
-    }
-
-    if (targetStep === 'items') {
+    if (activeStep !== 'items') {
       startClaiming();
       return;
     }
-
-    setActiveStep('final');
-  };
-
-  const handleNext = () => {
-    if (activeStep === 'people') {
-      if (!isStepValid('people', { items, people })) return;
-      setActiveStep('receipt');
-      return;
-    }
-
-    if (activeStep === 'receipt') {
-      if (!isStepValid('receipt', { items, people })) return;
-      startClaiming();
-      return;
-    }
-
-    if (activeStep !== 'items') return;
 
     if (claimContinue.kind === 'next-person') {
       setActivePersonId(claimContinue.personId);
@@ -145,22 +127,14 @@ export function useWizard(
   const cancelSplitLeftovers = () => setConfirmingLeftovers(false);
 
   const handleBack = () => {
-    if (activeStep === 'final') {
-      setActiveStep('items');
-      return;
+    if (activeStep === 'items' && assignMode === 'person') {
+      const previousPersonId = resolvePreviousPersonId(people, activePersonId);
+      if (previousPersonId) {
+        setActivePersonId(previousPersonId);
+        return;
+      }
     }
-
-    if (activeStep === 'items') {
-      const previousPersonId =
-        assignMode === 'person' ? resolvePreviousPersonId(people, activePersonId) : null;
-      if (previousPersonId) setActivePersonId(previousPersonId);
-      else setActiveStep('receipt');
-      return;
-    }
-
-    if (activeStep === 'receipt' && steps.includes('people')) {
-      setActiveStep('people');
-    }
+    setActiveStep(steps[Math.max(0, steps.indexOf(activeStep) - 1)]);
   };
 
   const handleAddReceipt = () => {
@@ -182,7 +156,7 @@ export function useWizard(
 
   const handleResetSplit = () => {
     resetSplit();
-    restartWizard('people');
+    restartWizard('receipt');
   };
 
   // Lands on Items so the loaded splits are visible; resolveWizardStep falls back

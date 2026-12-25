@@ -563,6 +563,7 @@ describe('a group', () => {
       people: [ben, cat].map(({ id, name }) => ({ id, name })),
       receipts: [receipt],
       activeReceiptId: receipt.id,
+      payerId: null,
       payerMobile: '',
       savedAt: '2026-11-20T00:00:00.000Z',
     });

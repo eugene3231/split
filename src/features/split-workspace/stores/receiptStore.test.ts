@@ -3,6 +3,7 @@ import { DEFAULT_GEMINI_MODEL } from '@features/receipt-scanner/constants';
 import {
   defaultDiscountState,
   defaultGstState,
+  defaultTipState,
   defaultServiceChargeState,
   LOCAL_STORAGE_DRAFT_KEY,
   LOCAL_STORAGE_OCR_SETTINGS_KEY,
@@ -406,6 +407,57 @@ describe('receipt management', () => {
   });
 });
 
+describe('who paid', () => {
+  function seedPayers() {
+    const store = quickSplitStore.getState();
+    store.addPeople(['Alice', 'Bob']);
+    store.setPayerMobile('91234567');
+    return quickSplitStore.getState().people;
+  }
+
+  it('keeps a PayNow number typed before the payer was chosen', () => {
+    const [alice] = seedPayers();
+    quickSplitStore.getState().setPayer(alice.id);
+    expect(quickSplitStore.getState()).toMatchObject({
+      payerId: alice.id,
+      payerMobile: '91234567',
+    });
+  });
+
+  it("drops the first payer's PayNow number when someone else paid", () => {
+    const [alice, bob] = seedPayers();
+    quickSplitStore.getState().setPayer(alice.id);
+    quickSplitStore.getState().setPayer(bob.id);
+    expect(quickSplitStore.getState()).toMatchObject({ payerId: bob.id, payerMobile: '' });
+  });
+
+  it('forgets the payer and their number when they leave the split', () => {
+    const [alice, bob] = seedPayers();
+    quickSplitStore.getState().setPayer(alice.id);
+    quickSplitStore.getState().removePerson(bob.id);
+    expect(quickSplitStore.getState()).toMatchObject({
+      payerId: alice.id,
+      payerMobile: '91234567',
+    });
+
+    quickSplitStore.getState().removePerson(alice.id);
+    expect(quickSplitStore.getState()).toMatchObject({ payerId: null, payerMobile: '' });
+  });
+
+  it('forgets the payer when everyone is removed', () => {
+    const [alice] = seedPayers();
+    quickSplitStore.getState().setPayer(alice.id);
+    quickSplitStore.getState().removeAllPeople();
+    expect(quickSplitStore.getState()).toMatchObject({ payerId: null, payerMobile: '' });
+  });
+
+  it('is still known after a reload', () => {
+    const [alice] = seedPayers();
+    quickSplitStore.getState().setPayer(alice.id);
+    expect(loadSavedWorkspace(LOCAL_STORAGE_DRAFT_KEY)?.payerId).toBe(alice.id);
+  });
+});
+
 describe('receipt scan commits', () => {
   it('commits extraction once and rejects another result captured from the same receipt', () => {
     const captured = quickSplitStore.getState();
@@ -628,6 +680,7 @@ describe('receiptStore additional coverage', () => {
         discount: { ...defaultDiscountState },
         serviceCharge: { ...defaultServiceChargeState },
         gst: { ...defaultGstState },
+        tip: { ...defaultTipState },
         receiptTotalInput: '',
         roundingInput: '',
         currency: 'SGD',
@@ -648,6 +701,7 @@ describe('receiptStore additional coverage', () => {
         discount: { ...defaultDiscountState },
         serviceCharge: { ...defaultServiceChargeState },
         gst: { ...defaultGstState },
+        tip: { ...defaultTipState },
         receiptTotalInput: '',
         roundingInput: '',
         currency: 'SGD',
@@ -781,7 +835,13 @@ describe('workspaces under their own keys', () => {
     const store = createWorkspaceStore({
       draftKey: 'test:draft',
       wizardKey: 'test:wizard',
-      initial: { people: [alice], receipts: [receipt], activeReceiptId: 'r1', payerMobile: '' },
+      initial: {
+        people: [alice],
+        receipts: [receipt],
+        activeReceiptId: 'r1',
+        payerId: null,
+        payerMobile: '',
+      },
     });
 
     expect(store.getState().receipts.map((candidate) => candidate.name)).toEqual(['Dinner']);
@@ -799,6 +859,7 @@ describe('workspaces under their own keys', () => {
         people: [],
         receipts: [makeReceipt({ id: 'r1', name: 'Initial' })],
         activeReceiptId: 'r1',
+        payerId: null,
         payerMobile: '',
       },
     });
@@ -818,6 +879,7 @@ describe('workspaces under their own keys', () => {
         people: [alice, bob],
         receipts: [receipt],
         activeReceiptId: 'r1',
+        payerId: null,
         payerMobile: '',
       },
     })

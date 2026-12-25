@@ -60,14 +60,14 @@ describe('loadWizardState', () => {
     });
   });
 
-  it('defaults an unknown step to "people" and an unknown mode to by person', () => {
+  it('defaults an unknown step to "receipt" and an unknown mode to by person', () => {
     window.localStorage.setItem(
       LOCAL_STORAGE_WIZARD_STATE_KEY,
       JSON.stringify({ version: 1, step: 'unknown', activePersonId: 7, assignMode: 'sideways' }),
     );
     expect(loadWizardState(LOCAL_STORAGE_WIZARD_STATE_KEY)).toEqual({
       version: 1,
-      step: 'people',
+      step: 'receipt',
       activePersonId: '',
       assignMode: 'person',
     });

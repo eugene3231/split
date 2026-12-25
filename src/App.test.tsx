@@ -12,6 +12,11 @@ function open(path: string) {
   return render(<App />);
 }
 
+function startDraft() {
+  const { activeReceiptId, updateItems } = quickSplitStore.getState();
+  updateItems(activeReceiptId, ([item]) => [{ ...item, name: 'Laksa' }]);
+}
+
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
@@ -38,11 +43,11 @@ describe('a production build without Supabase', () => {
   it.each(['/', '/split', '/join#abc', '/g/g1', '/g/g1/settle'])(
     'opens the wizard at %s, with the draft it was left with and nothing about groups',
     (path) => {
-      quickSplitStore.getState().addPeople(['Alice']);
+      startDraft();
       open(path);
 
       expect(screen.getByTestId('workspace')).toBeInTheDocument();
-      expect(screen.getByText('Alice')).toBeInTheDocument();
+      expect(screen.getByDisplayValue('Laksa')).toBeInTheDocument();
       expect(screen.queryByText(/group/i)).not.toBeInTheDocument();
       expect(screen.queryByRole('switch', { name: 'Online' })).not.toBeInTheDocument();
       expect(window.sessionStorage).toHaveLength(0);
@@ -52,14 +57,14 @@ describe('a production build without Supabase', () => {
 
 describe('with groups on', () => {
   it('opens home, and its quick split link opens the wizard where it was left', async () => {
-    quickSplitStore.getState().addPeople(['Alice']);
+    startDraft();
     open('/');
 
     fireEvent.click(await screen.findByRole('link', { name: 'Continue' }));
 
     expect(window.location.pathname).toBe('/split');
     expect(screen.getByTestId('workspace')).toBeInTheDocument();
-    expect(screen.getByText('Alice')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Laksa')).toBeInTheDocument();
   });
 
   it('routes a group address to its screen, and home again', async () => {

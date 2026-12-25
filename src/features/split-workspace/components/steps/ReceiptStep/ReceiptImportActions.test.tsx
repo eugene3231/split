@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReceiptImportActions } from './ReceiptImportActions';
 
 let storeMock: Record<string, unknown>;
@@ -311,5 +311,63 @@ describe('ReceiptImportActions – Fullscreen modal (F002)', () => {
     expect(screen.getByRole('dialog', { name: 'Receipt image preview' })).toContainElement(
       screen.getByAltText('Receipt fullscreen'),
     );
+  });
+});
+
+describe('ReceiptImportActions – scanning without a key', () => {
+  const openKeyModal = geminiStoreMock.setShowApiKeyModal as ReturnType<typeof vi.fn>;
+  const photo = new File(['img'], 'r.jpg', { type: 'image/jpeg' });
+
+  function renderCard({ key = '', apiUrl = '', file = null as File | null }) {
+    geminiStoreMock.geminiApiKeyInput = key;
+    vi.stubEnv('VITE_API_URL', apiUrl);
+    setStoreReceiptFile(file);
+    const props = makeProps();
+    render(<ReceiptImportActions {...props} />);
+    return props;
+  }
+
+  beforeEach(() => openKeyModal.mockClear());
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    geminiStoreMock.geminiApiKeyInput = 'test-key';
+  });
+
+  it('does not ask for a key before a photo is added when the server is configured', () => {
+    renderCard({ apiUrl: 'https://api.test' });
+
+    expect(screen.queryByRole('button', { name: 'Add key' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/free API key/)).not.toBeInTheDocument();
+  });
+
+  it('offers an optional own-key action when the server is configured', () => {
+    renderCard({ apiUrl: 'https://api.test', file: photo });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use your own key' }));
+
+    expect(openKeyModal).toHaveBeenCalledWith(true);
+  });
+
+  it('asks for a key instead of scanning with no key and no server', () => {
+    const props = renderCard({ file: photo });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Gemini key to scan' }));
+
+    expect(openKeyModal).toHaveBeenCalledWith(true);
+    expect(props.onScanReceipt).not.toHaveBeenCalled();
+  });
+
+  it('says a key is needed before a photo is added with no key and no server', () => {
+    renderCard({});
+
+    expect(screen.getByRole('button', { name: 'Add key' })).toBeInTheDocument();
+  });
+
+  it('shows the key as set when one is typed, server or not', () => {
+    renderCard({ key: 'typed', apiUrl: 'https://api.test', file: photo });
+
+    expect(screen.getByText(/Gemini API key set/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
   });
 });

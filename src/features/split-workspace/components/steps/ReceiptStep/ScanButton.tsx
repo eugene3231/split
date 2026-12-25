@@ -7,7 +7,7 @@ interface Props {
   onClick: () => void;
   isScanning: boolean;
   loadingMessage: string;
-  hasApiKey: boolean;
+  canScan: boolean;
   /** This photo has been read once, so reading it again is no longer the next step. */
   isScanned: boolean;
   className?: string;
@@ -18,7 +18,7 @@ export function ScanButton({
   onClick,
   isScanning,
   loadingMessage,
-  hasApiKey,
+  canScan,
   isScanned,
   className,
 }: Props) {
@@ -64,10 +64,10 @@ export function ScanButton({
         aria-hidden="true"
         className={cn('material-symbols-outlined text-xl', isScanned && 'max-sm:hidden!')}
       >
-        {hasApiKey ? 'document_scanner' : 'key'}
+        {canScan ? 'document_scanner' : 'key'}
       </span>
-      {!hasApiKey && 'Add Gemini key to scan'}
-      {hasApiKey && (isScanned ? 'Scan again' : 'Scan receipt')}
+      {!canScan && 'Add Gemini key to scan'}
+      {canScan && (isScanned ? 'Scan again' : 'Scan receipt')}
     </button>
   );
 }

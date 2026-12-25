@@ -131,7 +131,7 @@ export function WorkspaceMenu({ onLoadWorkspace, onResetSplit }: WorkspaceMenuPr
 
             <MenuSeparator />
             <DropdownMenu.Label className="px-3 pt-1 pb-1 text-xs font-bold tracking-widest text-on-surface-variant uppercase">
-              Test splits
+              Examples
             </DropdownMenu.Label>
             {PRESET_WORKSPACES.map((preset) => (
               <MenuItem

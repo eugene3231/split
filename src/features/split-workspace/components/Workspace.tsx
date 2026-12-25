@@ -8,6 +8,7 @@ import { withScrollToTop } from '@features/split-workspace/components/shared/scr
 import { PeopleStep } from '@features/split-workspace/components/steps/PeopleStep/PeopleStep';
 import { ReceiptStep } from '@features/split-workspace/components/steps/ReceiptStep/ReceiptStep';
 import { AssignStep } from '@features/split-workspace/components/steps/AssignStep/AssignStep';
+import { PayerSelect } from '@features/split-workspace/summary/PayerSelect';
 import { SummaryStep } from '@features/split-workspace/summary/SummaryStep';
 
 export function Workspace() {
@@ -25,9 +26,11 @@ export function Workspace() {
       finalActionRef={setFinalActionSlot}
       footer={<AppFooter />}
     >
-      {activeStep === 'people' && <PeopleStep onLoadWorkspace={loadWorkspace} />}
+      {activeStep === 'receipt' && (
+        <ReceiptStep onAddReceipt={wizard.handleAddReceipt} onLoadWorkspace={loadWorkspace} />
+      )}
 
-      {activeStep === 'receipt' && <ReceiptStep onAddReceipt={wizard.handleAddReceipt} />}
+      {activeStep === 'people' && <PeopleStep />}
 
       {activeStep === 'items' && (
         <AssignStep
@@ -42,7 +45,7 @@ export function Workspace() {
         <SummaryStep
           actionSlot={finalActionSlot}
           onAddReceipt={wizard.handleAddReceipt}
-          onResetSplit={resetSplit}
+          payerSelect={<PayerSelect />}
         />
       )}
     </WizardLayout>

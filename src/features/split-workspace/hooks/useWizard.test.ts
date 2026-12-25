@@ -10,6 +10,7 @@ import {
   LOCAL_STORAGE_WIZARD_STATE_KEY,
   defaultDiscountState,
   defaultGstState,
+  defaultTipState,
   defaultServiceChargeState,
 } from '@features/split-workspace/constants';
 import { resolveWizardStep } from '../logic/wizardState';
@@ -39,6 +40,7 @@ function makeReceipt(id: string, itemIds: string[]): Receipt {
     discount: { ...defaultDiscountState },
     serviceCharge: { ...defaultServiceChargeState },
     gst: { ...defaultGstState },
+    tip: { ...defaultTipState },
     receiptTotalInput: '',
     roundingInput: '',
     currency: 'SGD',
@@ -68,6 +70,25 @@ describe('useWizard', () => {
     );
   }
 
+  it('asks for people after the first receipt, then starts claiming', () => {
+    const items = [makeItem('i1')];
+    const { result, rerender } = renderHook(
+      ({ who }) => useWizard(items, who, [{ ...makeReceipt('r1', []), items }]),
+      { initialProps: { who: [] as Person[] } },
+    );
+    expect(result.current.activeStep).toBe('receipt');
+    expect(result.current.continueLabel).toBe('Add people');
+
+    act(() => result.current.handleNext());
+    expect(result.current.activeStep).toBe('people');
+    expect(result.current.canContinue).toBe(false);
+
+    rerender({ who: people });
+    act(() => result.current.handleNext());
+    expect(result.current.activeStep).toBe('items');
+    expect(result.current.activePersonId).toBe('p1');
+  });
+
   it('starts claiming with the first person when entering from the receipt step', () => {
     saveWizardState(LOCAL_STORAGE_WIZARD_STATE_KEY, {
       step: 'receipt',
@@ -80,17 +101,16 @@ describe('useWizard', () => {
 
     expect(result.current.activeStep).toBe('items');
     expect(result.current.activePersonId).toBe('p1');
-    expect(result.current.continueLabel).toBe('Next: Bob');
+    expect(result.current.continueLabel).toBe('See summary');
   });
 
-  it('leaves the key dialog closed on the way to a receipt, even with no key', () => {
+  it('leaves the key dialog closed on a new receipt, even with no key', () => {
     useGeminiStore.setState({ geminiApiKeyInput: '' });
     const { result } = renderWizard([makeReceipt('r1', ['i1'])]);
 
-    act(() => result.current.handleNext());
-    expect(result.current.activeStep).toBe('receipt');
     act(() => result.current.handleAddReceipt());
 
+    expect(result.current.activeStep).toBe('receipt');
     expect(useGeminiStore.getState().showApiKeyModal).toBe(false);
   });
 
@@ -100,7 +120,9 @@ describe('useWizard', () => {
       activePersonId: 'p1',
       assignMode: 'person',
     });
-    const { result } = renderWizard([makeReceipt('r1', ['i1']), makeReceipt('r2', ['i2'])]);
+    const receipts = [makeReceipt('r1', ['i1']), makeReceipt('r2', ['i2'])];
+    for (const receipt of receipts) receipt.items[0].assignment = equalShares(['p1']);
+    const { result } = renderWizard(receipts);
 
     act(() => result.current.handleNext());
     expect(result.current.activePersonId).toBe('p2');
@@ -200,7 +222,7 @@ describe('useWizard', () => {
     });
   });
 
-  it('goes back from the summary to the last person, through each person, then to the receipt', () => {
+  it('goes back from the summary to the last person, through each person, then people and the receipt', () => {
     saveWizardState(LOCAL_STORAGE_WIZARD_STATE_KEY, {
       step: 'final',
       activePersonId: 'p2',
@@ -217,10 +239,13 @@ describe('useWizard', () => {
     expect(result.current.activePersonId).toBe('p1');
 
     act(() => result.current.handleBack());
+    expect(result.current.activeStep).toBe('people');
+
+    act(() => result.current.handleBack());
     expect(result.current.activeStep).toBe('receipt');
   });
 
-  it('assigns by item without stepping through people, and goes back to the receipt', () => {
+  it('assigns by item without stepping through each person, and goes back to people', () => {
     saveWizardState(LOCAL_STORAGE_WIZARD_STATE_KEY, {
       step: 'items',
       activePersonId: 'p2',
@@ -238,7 +263,7 @@ describe('useWizard', () => {
     expect(result.current.continueLabel).toBe('Split 1 left evenly');
 
     act(() => result.current.handleBack());
-    expect(result.current.activeStep).toBe('receipt');
+    expect(result.current.activeStep).toBe('people');
 
     act(() => result.current.handleNext());
     expect(result.current.activeStep).toBe('items');
@@ -386,10 +411,10 @@ describe('useWizard', () => {
     expect(state.activeReceiptId).toBe(state.receipts[0].id);
     expect(state.receipts[0].items[0].amountInput).toBe('');
     expect(state.receipts[0].currency).toBe('SGD');
-    expect(result.current.activeStep).toBe('people');
+    expect(result.current.activeStep).toBe('receipt');
     expect(loadWizardState(LOCAL_STORAGE_WIZARD_STATE_KEY)).toEqual({
       version: 1,
-      step: 'people',
+      step: 'receipt',
       activePersonId: '',
       assignMode: 'person',
     });
@@ -401,6 +426,14 @@ describe('useWizard', () => {
 });
 
 describe('resolveWizardStep', () => {
+  it.each([
+    ['a priced receipt but nobody listed', [makeItem('i1')], [], 'people'],
+    ['people but nothing on the receipt', [], people, 'receipt'],
+    ['neither', [], [], 'receipt'],
+  ] as const)('sends Items back to the first step missing something: %s', (_, items, who, step) => {
+    expect(resolveWizardStep('items', [...items], [...items], [...who])).toBe(step);
+  });
+
   it('evicts final when any receipt has an unassigned item, even if the active receipt is valid', () => {
     const receipts = [makeReceipt('r1', ['i1']), makeReceipt('r2', ['i2'])];
     receipts[1].items[0].assignment = NOBODY;

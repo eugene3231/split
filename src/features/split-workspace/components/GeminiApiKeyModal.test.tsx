@@ -10,6 +10,7 @@ describe('GeminiApiKeyModal', () => {
       geminiApiKeyInput: '',
       geminiModel: DEFAULT_GEMINI_MODEL,
       showApiKeyModal: true,
+      apiKeyRequest: null,
     });
   });
 
@@ -37,5 +38,26 @@ describe('GeminiApiKeyModal', () => {
       'href',
       'https://aistudio.google.com/app/api-keys',
     );
+  });
+
+  it('shows why a failed scan opened it, and answers with no key when closed', async () => {
+    const answer = useGeminiStore
+      .getState()
+      .askForApiKey("Split's shared scanner has reached today's limit.");
+    render(<GeminiApiKeyModal />);
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "Split's shared scanner has reached today's limit.",
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    await expect(answer).resolves.toBeNull();
+    expect(useGeminiStore.getState().apiKeyRequest).toBeNull();
+  });
+
+  it('shows no reason when opened by hand', () => {
+    render(<GeminiApiKeyModal />);
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

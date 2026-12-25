@@ -101,6 +101,7 @@ describe('ReceiptEditor', () => {
     expect(screen.getByTestId('wizard-step-nav-final')).toHaveAttribute('aria-current', 'step');
     expect(screen.getByTestId('save-to-group')).toBeInTheDocument();
     expect(screen.queryByTestId('summary-add-receipt-btn')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Paid by' })).not.toBeInTheDocument();
 
     const [receipt, split] = renderSave.mock.lastCall!;
     expect(receipt).not.toHaveProperty('receiptFile');

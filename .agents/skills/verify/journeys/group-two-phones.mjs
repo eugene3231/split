@@ -15,8 +15,7 @@ export default async function groupTwoPhones({ page: ana, step, shot, url, asser
   };
 
   await step('home offers to go on with the split already started', async () => {
-    await ana.getByTestId('people-input').fill('Zoe, Yan');
-    await ana.getByTestId('people-add-btn').click();
+    await ana.getByPlaceholder('Item name').fill('Laksa');
     await ana.goto(`${url}?phone=ana`);
     await ana.getByRole('link', { name: 'Continue' }).waitFor();
   });
@@ -106,7 +105,7 @@ export default async function groupTwoPhones({ page: ana, step, shot, url, asser
     await ana.getByRole('link', { name: /Japan 2026/ }).waitFor();
     await shot('home', ana);
     await ana.getByRole('link', { name: 'Continue' }).click();
-    await ana.getByTestId('people-list').getByText('Zoe').waitFor();
+    assert.equal(await ana.getByPlaceholder('Item name').inputValue(), 'Laksa');
   });
 
   assert.deepEqual(errors, [], 'no uncaught errors on the second phone');

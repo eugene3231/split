@@ -6,7 +6,7 @@ import { jsonStorage, removeStored } from '@shared/logic/jsonStorage';
 // person falls back to the first one.
 const wizardStateSchema = z.object({
   version: z.literal(1),
-  step: z.enum(WIZARD_STEPS).catch('people'),
+  step: z.enum(WIZARD_STEPS).catch('receipt'),
   activePersonId: z.string().catch(''),
   assignMode: z.enum(ASSIGN_MODES).catch('person'),
 });

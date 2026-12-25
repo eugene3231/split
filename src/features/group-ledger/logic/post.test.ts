@@ -54,6 +54,7 @@ function makeReceipt(overrides: Partial<StoredReceipt>): StoredReceipt {
     discount: noCharge,
     serviceCharge: noCharge,
     gst: noCharge,
+    tip: noCharge,
     receiptTotalInput: '',
     roundingInput: '',
     currency: 'SGD',
@@ -125,6 +126,18 @@ describe('postReceipt', () => {
     const entry = postReceipt(header, receipt, members);
 
     expect(entry?.owed).toEqual({ ana: 1430, ben: 330 });
+    expect(entry?.basis).toEqual({ kind: 'receipt', receipt });
+  });
+
+  it('adds the tip to what each member owes, and stores it with the receipt', () => {
+    const receipt = makeReceipt({
+      items: [makeItem('ramen', '10.00', { [ana]: 1 }), makeItem('gyoza', '6.00', { [ben]: 1 })],
+      tip: { ...noCharge, enabled: true, percentInput: '10' },
+    });
+
+    const entry = postReceipt(header, receipt, members);
+
+    expect(entry?.owed).toEqual({ ana: 1100, ben: 660 });
     expect(entry?.basis).toEqual({ kind: 'receipt', receipt });
   });
 
@@ -247,6 +260,7 @@ const assignedReceiptArb: fc.Arbitrary<StoredReceipt> = fc
     discount: chargeArb(100),
     serviceCharge: chargeArb(20),
     gst: chargeArb(10),
+    tip: chargeArb(25),
     roundingInput: fc.integer({ min: -9, max: 9 }).map((cents) => (cents / 100).toFixed(2)),
   })
   .map(({ items, ...charges }) =>

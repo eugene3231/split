@@ -138,6 +138,7 @@ function storedReceipt(receipt: StoredReceipt): StoredReceipt {
     discount: receipt.discount,
     serviceCharge: receipt.serviceCharge,
     gst: receipt.gst,
+    tip: receipt.tip,
     receiptTotalInput: receipt.receiptTotalInput,
     roundingInput: receipt.roundingInput,
     currency: receipt.currency,

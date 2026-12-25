@@ -27,14 +27,18 @@
     "formal:ledger:mutants": "node .agents/skills/ledger-model/scripts/mutants.mjs",
     "icons": "pwa-assets-generator",
     "formal:sync": "formal/sync/run.sh",
-    "formal:identity": "sh formal/identity/run.sh"
+    "formal:identity": "sh formal/identity/run.sh",
+    "build:server": "vite build -c vite.server.config.ts",
+    "start:server": "node dist/server/main.js"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/material-symbols-outlined": "^5.3.9",
+    "@hono/node-server": "^2.1.5",
     "@supabase/supabase-js": "^2.119.0",
     "clsx": "^2.1.1",
+    "hono": "^4.13.14",
     "qrcode": "^1.5.4",
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",

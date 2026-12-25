@@ -54,6 +54,7 @@ const receiptExpense: ExpenseEntry = {
       discount: charge,
       serviceCharge: charge,
       gst: charge,
+      tip: charge,
       receiptTotalInput: '20.00',
       roundingInput: '',
       currency: 'JPY',
@@ -113,7 +114,7 @@ function withAFieldAddedLater(payload: unknown, key = ''): unknown[] {
     );
   }
   return [
-    { ...payload, addedLater: 'tip' },
+    { ...payload, addedLater: 'a new charge' },
     ...Object.entries(payload).flatMap(([name, value]) =>
       withAFieldAddedLater(value, name).map((changed) => ({ ...payload, [name]: changed })),
     ),
@@ -133,6 +134,20 @@ describe('parseChange', () => {
 
   it.each(everyKind)('reads back a $kind change exactly as it was written', (change) => {
     expect(parseChange(JSON.parse(JSON.stringify(change)))).toEqual(change);
+  });
+
+  it('reads a receipt saved before tips as one with the tip off', () => {
+    const { basis } = receiptExpense;
+    if (basis.kind !== 'receipt') throw new Error('Expected a receipt');
+    const beforeTips = { ...basis, receipt: { ...basis.receipt, tip: undefined } };
+
+    expect(
+      parseChange({
+        kind: 'entry.put',
+        entry: { ...receiptExpense, basis: beforeTips },
+        base: null,
+      }),
+    ).toMatchObject({ entry: { basis: { receipt: { tip: { enabled: false } } } } });
   });
 
   it('reads a change a newer Split wrote as unreadable', () => {

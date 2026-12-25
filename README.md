@@ -18,8 +18,9 @@ Scan a receipt, assign items, and share the result via image or text — no acco
 - **Per-person breakdown** — view each person's total with a full item, taxes, and service charge breakdown
 - **Auto-save** — progress is saved to localStorage so nothing is lost on refresh
 - **Multi-currency** — each receipt can use a different currency, with live exchange rates and a toggle to view totals in SGD
-- **PayNow QR** — enter your PayNow mobile number and per-person QR codes are generated for instant payment (also embedded in exported images)
-- **Shareable summary** — export as an image or text summary to send to your group chat for easy bill collection
+- **Who paid** — choose the person who paid and every other card, the copied text and the image say who to pay
+- **PayNow QR** — enter the payer's PayNow mobile number and per-person QR codes are generated for instant payment (also embedded in exported images)
+- **Shareable summary** — share the summary image straight to your group chat, or save it or copy it as text
 
 ## Stack
 
@@ -27,6 +28,7 @@ Scan a receipt, assign items, and share the result via image or text — no acco
 - Zustand for state management
 - Tailwind CSS v4
 - Google Gemini API (`generateContent`) for receipt extraction
+- Hono and `node:sqlite` for the scan server in `server/` ([docs/SERVER.md](docs/SERVER.md))
 
 ## Architecture
 
@@ -57,14 +59,14 @@ pnpm dev
 - Your Gemini API key
 - The model to use
 
-## Test splits
+## Examples
 
-Open the three-dot menu in the header and pick one of the `Test splits` to load sample people, items and charges and see how the app works.
+Open the three-dot menu in the header and pick one under `Examples` to load sample people, items and charges and see how the app works.
 
 ## Notes
 
-- In this setup, Gemini is called directly from the browser.
+- A Gemini key typed into the app is used directly from the browser.
 - API key is never persisted to localStorage. It is stored only in `sessionStorage`, for the current browser tab session.
-- Currently there is no dedicated backend, future work will include integrating with one to allow persistent API key management per user.
+- The scan server in `server/` holds one shared key, gives each phone a pass after a bot check, and limits scans per phone and in total. See [docs/SERVER.md](docs/SERVER.md).
 - OCR extraction is largely correct but users are still able to edit items/amounts before finalizing.
 - Draft fields reset when a new receipt image is uploaded.

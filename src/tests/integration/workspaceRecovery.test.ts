@@ -158,7 +158,7 @@ describe('workspace recovery', () => {
     expect(loadPersistedDraft(LOCAL_STORAGE_DRAFT_KEY)?.payerMobile).toBe('');
     expect(loadWizardState(LOCAL_STORAGE_WIZARD_STATE_KEY)).toEqual({
       version: 1,
-      step: 'people',
+      step: 'receipt',
       activePersonId: '',
       assignMode: 'person',
     });
@@ -191,7 +191,7 @@ describe('workspace recovery', () => {
         assignment: equalShares([state.people[0].id]),
       }));
     });
-    expect(result.current.splits.receiptSplits[0].split.totals.totalCents).toBe(2398);
+    expect(result.current.splits.receiptSplits[0].split.totals.totalCents).toBe(2000);
     unmount();
     reloadWorkspace();
 

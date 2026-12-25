@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defaultTipState } from '@features/split-workspace';
 import { CURRENCY_CODES } from '@shared/constants';
 import type { ChargeState, EditableItem } from '@shared/types';
 import type {
@@ -86,6 +87,8 @@ const receiptSchema: z.ZodType<StoredReceipt> = z.strictObject({
   discount: chargeSchema,
   serviceCharge: chargeSchema,
   gst: chargeSchema,
+  // Receipts saved before tips have none.
+  tip: chargeSchema.default(defaultTipState),
   receiptTotalInput: z.string(),
   roundingInput: z.string(),
   currency,

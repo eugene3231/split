@@ -8,17 +8,9 @@ export function resolveWizardStep(
   allItems: EditableItem[],
   people: Person[],
 ): WizardStep {
-  if (activeStep === 'final' && !isStepValid('items', { items: allItems, people })) {
-    return 'items';
-  }
-
-  if (activeStep === 'items' && !isStepValid('receipt', { items, people })) {
-    return 'receipt';
-  }
-
-  if (activeStep === 'receipt' && !isStepValid('people', { items, people })) {
-    return 'people';
-  }
-
-  return activeStep;
+  if (activeStep === 'receipt') return 'receipt';
+  if (activeStep === 'final' && isStepValid('items', { items: allItems, people })) return 'final';
+  if (!isStepValid('receipt', { items, people })) return 'receipt';
+  if (!isStepValid('people', { items, people })) return 'people';
+  return activeStep === 'people' ? 'people' : 'items';
 }

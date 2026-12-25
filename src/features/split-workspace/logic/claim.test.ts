@@ -4,6 +4,7 @@ import { NOBODY, equalShares, makeAssignment } from './assignment';
 import {
   defaultDiscountState,
   defaultGstState,
+  defaultTipState,
   defaultServiceChargeState,
 } from '@features/split-workspace/constants';
 import {
@@ -50,6 +51,7 @@ function makeReceipt(id: string, items: EditableItem[], currency: CurrencyCode =
     discount: { ...defaultDiscountState },
     serviceCharge: { ...defaultServiceChargeState },
     gst: { ...defaultGstState },
+    tip: { ...defaultTipState },
     receiptTotalInput: '',
     roundingInput: '',
     currency,
@@ -435,37 +437,69 @@ describe('countItemsLeft', () => {
 });
 
 describe('resolveClaimContinue', () => {
+  const all = equalShares(['p1', 'p2', 'p3']);
+  const toSummary = { kind: 'see-summary', label: 'See summary' };
+
   it('moves on to the next person by first name', () => {
-    expect(resolveClaimContinue('person', people, 'p2', 4)).toEqual({
+    const receipts = [makeReceipt('r1', [makeItem('i1', '8'), makeItem('i2', '4', all)])];
+
+    expect(resolveClaimContinue('person', receipts, people, 'p2')).toEqual({
       kind: 'next-person',
       personId: 'p3',
       label: 'Next: Arjun',
     });
   });
 
+  it('still asks someone with nothing yet, though every item has a taker', () => {
+    const receipts = [makeReceipt('r1', [makeItem('i1', '8', equalShares(['p1', 'p2']))])];
+
+    expect(resolveClaimContinue('person', receipts, people, 'p1')).toMatchObject({
+      kind: 'next-person',
+      personId: 'p2',
+    });
+  });
+
+  it('goes to the summary from anyone once every item and every person is covered', () => {
+    const receipts = [
+      makeReceipt('r1', [makeItem('i1', '8', equalShares(['p1', 'p2']))]),
+      makeReceipt('r2', [makeItem('i2', '4', equalShares(['p3'])), makeItem('blank', '')]),
+    ];
+
+    expect(resolveClaimContinue('person', receipts, people, 'p1')).toEqual(toSummary);
+  });
+
+  it('does not count someone whose only item has no price', () => {
+    const receipts = [
+      makeReceipt('r1', [
+        makeItem('i1', '8', equalShares(['p1', 'p2'])),
+        makeItem('i2', '', equalShares(['p3'])),
+      ]),
+    ];
+
+    expect(resolveClaimContinue('person', receipts, people, 'p1').kind).toBe('next-person');
+  });
+
   it('offers to split leftovers evenly on the last person', () => {
-    expect(resolveClaimContinue('person', people, 'p3', 2)).toEqual({
+    const receipts = [makeReceipt('r1', [makeItem('i1', '8'), makeItem('i2', '4')])];
+
+    expect(resolveClaimContinue('person', receipts, people, 'p3')).toEqual({
       kind: 'split-leftovers',
       label: 'Split 2 left evenly',
     });
   });
 
   it('never moves to a person when assigning by item', () => {
-    expect(resolveClaimContinue('item', people, 'p1', 3)).toEqual({
-      kind: 'split-leftovers',
-      label: 'Split 3 left evenly',
-    });
-    expect(resolveClaimContinue('item', people, 'p1', 0)).toEqual({
-      kind: 'see-summary',
-      label: 'See summary',
-    });
+    const left = [makeReceipt('r1', [makeItem('i1', '8')])];
+    const covered = [makeReceipt('r1', [makeItem('i1', '8', equalShares(['p1']))])];
+
+    expect(resolveClaimContinue('item', left, people, 'p1').kind).toBe('split-leftovers');
+    expect(resolveClaimContinue('item', covered, people, 'p1')).toEqual(toSummary);
   });
 
-  it('goes to the summary on the last person once everything is claimed', () => {
-    expect(resolveClaimContinue('person', people, 'p3', 0)).toEqual({
-      kind: 'see-summary',
-      label: 'See summary',
-    });
+  it('goes to the summary on the last person, even one with nothing', () => {
+    const receipts = [makeReceipt('r1', [makeItem('i1', '8', equalShares(['p1']))])];
+
+    expect(resolveClaimContinue('person', receipts, people, 'p3')).toEqual(toSummary);
   });
 });
 
@@ -516,6 +550,7 @@ describe('people who share a first name', () => {
   });
 
   it('are told apart on the button that moves to the next person', () => {
-    expect(resolveClaimContinue('person', namesakes, 'a', 1).label).toBe('Next: alice Lim');
+    const receipts = [makeReceipt('r1', [makeItem('i1', '8')])];
+    expect(resolveClaimContinue('person', receipts, namesakes, 'a').label).toBe('Next: alice Lim');
   });
 });

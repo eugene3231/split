@@ -42,6 +42,7 @@ const receipt: StoredReceipt = {
   discount: charge(false, ''),
   serviceCharge: charge(true, '10'),
   gst: charge(true, '9'),
+  tip: charge(true, '15'),
   receiptTotalInput: '',
   roundingInput: '',
   currency: 'JPY',

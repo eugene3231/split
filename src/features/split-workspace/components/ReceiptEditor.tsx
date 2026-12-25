@@ -49,6 +49,7 @@ export function ReceiptEditor({
         people,
         receipts: [initial],
         activeReceiptId: initial.id,
+        payerId: null,
         payerMobile: '',
       },
       people,
