@@ -6,6 +6,7 @@ import { cn } from '@shared/utils/cn';
 import { personColor } from '@shared/utils/personColors';
 import { usePinnedSectionTitle } from './usePinnedSectionTitle';
 import { PersonAvatar } from '@shared/components/PersonAvatar';
+import { formatItemDetail } from '@features/split-workspace/summary/overview/overviewFormat';
 import type {
   OverviewChargeRow,
   OverviewHeadingRow,
@@ -248,7 +249,7 @@ function ItemRow({ row, people }: { row: OverviewItemRow; people: Person[] }) {
         {/* React only: a long name is clamped on a phone; the PNG cuts it to one line. */}
         <span className="line-clamp-2 text-[13px] sm:line-clamp-none sm:text-sm">{row.name}</span>
         <span className="block text-xs font-normal text-on-surface-variant tabular-nums">
-          {formatCurrencyFromCents(row.priceCents, row.currency)}
+          {formatItemDetail(row)}
         </span>
       </StickyCell>
       {people.map((person, index) => (

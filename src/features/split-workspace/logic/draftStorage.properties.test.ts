@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChargeState, Receipt } from '@shared/types';
 import { CURRENCY_CODES } from '@shared/constants';
 import type { WorkspaceState } from '@features/split-workspace/types';
-import { makeAssignment } from './assignment';
+import { makeAssignment, treatAssignment } from './assignment';
 import { exportDraftToJson, importDraftFromJson } from './draftStorage';
 
 /** What a person could type: a name already trimmed, as the app stores it. */
@@ -27,18 +27,23 @@ const chargeArb: fc.Arbitrary<ChargeState> = fc.record({
 });
 
 function receiptArb(personIds: string[]): fc.Arbitrary<Omit<Receipt, 'id'>> {
+  const sharedArb = fc
+    .tuple(
+      personIds.length > 0
+        ? fc.dictionary(fc.constantFrom(...personIds), fc.integer({ min: 0, max: 12 }))
+        : fc.constant({}),
+      fc.integer({ min: 0, max: 6 }),
+    )
+    .map(([shares, unassignedShare]) => makeAssignment(shares, unassignedShare));
+  const assignmentArb =
+    personIds.length > 0
+      ? fc.oneof(sharedArb, fc.constantFrom(...personIds).map(treatAssignment))
+      : sharedArb;
   const item = fc.record({
     name: fc.string({ maxLength: 12 }),
     amountInput: inputArb,
     discountPercentInput: fc.oneof(fc.constant(''), fc.integer({ min: 0, max: 100 }).map(String)),
-    assignment: fc
-      .tuple(
-        personIds.length > 0
-          ? fc.dictionary(fc.constantFrom(...personIds), fc.integer({ min: 0, max: 12 }))
-          : fc.constant({}),
-        fc.integer({ min: 0, max: 6 }),
-      )
-      .map(([shares, unassignedShare]) => makeAssignment(shares, unassignedShare)),
+    assignment: assignmentArb,
   });
   return fc.record({
     name: nameArb,

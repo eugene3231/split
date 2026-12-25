@@ -9,7 +9,7 @@ import type {
 import { resolveSummaryBreakdown } from '@features/split-workspace/summary/breakdown/summaryBreakdown';
 import { resolveSummaryOverview } from './summaryOverview';
 import { resolveSummaryView } from '@features/split-workspace/summary/summaryView';
-import { equalShares } from '@features/split-workspace/logic/assignment';
+import { equalShares, treatAssignment } from '@features/split-workspace/logic/assignment';
 
 const offCharge: ChargeState = {
   enabled: false,
@@ -254,5 +254,29 @@ describe('resolveSummaryOverview', () => {
     expect(rowsOf(overview.sections[1], 'sectionTotal')[0].currency).toBe('SGD');
     expect(beer).toMatchObject({ priceCents: 600, currency: 'SGD' });
     expect(beer.sharesByPerson).toEqual({ alice: 300, bob: 300 });
+  });
+
+  it("names a treat on the item's row and on the card of the person paying", () => {
+    const wine = { ...item('wine', '60.00', []), assignment: treatAssignment('bob') };
+    const { overview, breakdown } = resolve(
+      [{ ...dinner, items: [...dinner.items, wine] }],
+      'dinner',
+    );
+
+    expect(rowsOf(overview.sections[0], 'item').map((row) => row.note)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      "Bob's treat",
+    ]);
+    expect(rowsOf(overview.sections[0], 'item')[3].sharesByPerson).toEqual({ bob: 6000 });
+    const notes = breakdown.personBreakdowns.map((person) =>
+      person.body.kind === 'sections'
+        ? person.body.sections[0].rows.flatMap((row) =>
+            row.kind === 'item' && row.note ? [`${row.label}: ${row.note}`] : [],
+          )
+        : [],
+    );
+    expect(notes).toEqual([[], ["wine: Bob's treat"], []]);
   });
 });

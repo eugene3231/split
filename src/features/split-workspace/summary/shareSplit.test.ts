@@ -72,6 +72,18 @@ describe('buildSplitShareText', () => {
       "Dinner total: $37.50, paid by Alice\n\nAlice's own share: $12.50\nBen pays Alice $25.00",
     );
   });
+
+  it('asks nothing of someone who owes nothing', () => {
+    const alice = { id: 'p1', name: 'Alice' };
+    const text = buildSplitShareText({
+      people: [alice, { id: 'p2', name: 'Ben' }],
+      payer: alice,
+      receiptName: 'Dinner',
+      split: makeSplit({ p1: { subtotalCents: 1250 }, p2: { subtotalCents: 0 } }),
+      currency: 'SGD',
+    });
+    expect(text).toMatch(/\nBen owes nothing$/);
+  });
 });
 
 describe('canShareImages', () => {

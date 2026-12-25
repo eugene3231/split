@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { makeAssignment } from '@features/split-workspace/logic/assignment';
+import { makeAssignment, treatAssignment } from '@features/split-workspace/logic/assignment';
 import type { Change, StoredReceipt } from '@features/group-ledger/domain/types';
 import { parseChange } from './codec';
 import { asEntryId, asLocalDate, newUuid } from './ids';
@@ -37,6 +37,13 @@ const receipt: StoredReceipt = {
       amountInput: '1980',
       discountPercentInput: '',
       assignment: makeAssignment({ [ana]: 1, [ben]: 2 }, 0),
+    },
+    {
+      id: 'i2',
+      name: 'Sake',
+      amountInput: '900',
+      discountPercentInput: '',
+      assignment: treatAssignment(ben),
     },
   ],
   discount: charge(false, ''),

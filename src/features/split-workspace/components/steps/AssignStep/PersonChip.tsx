@@ -6,12 +6,13 @@ import { cn } from '@shared/utils/cn';
 
 interface Props {
   chip: ClaimChip;
+  disabled: boolean;
   onToggle: () => void;
   testId: string;
 }
 
 /** Fills its grid cell, so a tap that adds or changes an amount never moves another chip. */
-export function PersonChip({ chip, onToggle, testId }: Props) {
+export function PersonChip({ chip, disabled, onToggle, testId }: Props) {
   const { person, selected } = chip;
   const color = personColor(person.colorIndex);
 
@@ -20,13 +21,14 @@ export function PersonChip({ chip, onToggle, testId }: Props) {
       type="button"
       title={person.name}
       aria-pressed={selected}
+      disabled={disabled}
       data-testid={testId}
       onClick={onToggle}
       className={cn(
         'flex h-12 min-w-0 items-center gap-2 rounded-xl border py-1 pr-2 pl-1 text-left transition-colors',
         selected
           ? 'text-on-surface'
-          : 'border-surface-container-highest bg-surface-container-lowest text-on-surface-variant hover:border-outline-variant hover:text-on-surface',
+          : 'border-surface-container-highest bg-surface-container-lowest text-on-surface-variant enabled:hover:border-outline-variant enabled:hover:text-on-surface disabled:opacity-40',
       )}
       style={selected ? selectedPersonStyle(person.colorIndex) : undefined}
     >

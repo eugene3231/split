@@ -1,5 +1,6 @@
 import { entryEffect } from '@features/group-ledger/logic/balances';
 import fc from 'fast-check';
+import { treatAssignment } from '@features/split-workspace/logic/assignment';
 import { describe, expect, it } from 'vitest';
 import type { Change, ConfirmedOp } from '@features/group-ledger/domain/types';
 import { foldLedger } from './fold';
@@ -136,6 +137,7 @@ describe('foldLedger: members', () => {
             makeItem({
               assignment: { shares: { [ana]: 1, [ben]: 1, [cat]: 2 }, unassignedShare: 0 },
             }),
+            makeItem({ assignment: treatAssignment(ben) }),
           ],
         }),
       },
@@ -171,7 +173,14 @@ describe('foldLedger: members', () => {
       basis: { kind: 'weights', weights: { [ana]: 2, [cat]: 2 } },
     });
     expect(byId('receipt')).toMatchObject({
-      basis: { receipt: { items: [{ assignment: { shares: { [ana]: 2, [cat]: 2 } } }] } },
+      basis: {
+        receipt: {
+          items: [
+            { assignment: { shares: { [ana]: 2, [cat]: 2 } } },
+            { assignment: treatAssignment(ana) },
+          ],
+        },
+      },
     });
     expect(byId('paid')).toMatchObject({ from: ana, to: cat });
     expect(ledger.activity.find((row) => row.what.kind === 'entry-added')?.what).toMatchObject({

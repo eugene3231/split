@@ -7,6 +7,7 @@ import { ClaimCheckMark } from './ClaimCheckMark';
 import { ItemActionChip } from './ItemActionChip';
 import { ShareAmountField } from './ShareAmountField';
 import { ShareStepper } from './ShareStepper';
+import { TreatIcon } from './TreatIcon';
 
 interface Props {
   item: ClaimItem;
@@ -19,6 +20,7 @@ interface Props {
   onSetShare: (input: ShareInput) => void;
   onSplitEvenly: () => void;
   onTakeAlone: () => void;
+  onTreat: () => void;
 }
 
 export function ClaimItemRow({
@@ -31,6 +33,7 @@ export function ClaimItemRow({
   onSetShare,
   onSplitEvenly,
   onTakeAlone,
+  onTreat,
 }: Props) {
   const { share } = item;
   // Outside the toggle, so tapping an avatar names the person instead of ticking the item.
@@ -59,11 +62,12 @@ export function ClaimItemRow({
       <Checkbox.Root
         aria-label={item.name}
         checked={item.claimedByActive}
+        disabled={item.isLocked}
         data-testid={`claim-item-toggle-${item.id}`}
         onCheckedChange={onToggle}
         className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
       >
-        <ClaimCheckMark checked={item.claimedByActive} />
+        {item.isLocked ? <TreatIcon /> : <ClaimCheckMark checked={item.claimedByActive} />}
         <span className="min-w-0 leading-tight">
           <span
             title={item.name}
@@ -81,6 +85,9 @@ export function ClaimItemRow({
             >
               {item.leftLabel ?? 'Nobody yet'}
             </span>
+          )}
+          {item.treatLabel !== null && (
+            <span className="block text-xs text-on-surface-variant">{item.treatLabel}</span>
           )}
         </span>
       </Checkbox.Root>
@@ -111,7 +118,7 @@ export function ClaimItemRow({
       {share && isAdjusting && (
         <div
           data-testid={`claim-item-actions-${item.id}`}
-          className="mb-1.5 flex min-w-0 basis-full items-center justify-between gap-2 motion-safe:animate-rise-in sm:ml-9"
+          className="mb-1.5 flex min-w-0 basis-full flex-wrap items-center justify-between gap-2 motion-safe:animate-rise-in sm:ml-9"
         >
           <ShareStepper share={share} onStep={onStepShare} testId={`claim-item-share-${item.id}`} />
           {/* A shortcut that is already in effect can't be pressed, so it reads as the selected side. */}
@@ -132,6 +139,16 @@ export function ClaimItemRow({
               testId={`claim-item-take-alone-${item.id}`}
               onClick={onTakeAlone}
             />
+            {(share.canTreat || item.treatLabel !== null) && (
+              <ItemActionChip
+                icon="redeem"
+                label="Treat"
+                description={`${personName} treats everyone to this`}
+                disabled={!share.canTreat}
+                testId={`claim-item-treat-${item.id}`}
+                onClick={onTreat}
+              />
+            )}
           </div>
         </div>
       )}

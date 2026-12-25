@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EditableItem, ItemAssignment, Person, Receipt } from '@shared/types';
-import { NOBODY, equalShares, makeAssignment } from './assignment';
+import { NOBODY, equalShares, makeAssignment, treatAssignment } from './assignment';
 import {
   defaultDiscountState,
   defaultGstState,
@@ -113,6 +113,7 @@ describe('resolveClaimView', () => {
     expect(custom(makeAssignment({ p1: 1, p2: 1 }))).toBe(false);
     expect(custom(makeAssignment({ p1: 2, p2: 1 }))).toBe(true);
     expect(custom(makeAssignment({ p1: 1 }, 1))).toBe(true);
+    expect(custom(treatAssignment('p1'))).toBe(true);
     expect(custom(makeAssignment({ p1: 2, p2: 1 }), 'p3')).toBe(false);
   });
 
@@ -552,5 +553,63 @@ describe('people who share a first name', () => {
   it('are told apart on the button that moves to the next person', () => {
     const receipts = [makeReceipt('r1', [makeItem('i1', '8')])];
     expect(resolveClaimContinue('person', receipts, namesakes, 'a').label).toBe('Next: alice Lim');
+  });
+});
+
+describe('a treated item', () => {
+  const receipts = [
+    makeReceipt('r1', [
+      makeItem('wine', '60.00', treatAssignment('p2')),
+      makeItem('rice', '4.00', equalShares(['p1'])),
+    ]),
+  ];
+
+  it('is locked for everyone but the person treating', () => {
+    expect(items(receipts, 'p1')[0]).toMatchObject({
+      treatLabel: "Mei's treat",
+      isLocked: true,
+      takenByOthers: true,
+      isLeft: false,
+      share: null,
+    });
+    expect(items(receipts, 'p2')[0]).toMatchObject({
+      treatLabel: "Mei's treat",
+      isLocked: false,
+      share: { amountLabel: '$60.00', canTreat: false, canTakeAlone: true },
+    });
+  });
+
+  it('does not count against having everything selected', () => {
+    expect(view(receipts, 'p1').sections[0].activeSelection).toBe('all');
+    expect(view(receipts, 'p3').sections[0].activeSelection).toBe('none');
+  });
+
+  it('still leaves a turn for someone with nothing while there is something to join', () => {
+    expect(resolveClaimContinue('person', receipts, people, 'p1').label).toBe('Next: Mei');
+    expect(resolveClaimContinue('person', receipts, people, 'p3').kind).toBe('see-summary');
+  });
+
+  it('goes straight to the summary when treats are all there is', () => {
+    const allTreats = [makeReceipt('r1', [makeItem('wine', '60.00', treatAssignment('p1'))])];
+
+    expect(resolveClaimContinue('person', allTreats, people, 'p1').kind).toBe('see-summary');
+  });
+
+  it('still goes to the next person when nothing has a price', () => {
+    const unpriced = [makeReceipt('r1', [makeItem('wine', '')])];
+
+    expect(resolveClaimContinue('person', unpriced, people, 'p1').label).toBe('Next: Mei');
+  });
+
+  it('cannot be offered by someone splitting alone', () => {
+    const alone = resolveClaimView({
+      receipts: [makeReceipt('r1', [makeItem('rice', '4.00', equalShares(['p1']))])],
+      people: [people[0]],
+      activePersonId: 'p1',
+      totalByPersonCents: {},
+      totalsCurrency: 'SGD',
+    });
+
+    expect(alone.sections[0].items[0].share?.canTreat).toBe(false);
   });
 });

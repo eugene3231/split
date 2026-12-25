@@ -77,6 +77,7 @@ const itemSchema: z.ZodType<EditableItem> = z.strictObject({
   assignment: z.strictObject({
     shares: z.record(z.string().min(1), z.number().nonnegative()),
     unassignedShare: z.number().nonnegative(),
+    treatedBy: z.string().min(1).optional(),
   }),
 });
 

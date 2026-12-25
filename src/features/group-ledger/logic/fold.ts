@@ -1,4 +1,5 @@
 import type { CurrencyCode } from '@shared/constants';
+import type { ItemAssignment } from '@shared/types';
 import type {
   Activity,
   ActivityWhat,
@@ -197,16 +198,25 @@ function resolveBasis(basis: ExpenseBasis, resolve: (id: MemberId) => MemberId):
           ...basis.receipt,
           items: basis.receipt.items.map((item) => ({
             ...item,
-            assignment: {
-              ...item.assignment,
-              shares: resolveKeys(item.assignment.shares, (id) => resolve(asMemberId(id))),
-            },
+            assignment: resolveAssignment(item.assignment, (id) => resolve(asMemberId(id))),
           })),
         },
       };
     default:
       return basis satisfies never;
   }
+}
+
+function resolveAssignment(
+  assignment: ItemAssignment,
+  resolve: (id: string) => string,
+): ItemAssignment {
+  const { treatedBy } = assignment;
+  return {
+    ...assignment,
+    shares: resolveKeys(assignment.shares, resolve),
+    ...(treatedBy !== undefined && { treatedBy: resolve(treatedBy) }),
+  };
 }
 
 function resolveKeys<K extends string>(

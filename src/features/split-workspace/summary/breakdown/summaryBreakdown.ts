@@ -6,6 +6,7 @@ import {
   type ReceiptCharges,
 } from '@features/split-workspace/logic/chargeLabels';
 import { CHARGE_SIGN } from '@features/split-workspace/logic/split/amounts';
+import { resolveTreatNotes } from '@features/split-workspace/summary/treatNotes';
 import type {
   ReceiptView,
   SummaryView,
@@ -53,7 +54,9 @@ export function resolveSummaryBreakdown({
     personBreakdowns: people.map((person, colorIndex) => ({
       person,
       colorIndex,
-      headerLabel: payer ? describeDebt(person, payer) : totalLabel,
+      headerLabel: payer
+        ? describeDebt(person, payer, view.total.split.byPerson[person.id].totalCents)
+        : totalLabel,
       totalCents: view.total.split.byPerson[person.id].totalCents,
       currency: view.total.currency,
       conversion: headerRate && {
@@ -61,7 +64,7 @@ export function resolveSummaryBreakdown({
         amountCents: view.total.baseSplit.byPerson[person.id].totalCents,
         showRate: true,
       },
-      body: resolveBody(person, view, headerRate),
+      body: resolveBody(person, people, view, headerRate),
       // Someone who owes nothing has an empty code.
       qrDataUrl: qrDataUrls[person.id] || undefined,
     })),
@@ -69,17 +72,23 @@ export function resolveSummaryBreakdown({
   };
 }
 
-function describeDebt(person: Person, payer: Person): string {
-  return person.id === payer.id ? 'Own share' : `Pays ${payer.name}`;
+function describeDebt(person: Person, payer: Person, owedCents: number): string {
+  if (person.id === payer.id) return 'Own share';
+  return owedCents > 0 ? `Pays ${payer.name}` : 'Owes nothing';
 }
 
 function resolveBody(
   person: Person,
+  people: Person[],
   view: SummaryView,
   headerRate: BreakdownExchangeRate | undefined,
 ): PersonBreakdownBody {
   const sections = view.receipts.flatMap((entry) => {
-    const itemRows = buildItemRows(entry.split.byPerson[person.id].lines, entry.currency);
+    const itemRows = buildItemRows(
+      entry.split.byPerson[person.id].lines,
+      resolveTreatNotes(entry.receipt, people),
+      entry.currency,
+    );
     // The combined tab leaves out a receipt the person had nothing on.
     if (view.scope === 'all' && itemRows.length === 0) return [];
     return [buildSection(person, entry, itemRows, view.scope, headerRate)];
@@ -136,7 +145,11 @@ function isSameRate(
 }
 
 /** The items the person had a share of. */
-function buildItemRows(lines: SplitLine[], currency: CurrencyCode): BreakdownItemRow[] {
+function buildItemRows(
+  lines: SplitLine[],
+  treatNotes: Map<string, string>,
+  currency: CurrencyCode,
+): BreakdownItemRow[] {
   return lines.flatMap((line, index): BreakdownItemRow[] =>
     line.amountCents !== null
       ? [
@@ -144,6 +157,7 @@ function buildItemRows(lines: SplitLine[], currency: CurrencyCode): BreakdownIte
             kind: 'item',
             id: `${line.itemId}:${index}`,
             label: line.name,
+            note: treatNotes.get(line.itemId),
             amountCents: line.amountCents,
             currency,
           },

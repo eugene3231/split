@@ -11,8 +11,10 @@ const item: ClaimItem = {
   claimedByActive: true,
   isLeft: false,
   takenByOthers: false,
+  isLocked: false,
   claimants: [],
   leftLabel: null,
+  treatLabel: null,
   share: {
     label: '1/2',
     amountCents: 600,
@@ -21,6 +23,7 @@ const item: ClaimItem = {
     canDecrease: true,
     canSplitEvenly: true,
     canTakeAlone: true,
+    canTreat: true,
   },
 };
 
@@ -32,6 +35,7 @@ function renderRow(value = item, isAdjusting = true) {
     onSetShare: vi.fn(),
     onSplitEvenly: vi.fn(),
     onTakeAlone: vi.fn(),
+    onTreat: vi.fn(),
   };
   render(
     <ul>
@@ -85,6 +89,7 @@ describe('ClaimItemRow', () => {
         onSetShare={vi.fn()}
         onSplitEvenly={vi.fn()}
         onTakeAlone={vi.fn()}
+        onTreat={vi.fn()}
       />,
     );
     expect(screen.getByText('$123,456,789.00')).toBeInTheDocument();
@@ -99,6 +104,7 @@ describe('ClaimItemRow', () => {
         onSetShare={vi.fn()}
         onSplitEvenly={vi.fn()}
         onTakeAlone={vi.fn()}
+        onTreat={vi.fn()}
       />,
     );
     expect(screen.getByTestId('claim-item-amount-bread')).toHaveTextContent('$61,728,394.50');
