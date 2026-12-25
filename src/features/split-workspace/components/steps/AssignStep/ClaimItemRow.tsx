@@ -43,9 +43,10 @@ export function ClaimItemRow({
       data-taken={item.takenByOthers || undefined}
       data-left={item.isLeft || undefined}
       className={cn(
-        'relative flex flex-wrap items-center gap-x-2 py-1.5 md:gap-x-3',
+        'relative -mx-4 flex flex-wrap items-center gap-x-2 px-4 py-1.5 transition-colors duration-300 md:gap-x-3',
+        item.claimedByActive && 'bg-primary/5',
         item.isLeft &&
-          'before:absolute before:inset-y-2.5 before:-left-3 before:w-1 before:rounded-full before:bg-warning',
+          'before:absolute before:inset-y-2.5 before:left-1 before:w-1 before:rounded-full before:bg-warning',
       )}
     >
       {/* The name, who has it and the amount share the first line at every width, so the avatars
@@ -79,13 +80,23 @@ export function ClaimItemRow({
         </span>
       </Checkbox.Root>
       {avatars}
-      <div className="flex shrink-0 justify-end md:w-24">
+      <div className="flex shrink-0 flex-col items-end md:min-w-24">
         {share ? (
-          <ShareAmountField
-            label={share.amountLabel}
-            onCommit={onSetShare}
-            testId={`claim-item-amount-${item.id}`}
-          />
+          <>
+            <ShareAmountField
+              label={share.amountLabel}
+              onCommit={onSetShare}
+              testId={`claim-item-amount-${item.id}`}
+            />
+            {share.amountLabel !== item.priceLabel && (
+              <span
+                data-testid={`claim-item-full-price-${item.id}`}
+                className="-mt-1 text-xs text-on-surface-variant tabular-nums"
+              >
+                of {item.priceLabel}
+              </span>
+            )}
+          </>
         ) : (
           <span className="text-on-surface-variant tabular-nums">{item.priceLabel}</span>
         )}
@@ -93,11 +104,11 @@ export function ClaimItemRow({
       {share && (
         <div
           data-testid={`claim-item-actions-${item.id}`}
-          className="mb-1.5 ml-9 flex basis-full items-center justify-between gap-2"
+          className="mb-1.5 flex min-w-0 basis-full items-center justify-between gap-2 sm:ml-9"
         >
           <ShareStepper share={share} onStep={onStepShare} testId={`claim-item-share-${item.id}`} />
           {/* A shortcut that is already in effect can't be pressed, so it reads as the selected side. */}
-          <div className="flex rounded-full bg-surface-container p-0.5 motion-safe:animate-rise-in">
+          <div className="flex min-w-0 rounded-full bg-surface-container p-0.5 motion-safe:animate-rise-in">
             <ItemActionChip
               icon="groups"
               label="Everyone"

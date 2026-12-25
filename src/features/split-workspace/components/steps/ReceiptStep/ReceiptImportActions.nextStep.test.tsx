@@ -62,6 +62,55 @@ afterEach(() => {
   delete (Element.prototype as Partial<Element>).scrollIntoView;
 });
 
+describe('before a photo is added', () => {
+  it('says a key is needed, and opens the key dialog only when asked', () => {
+    useGeminiStore.setState({ geminiApiKeyInput: '' });
+    render(<ScanCard />);
+    expect(screen.getByText(/It needs a free API key/)).toBeInTheDocument();
+    expect(useGeminiStore.getState().showApiKeyModal).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add key' }));
+
+    expect(useGeminiStore.getState().showApiKeyModal).toBe(true);
+  });
+
+  it('does not mention the key once there is one', () => {
+    render(<ScanCard />);
+    expect(screen.queryByText(/It needs a free API key/)).not.toBeInTheDocument();
+  });
+
+  const typeAnItem = () => {
+    const { activeReceiptId, receipts, updateItem } = useReceiptStore.getState();
+    updateItem(activeReceiptId, receipts[0].items[0].id, (item) => ({ ...item, amountInput: '5' }));
+  };
+
+  it('shrinks to its two buttons when the receipt opens with items on it', () => {
+    typeAnItem();
+    render(<ScanCard />);
+
+    expect(screen.getByTestId('receipt-file-input')).toHaveAccessibleName('Upload receipt');
+    expect(screen.queryByText(/Gemini reads the items/)).not.toBeInTheDocument();
+  });
+
+  it('keeps its size while the first item is typed, so the page does not jump', () => {
+    render(<ScanCard />);
+
+    act(typeAnItem);
+
+    expect(screen.getByText(/Gemini reads the items/)).toBeInTheDocument();
+  });
+
+  it('shrinks when a scanned photo is removed but its items stay', async () => {
+    render(<ScanCard />);
+    addPhoto();
+    await scan();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove upload' }));
+
+    expect(screen.getByTestId('receipt-file-input')).toHaveAccessibleName('Upload receipt');
+  });
+});
+
 describe('the next step after a photo is added', () => {
   it('announces that the photo is ready to scan', () => {
     render(<ScanCard />);

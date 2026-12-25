@@ -33,11 +33,16 @@ When you change how one renderer looks, open the other and make the matching cha
 | People row of the overview          | Pinned under the app bar while the page scrolls                          | Drawn once at the top                                                      | The image shows the whole table at once                             |
 | A long item name in the overview    | Clamped to two lines on a phone, unclamped above that                    | One line, cut with an ellipsis                                             | A row in the image has one fixed height                             |
 | Overview wider than a phone         | "Swipe for all N" beside the table's heading                             | Not drawn                                                                  | The image shows every column at once                                |
+| Arrival                             | The cards tear apart, and cards settle on scroll                         | Drawn at rest                                                              | A PNG does not move                                                 |
 | Who owes what list                  | Beside the By person cards from 1024px wide, each name jumps to its card | Not drawn                                                                  | The image shows every card at once                                  |
 
 ## Overview columns
 
 Every amount in a person's column, the person's name above it included, ends on one right edge in both renderers. A share pill reaches past that edge by its own padding, so the figure inside it lines up with the plain figures below.
+
+## Slips
+
+The total and each person's card are pieces of one torn receipt: `slip` on screen, `drawSlip` in `canvas/draw.ts` for the PNG. Each total is in bold `font-headline`, which is `700` in `HEADLINE_FONT` on the canvas. The overview table is not a slip in either.
 
 ## Charge rows
 

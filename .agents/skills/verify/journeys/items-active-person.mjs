@@ -64,10 +64,6 @@ export default async function itemsActivePerson({ page, step, assert, evidenceDi
     await page.getByTestId('people-input').fill(`${LONG_NAME} Tan, Christopherson, Bo`);
     await page.getByTestId('people-add-btn').click();
     await page.getByTestId('wizard-continue-btn').click();
-    await page
-      .getByRole('dialog', { name: 'Gemini API key' })
-      .getByRole('button', { name: 'Skip' })
-      .click();
     await page.getByRole('button', { name: 'Rename receipt' }).click();
     const receiptName = page.getByRole('tab').locator('input');
     await receiptName.fill(LONG_RECEIPT);

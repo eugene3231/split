@@ -10,13 +10,22 @@ interface Props {
   stepReachability: Record<WizardStep, boolean>;
   onStepSelect: (step: WizardStep) => void;
   actions?: ReactNode;
+  /** What the bar is painted with. It has to hide the page scrolling under it. */
+  background: ReactNode;
 }
 
-export function TopAppBar({ activeStep, stepReachability, onStepSelect, actions }: Props) {
+export function TopAppBar({
+  activeStep,
+  stepReachability,
+  onStepSelect,
+  actions,
+  background,
+}: Props) {
   const stepIndex = WIZARD_STEPS.indexOf(activeStep);
 
   return (
-    <header className="sticky top-0 z-40 bg-surface/80 backdrop-blur-md">
+    <header className="sticky top-0 z-40">
+      {background}
       <div className="mx-auto flex h-(--app-bar-height) w-full max-w-7xl items-center gap-3 border-b border-surface-container-highest px-6 md:gap-6 md:px-8">
         {/* Logo */}
         <div className="shrink-0 font-headline text-2xl font-bold tracking-tight text-primary">
@@ -142,6 +151,6 @@ interface StepDotState {
 // Done steps recede so the current one, the only solid dot, stands out.
 function stepDotClass({ disabled, completed, isCurrent }: StepDotState): string {
   if (isCurrent) return 'bg-primary text-on-primary';
-  if (completed && !disabled) return 'bg-surface-container-highest text-on-surface';
+  if (completed && !disabled) return 'bg-on-surface/9 text-on-surface';
   return 'text-on-surface-variant ring-1 ring-outline-variant ring-inset';
 }

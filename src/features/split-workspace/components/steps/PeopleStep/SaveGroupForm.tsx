@@ -40,7 +40,7 @@ export function SaveGroupForm() {
         );
         close();
       }}
-      className="order-last flex basis-full gap-2 px-3 sm:px-0"
+      className="order-last flex min-w-0 basis-full gap-2 px-3 pb-2"
     >
       <input
         data-testid="save-group-name-input"

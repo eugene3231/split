@@ -50,6 +50,7 @@ export default async function confirmScanReplace({ page, step, shot, aria, stora
     await page.getByTestId('people-input').fill('Dana');
     await page.getByTestId('people-add-btn').click();
     await page.getByTestId('wizard-continue-btn').click();
+    await page.getByRole('button', { name: 'Add key' }).click();
     const key = page.getByRole('dialog', { name: 'Gemini API key' });
     await key
       .getByRole('textbox', { name: 'API key', exact: true })

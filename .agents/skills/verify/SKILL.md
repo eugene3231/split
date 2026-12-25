@@ -53,6 +53,7 @@ Shipped journeys, all proven:
 - `separate-profiles` opens a second browser profile beside the first and proves each keeps its own saved split. Copy it for any flow with two people on two devices.
 - `scan-next-step` adds a photo with and without a key, checks that scanning is the card's one solid action and clear of the bottom bar at phone widths, and that the emphasis goes away after a successful scan.
 - `confirm-scan-replace` scans an untouched receipt, then checks that scanning over entered items asks first, sends nothing on cancel, and sends one request on confirm.
+- `try-sample` taps the Lunch for 3 link on a blank first screen and lands on Items, after checking the link goes while someone is listed.
 - `reset-split` opens `Reset split` from the header menu on Items, checks that Cancel and Escape keep the split, and that confirming empties it, lands on People and survives a reload.
 
 To prove a change, write a journey that does what a user would do. A journey is a module whose default export receives:
@@ -126,8 +127,8 @@ Proof standards:
 
 ## Gotchas
 
-- `innerText` includes icon names and avatar initials: the continue button reads `Next: Bob\narrow_forward`, and a person chip includes the initial and `close`. Match with `/^Next: Bob/` or `includes`, or assert on the ARIA tree.
-- Going from People to Receipt opens the `Gemini API key` dialog on first visit, and it blocks every click. Choose `Skip` unless you are scanning.
+- `innerText` includes icon names and avatar initials: the continue button reads `Next: Bob\narrow_forward`, and a row in `people-list` includes the initial and `close`. Match with `/^Next: Bob/` or `includes`, or assert on the ARIA tree.
+- The `Gemini API key` dialog never opens by itself. Open it with `Add key` on the scan card of an empty receipt, or with `Add Gemini key to scan` once a photo is there.
 - Loading a test split over entered work opens `Replace this split?`. Confirm with `Replace split`.
 - Removing a receipt, `Remove all` people and `Split all evenly` each open a confirm dialog (`getByRole('alertdialog')`) before anything changes.
 - The By person flow walks every person before `See summary` (`Next: Bob`, `Next: Charlie`, then `See summary`).

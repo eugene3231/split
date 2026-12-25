@@ -11,20 +11,17 @@ export default async function manualSplit({ page, step, aria, storage, assert })
   };
 
   await step('add Dana and Eli from one comma-separated entry', async () => {
-    await page.getByTestId('people-empty-state').waitFor();
+    await page.getByTestId('people-input').waitFor();
+    assert.equal(await page.getByTestId('people-list').count(), 0, 'the split starts with nobody');
     await page.getByTestId('people-input').fill('Dana, Eli');
     await page.getByTestId('people-add-btn').click();
-    const chips = await page.getByTestId('people-list').getByRole('button').allInnerTexts();
-    assert.equal(chips.length, 2);
-    assert.ok(chips.some((c) => c.includes('Dana')) && chips.some((c) => c.includes('Eli')));
+    const rows = await page.getByTestId('people-list').getByRole('listitem').allInnerTexts();
+    assert.equal(rows.length, 2);
+    assert.ok(rows.some((row) => row.includes('Dana')) && rows.some((row) => row.includes('Eli')));
   });
 
   await step('enter two items on the receipt', async () => {
     await continueTo('');
-    await page
-      .getByRole('dialog', { name: 'Gemini API key' })
-      .getByRole('button', { name: 'Skip' })
-      .click();
     assert.equal(
       await page.getByPlaceholder('Item name').count(),
       1,

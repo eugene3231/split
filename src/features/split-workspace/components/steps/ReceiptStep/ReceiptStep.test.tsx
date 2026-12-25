@@ -70,6 +70,15 @@ describe('ReceiptStep', () => {
     expect(screen.getByRole('textbox', { name: 'Price' })).toHaveValue('');
   });
 
+  it('counts only the items with a price', () => {
+    renderReceipt({ items: [makeItem({ id: 'a', amountInput: '' })] });
+    expect(screen.getByRole('heading', { name: 'Items' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Price' }), { target: { value: '4' } });
+
+    expect(screen.getByRole('heading', { name: 'Items 1' })).toBeInTheDocument();
+  });
+
   it('shows the receipt on the selected tab, and its items', () => {
     seedStore(
       [],

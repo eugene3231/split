@@ -88,14 +88,15 @@ export default async function scanNextStep({ page, step, aria, assert, evidenceD
     });
   });
 
-  await step('add Dana and skip the key', async () => {
+  await step('add Dana and reach the receipt with no key dialog in the way', async () => {
     await page.getByTestId('people-input').fill('Dana');
     await page.getByTestId('people-add-btn').click();
     await page.getByTestId('wizard-continue-btn').click();
-    const dialog = page.getByRole('dialog', { name: 'Gemini API key' });
-    await dialog.getByRole('button', { name: 'Skip' }).click();
-    await dialog.waitFor({ state: 'hidden' });
-    await assertSolidActions(['Upload']);
+    await page.getByRole('button', { name: 'Add key' }).waitFor();
+    assert.equal(await page.getByRole('dialog').count(), 0, 'the key dialog waits to be asked for');
+    // The camera leads on a phone, a file on a computer.
+    const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+    await assertSolidActions([coarse ? 'Take photo' : 'Upload']);
   });
 
   await step('a photo without a key makes adding the key the next step', async () => {

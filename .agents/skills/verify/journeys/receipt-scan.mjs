@@ -37,6 +37,7 @@ export default async function receiptScan({ page, step, aria, storage, assert })
     await page.getByTestId('people-input').fill('Dana');
     await page.getByTestId('people-add-btn').click();
     await page.getByTestId('wizard-continue-btn').click();
+    await page.getByRole('button', { name: 'Add key' }).click();
     const dialog = page.getByRole('dialog', { name: 'Gemini API key' });
     await dialog.getByRole('textbox', { name: 'API key', exact: true }).fill(FAKE_KEY);
     await dialog.getByRole('button', { name: 'Save' }).click();
@@ -49,6 +50,16 @@ export default async function receiptScan({ page, step, aria, storage, assert })
       .setInputFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: PHOTO });
     await page.getByTestId('scan-receipt-btn').click();
     await page.getByTestId('scan-shimmer').waitFor();
+  });
+
+  // The first frame of the print-out, kept for the check below. It is over in half a second.
+  await page.evaluate(() => {
+    const watch = () => {
+      if (document.getAnimations().some((running) => running.animationName === 'print-out')) {
+        window.sawPrintOut = true;
+      } else requestAnimationFrame(watch);
+    };
+    watch();
   });
 
   await step('the request carries the key and the photo', async () => {
@@ -72,6 +83,10 @@ export default async function receiptScan({ page, step, aria, storage, assert })
     assert.ok(values.includes('Nasi Lemak') && values.includes('Teh Tarik'), values.join(', '));
     await page.getByText('Detected via SVC 10%').waitFor();
     await page.getByText('Detected via GST 9%').waitFor();
+    const motion = await page.evaluate(
+      () => matchMedia('(prefers-reduced-motion: no-preference)').matches,
+    );
+    if (motion) await page.waitForFunction(() => window.sawPrintOut === true);
     await aria('receipt-after-scan', page.getByTestId('wizard-step-panel'));
   });
 
