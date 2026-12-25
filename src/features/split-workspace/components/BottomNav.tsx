@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { cn } from '@shared/utils/cn';
-import type { WizardStep } from '@features/split-workspace/types';
+import { WIZARD_STEPS, type WizardStep } from '@features/split-workspace/types';
 
 interface Props {
   activeStep: WizardStep;
@@ -69,7 +69,7 @@ export function BottomNav({
   status,
   finalActionRef,
 }: Props) {
-  const isFirstStep = activeStep === 'people';
+  const isFirstStep = activeStep === WIZARD_STEPS[0];
   const isFinalStep = activeStep === 'final';
   const bottomInset = useVisualViewportBottomInset();
 

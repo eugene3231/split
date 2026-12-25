@@ -61,9 +61,8 @@ export default async function itemsActivePerson({ page, step, assert, evidenceDi
   };
 
   await step('enter long names and enough items to scroll', async () => {
-    await page.getByTestId('people-input').fill(`${LONG_NAME} Tan, Christopherson, Bo`);
-    await page.getByTestId('people-add-btn').click();
-    await page.getByTestId('wizard-continue-btn').click();
+    // The tab to rename shows once the receipt has something on it.
+    await page.getByPlaceholder('Item name').fill('Dish 0');
     await page.getByRole('button', { name: 'Rename receipt' }).click();
     const receiptName = page.getByRole('tab').locator('input');
     await receiptName.fill(LONG_RECEIPT);
@@ -73,6 +72,9 @@ export default async function itemsActivePerson({ page, step, assert, evidenceDi
       await page.getByPlaceholder('Item name').last().fill(`Dish ${index}`);
       await page.getByRole('textbox', { name: 'Price' }).last().fill('12.00');
     }
+    await page.getByTestId('wizard-continue-btn').click();
+    await page.getByTestId('people-input').fill(`${LONG_NAME} Tan, Christopherson, Bo`);
+    await page.getByTestId('people-add-btn').click();
     await page.getByTestId('wizard-continue-btn').click();
     await section(LONG_RECEIPT).waitFor();
   });

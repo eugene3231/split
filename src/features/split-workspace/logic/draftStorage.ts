@@ -1,3 +1,4 @@
+import { isBlankReceipt } from '@features/split-workspace/logic/blankReceipt';
 import { z } from 'zod';
 import type { SessionDraft, WorkspaceState } from '@features/split-workspace/types';
 import { BASE_CURRENCY, CURRENCY_CODES } from '@shared/constants';
@@ -189,11 +190,8 @@ function isOnAtDefaultRate(charge: ChargeState, fallback: ChargeState): boolean 
 
 /** Blank receipts used to be saved with both charges on at their default rates, before anyone asked. */
 function switchOffUnaskedCharges(receipt: Receipt): Receipt {
-  const isBlank =
-    !receipt.receiptTotalInput.trim() &&
-    receipt.items.every((item) => !item.name.trim() && !item.amountInput.trim());
   const isUntouched =
-    isBlank &&
+    isBlankReceipt(receipt) &&
     isOnAtDefaultRate(receipt.serviceCharge, defaultServiceChargeState) &&
     isOnAtDefaultRate(receipt.gst, defaultGstState);
   if (!isUntouched) return receipt;

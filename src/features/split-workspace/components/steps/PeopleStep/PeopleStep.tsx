@@ -4,17 +4,11 @@ import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
 import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
 import { usePersonRemoval } from '@features/split-workspace/hooks/usePersonRemoval';
-import type { SessionDraft } from '@features/split-workspace/types';
 import { PersonRow } from './PersonRow';
 import { SavedGroups } from './SavedGroups';
 import { SaveGroupForm } from './SaveGroupForm';
-import { TrySample } from './TrySample';
 
-interface Props {
-  onLoadWorkspace: (draft: SessionDraft) => void;
-}
-
-export function PeopleStep({ onLoadWorkspace }: Props) {
+export function PeopleStep() {
   const { people, addPeople, removePerson, removeAllPeople } = useReceiptStore(
     useShallow((state) => ({
       people: state.people,
@@ -77,8 +71,6 @@ export function PeopleStep({ onLoadWorkspace }: Props) {
           Separate names with commas to add several at once.
         </p>
       </div>
-
-      <TrySample onLoadWorkspace={onLoadWorkspace} />
 
       {people.length > 0 && (
         <section

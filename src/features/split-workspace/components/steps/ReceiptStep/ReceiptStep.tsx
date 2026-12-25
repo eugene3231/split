@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { ReceiptImportActions } from './ReceiptImportActions';
+import { TrySample } from './TrySample';
 import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
 import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
 import { LineItemCard } from '@features/split-workspace/components/shared/LineItemCard';
@@ -17,15 +18,18 @@ import {
   selectActiveReceipt,
   useReceiptStore,
 } from '@features/split-workspace/stores/receiptStore';
+import { hasCharges, isBlankReceipt } from '@features/split-workspace/logic/blankReceipt';
 import { getDetectedItemsCount } from '@features/split-workspace/logic/wizardValidation';
+import type { SessionDraft } from '@features/split-workspace/types';
 import { BASE_CURRENCY } from '@shared/constants';
 import { cn } from '@shared/utils/cn';
 
 type Props = {
   onAddReceipt: () => void;
+  onLoadWorkspace: (draft: SessionDraft) => void;
 };
 
-export function ReceiptStep({ onAddReceipt }: Props) {
+export function ReceiptStep({ onAddReceipt, onLoadWorkspace }: Props) {
   const {
     receipts,
     addItem,
@@ -58,27 +62,39 @@ export function ReceiptStep({ onAddReceipt }: Props) {
   const { items, currency } = receipt;
   const hasItems = items.length > 0;
   const pricedCount = getDetectedItemsCount(items);
+  // Until something is on the bill, the page is only the ways to put something there.
+  const isStarting = receipts.length === 1 && isBlankReceipt(receipt) && !hasCharges(receipt);
 
   return (
     <div>
-      <StepHeader title="Add receipts" className="mb-4 md:mb-6" />
+      <StepHeader
+        title="What's on the bill?"
+        description={
+          isStarting &&
+          'Scan the receipt or type the items. Then pick who had what, and see what each person owes.'
+        }
+        // As tall with its description as with the tabs, so the row being typed in stays put.
+        className={isStarting ? 'mb-6 md:mb-14' : 'mb-4 md:mb-6'}
+      />
 
-      <ReceiptTabs
-        value={receipt.id}
-        onValueChange={setActiveReceiptId}
-        className="mb-6"
-        action={<AddReceiptButton data-testid="receipt-add-receipt-btn" onClick={onAddReceipt} />}
-      >
-        {receipts.map((tab) => (
-          <ReceiptTab
-            key={tab.id}
-            value={tab.id}
-            label={tab.name}
-            onRename={(name) => renameReceipt(tab.id, name)}
-            onRemove={receipts.length > 1 ? () => setRemovingReceiptId(tab.id) : undefined}
-          />
-        ))}
-      </ReceiptTabs>
+      {!isStarting && (
+        <ReceiptTabs
+          value={receipt.id}
+          onValueChange={setActiveReceiptId}
+          className="mb-6"
+          action={<AddReceiptButton data-testid="receipt-add-receipt-btn" onClick={onAddReceipt} />}
+        >
+          {receipts.map((tab) => (
+            <ReceiptTab
+              key={tab.id}
+              value={tab.id}
+              label={tab.name}
+              onRename={(name) => renameReceipt(tab.id, name)}
+              onRemove={receipts.length > 1 ? () => setRemovingReceiptId(tab.id) : undefined}
+            />
+          ))}
+        </ReceiptTabs>
+      )}
       {removingReceipt && (
         <ConfirmDialog
           title={`Remove ${removingReceipt.name}?`}
@@ -192,11 +208,15 @@ export function ReceiptStep({ onAddReceipt }: Props) {
               </div>
             )}
           </section>
+
+          {isStarting && <TrySample onLoadWorkspace={onLoadWorkspace} />}
         </div>
 
-        <div className="xl:col-span-4">
-          <GlobalChargesPanel receipt={receipt} />
-        </div>
+        {!isStarting && (
+          <div className="xl:col-span-4">
+            <GlobalChargesPanel receipt={receipt} />
+          </div>
+        )}
       </div>
     </div>
   );

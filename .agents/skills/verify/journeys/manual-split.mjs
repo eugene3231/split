@@ -10,18 +10,9 @@ export default async function manualSplit({ page, step, aria, storage, assert })
     await page.getByTestId('wizard-continue-btn').click();
   };
 
-  await step('add Dana and Eli from one comma-separated entry', async () => {
-    await page.getByTestId('people-input').waitFor();
-    assert.equal(await page.getByTestId('people-list').count(), 0, 'the split starts with nobody');
-    await page.getByTestId('people-input').fill('Dana, Eli');
-    await page.getByTestId('people-add-btn').click();
-    const rows = await page.getByTestId('people-list').getByRole('listitem').allInnerTexts();
-    assert.equal(rows.length, 2);
-    assert.ok(rows.some((row) => row.includes('Dana')) && rows.some((row) => row.includes('Eli')));
-  });
-
   await step('enter two items on the receipt', async () => {
-    await continueTo('');
+    await page.getByRole('heading', { name: "What's on the bill?" }).waitFor();
+    assert.equal(await page.getByRole('tab').count(), 0, 'no receipt tabs on a blank bill');
     assert.equal(
       await page.getByPlaceholder('Item name').count(),
       1,
@@ -38,8 +29,19 @@ export default async function manualSplit({ page, step, aria, storage, assert })
     await aria('receipt', page.getByTestId('wizard-step-panel'));
   });
 
+  await step('add Dana and Eli from one comma-separated entry', async () => {
+    await continueTo('Add people');
+    await page.getByTestId('people-input').waitFor();
+    assert.equal(await page.getByTestId('people-list').count(), 0, 'the split starts with nobody');
+    await page.getByTestId('people-input').fill('Dana, Eli');
+    await page.getByTestId('people-add-btn').click();
+    const rows = await page.getByTestId('people-list').getByRole('listitem').allInnerTexts();
+    assert.equal(rows.length, 2);
+    assert.ok(rows.some((row) => row.includes('Dana')) && rows.some((row) => row.includes('Eli')));
+  });
+
   await step('Dana takes the Laksa', async () => {
-    await continueTo('');
+    await continueTo('Who had what');
     await page
       .getByRole('group', { name: 'Whose items' })
       .getByRole('button', { name: /Dana/ })

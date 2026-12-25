@@ -46,10 +46,7 @@ export default async function confirmScanReplace({ page, step, shot, aria, stora
     });
   });
 
-  await step('add Dana and save a Gemini key', async () => {
-    await page.getByTestId('people-input').fill('Dana');
-    await page.getByTestId('people-add-btn').click();
-    await page.getByTestId('wizard-continue-btn').click();
+  await step('save a Gemini key', async () => {
     await page.getByRole('button', { name: 'Add key' }).click();
     const key = page.getByRole('dialog', { name: 'Gemini API key' });
     await key
@@ -72,9 +69,15 @@ export default async function confirmScanReplace({ page, step, shot, aria, stora
     await page.getByPlaceholder('Item name').last().fill('Typed by hand');
     await page.getByRole('textbox', { name: 'Price' }).last().fill('12.00');
     await page.getByTestId('wizard-continue-btn').click();
+    await page.getByTestId('people-input').fill('Dana');
+    await page.getByTestId('people-add-btn').click();
+    await page.getByTestId('wizard-continue-btn').click();
     for (const name of ['Nasi Lemak', 'Typed by hand']) {
       await page.getByRole('checkbox', { name }).click();
     }
+    // Items, then People, then the receipt.
+    await page.getByTestId('wizard-back-btn').click();
+    await page.getByTestId('people-input').waitFor();
     await page.getByTestId('wizard-back-btn').click();
     await waitForRow('Typed by hand');
   });
