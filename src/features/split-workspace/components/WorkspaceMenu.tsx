@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent, type ComponentProps } from 'react';
 import { DropdownMenu } from 'radix-ui';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import { useWorkspaceStoreApi } from '@features/split-workspace/stores/receiptStore';
 import { ResetSplitDialog } from '@features/split-workspace/components/ResetSplitDialog';
 import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
 import { PRESET_WORKSPACES } from '@features/split-workspace/logic/presetWorkspaces';
@@ -31,6 +31,7 @@ export function WorkspaceMenu({ onLoadWorkspace, onResetSplit }: WorkspaceMenuPr
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const store = useWorkspaceStoreApi();
 
   const closeMenu = () => {
     setIsOpen(false);
@@ -39,7 +40,7 @@ export function WorkspaceMenu({ onLoadWorkspace, onResetSplit }: WorkspaceMenuPr
 
   const requestLoad = (load: PendingLoad) => {
     closeMenu();
-    const { people, receipts } = useReceiptStore.getState();
+    const { people, receipts } = store.getState();
     if (hasWorkspaceContent(people, receipts)) {
       setConfirmation({ kind: 'load', ...load });
       return;
@@ -54,7 +55,7 @@ export function WorkspaceMenu({ onLoadWorkspace, onResetSplit }: WorkspaceMenuPr
 
   const handleExport = () => {
     closeMenu();
-    downloadWorkspaceFile(exportDraftToJson(useReceiptStore.getState()));
+    downloadWorkspaceFile(exportDraftToJson(store.getState()));
   };
 
   const handleImportClick = () => {

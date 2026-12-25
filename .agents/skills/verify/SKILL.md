@@ -5,7 +5,7 @@ description: Drive the Split bill-splitting web app in a real Chromium the way a
 
 # Verify Split
 
-Split is a browser-only React app served by Vite. There is no backend. The split and saved groups live in `localStorage` and the Gemini key in `sessionStorage`, so every drive runs in a fresh browser context and starts from an empty split. The kit is one script, `.agents/skills/verify/scripts/verify.mjs`, plus journey files in `journeys/`. Run every command from the repo root. The skill lives in `.agents/skills/verify/` so any harness can read it. `.claude/skills/verify` is a symlink to it, so edit the `.agents/` copy.
+Split is a React app served by Vite. Groups sync through Supabase when its env vars are set. Without them the dev server runs groups on a fake server in `localStorage`, and a production build leaves groups out. The split, the saved people and the groups live in `localStorage` and the Gemini key in `sessionStorage`, so every drive runs in a fresh browser context and starts from an empty split. On the dev server `/` is the home screen and the quick split is at `/split`, where the kit opens. The kit is one script, `.agents/skills/verify/scripts/verify.mjs`, plus journey files in `journeys/`. Run every command from the repo root. The skill lives in `.agents/skills/verify/` so any harness can read it. `.claude/skills/verify` is a symlink to it, so edit the `.agents/` copy.
 
 The feature map in [features/README.md](features/README.md) lists what users can do and how to drive each one. Read the matching feature file before you drive it.
 
@@ -17,7 +17,7 @@ pnpm exec playwright install chromium         # once per machine, a no-op when c
 .agents/skills/verify/scripts/verify.mjs launch
 ```
 
-`launch` starts Vite on a free port on `127.0.0.1` with `--strictPort`, records it in `.verify/instances/head.json`, and logs to `.verify/head.vite.log`. It prints `ready: head <url>` only after a headless Chromium loaded the page and found `[data-testid="workspace"]`, so ready means the app rendered, not just that the port answered. If the instance is already live, `launch` says so and starts nothing.
+`launch` starts Vite on a free port on `127.0.0.1` with `--strictPort`, records it in `.verify/instances/head.json`, and logs to `.verify/head.vite.log`. It prints `ready: head <url>` only after a headless Chromium loaded `/split` and found `[data-testid="workspace"]`, so ready means the app rendered, not just that the port answered. If the instance is already live, `launch` says so and starts nothing.
 
 Each checkout gets its own ports and its own `.verify/` dir, so worktrees can verify side by side. Never point the kit at a dev server you did not launch with it: port 5173 is often another project's Vite.
 
@@ -54,6 +54,7 @@ Shipped journeys, all proven:
 - `receipt-tabs` adds three receipts, removes one that is not open with a real press and a confirm, and checks the open receipt stays open, focus lands on its tab, and the next new receipt gets an unused name and the open receipt's currency.
 - `confirm-destructive` proves `Remove all`, `Split all evenly` and removing a receipt each ask first, that Cancel changes nothing, and that the saved draft changes only after the confirm.
 - `separate-profiles` opens a second browser profile beside the first and proves each keeps its own saved split. Copy it for any flow with two people on two devices.
+- `group-two-phones` makes a group on one tab, joins it on another, adds an expense from each (one with no signal), adds a receipt split item by item, settles up, and reopens the quick split left before. Run it at `phone` and `desktop`.
 - `scan-next-step` adds a photo with and without a key, checks that scanning is the card's one solid action and clear of the bottom bar at phone widths, and that the emphasis goes away after a successful scan.
 - `confirm-scan-replace` scans an untouched receipt, then checks that scanning over entered items asks first, sends nothing on cancel, and sends one request on confirm.
 - `try-sample` taps the Lunch for 3 link on a blank first screen and lands on Items, after checking the link goes while an item is typed, without the row moving.

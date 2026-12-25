@@ -5,7 +5,7 @@ import { analyzeReceiptWithGemini } from '@features/receipt-scanner/api/geminiAp
 import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
 import { GeminiApiKeyModal } from '@features/split-workspace/components/GeminiApiKeyModal';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import { quickSplitStore } from '@features/split-workspace/stores/receiptStore';
 import { useReceiptImport } from '@features/split-workspace/components/steps/ReceiptStep/useReceiptImport';
 import {
   makeItem,
@@ -35,7 +35,7 @@ const receipt: OcrResponse = {
 let fetchMock: ReturnType<typeof vi.fn>;
 
 function itemNames() {
-  return useReceiptStore.getState().receipts[0].items.map((item) => item.name);
+  return quickSplitStore.getState().receipts[0].items.map((item) => item.name);
 }
 
 async function scanUntilLimitReached() {
@@ -67,7 +67,7 @@ beforeEach(() => {
   seedStore([], [makeReceipt({ id: 'r1', items: [makeItem({ id: 'old', name: 'Old' })] })], {
     activeReceiptId: 'r1',
   });
-  useReceiptStore
+  quickSplitStore
     .getState()
     .patchReceipt('r1', { receiptFile: new File(['img'], 'r.jpg', { type: 'image/jpeg' }) });
 });
@@ -106,7 +106,7 @@ describe('key modal opened by a failed server scan', () => {
 
   it('keeps edits made while the server scan was running', async () => {
     const { filledIn } = await scanUntilLimitReached();
-    act(() => useReceiptStore.getState().addItem('r1'));
+    act(() => quickSplitStore.getState().addItem('r1'));
 
     saveKey('AIza-new');
 

@@ -8,7 +8,7 @@ import type {
   ReceiptBreakdownSection,
 } from '@features/split-workspace/summary/breakdown/types';
 import { SlipTotal } from '@features/split-workspace/summary/SlipTotal';
-import { PersonAvatar } from '@features/split-workspace/components/shared/PersonAvatar';
+import { PersonAvatar } from '@shared/components/PersonAvatar';
 import {
   formatChargeAmount,
   formatConversionLines,

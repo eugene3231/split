@@ -12,6 +12,7 @@ vi.mock('@features/split-workspace/stores/receiptStore', () => ({
   useReceiptStore: vi.fn((selector: (state: Record<string, unknown>) => unknown) =>
     selector(storeMock),
   ),
+  useWorkspaceStoreApi: () => ({ getState: () => storeMock }),
   selectActiveReceipt: (state: { receipts: { id: string }[]; activeReceiptId: string }) =>
     state.receipts.find((receipt) => receipt.id === state.activeReceiptId),
 }));

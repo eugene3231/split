@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import { quickSplitStore } from '@features/split-workspace/stores/receiptStore';
 import { useSavedGroupsStore } from '@features/split-workspace/stores/savedGroupsStore';
 import { makeItem, makeReceipt } from '../../../../../tests/integration/testHelpers';
 import { TrySample } from './TrySample';
 
 beforeEach(() => {
   window.localStorage.clear();
-  useReceiptStore.getState().resetSplit();
+  quickSplitStore.getState().resetSplit();
   useSavedGroupsStore.setState({ groups: [] });
 });
 
@@ -24,13 +24,13 @@ describe('TrySample', () => {
   it('is not offered once someone is added', () => {
     render(<TrySample onLoadWorkspace={vi.fn()} />);
 
-    act(() => useReceiptStore.getState().addPeople(['Ana']));
+    act(() => quickSplitStore.getState().addPeople(['Ana']));
 
     expect(screen.queryByTestId('try-sample-btn')).not.toBeInTheDocument();
   });
 
   it('is not offered over a receipt with items on it, even with nobody in the split', () => {
-    useReceiptStore.setState({
+    quickSplitStore.setState({
       receipts: [makeReceipt({ id: 'r1', items: [makeItem({ name: 'Laksa' })] })],
       activeReceiptId: 'r1',
     });

@@ -7,6 +7,7 @@ import { hasDataScanReplaces } from '@features/split-workspace/logic/applyOcrRes
 import {
   selectActiveReceipt,
   useReceiptStore,
+  useWorkspaceStoreApi,
 } from '@features/split-workspace/stores/receiptStore';
 import { TurnstileCheck } from '@features/receipt-scanner/components/TurnstileCheck';
 import { resolveScanTransport } from '@features/receipt-scanner/logic/scanTransport';
@@ -30,6 +31,7 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
     null,
   );
   const scanButtonRef = useRef<HTMLButtonElement>(null);
+  const store = useWorkspaceStoreApi();
 
   const transport = useGeminiStore((s) => resolveScanTransport(s.geminiApiKeyInput).kind);
   const canScan = transport !== 'none';
@@ -83,7 +85,7 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
       setShowApiKeyModal(true);
       return;
     }
-    if (receiptFile && hasDataScanReplaces(selectActiveReceipt(useReceiptStore.getState()))) {
+    if (receiptFile && hasDataScanReplaces(selectActiveReceipt(store.getState()))) {
       setScanToConfirm({ receiptId: activeReceiptId, file: receiptFile });
       return;
     }

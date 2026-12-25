@@ -10,7 +10,7 @@ import {
   resetAllStores,
   seedStore,
 } from '../../../../../tests/integration/testHelpers';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import { quickSplitStore } from '@features/split-workspace/stores/receiptStore';
 import { equalShares } from '@features/split-workspace/logic/assignment';
 import { ReceiptStep } from './ReceiptStep';
 
@@ -51,7 +51,7 @@ function renderReceipt(receipt: Partial<Receipt> = {}) {
 }
 
 function activeReceipt() {
-  return useReceiptStore.getState().receipts[0];
+  return quickSplitStore.getState().receipts[0];
 }
 
 function computedTotal() {
@@ -117,7 +117,7 @@ describe('ReceiptStep', () => {
     render(<ReceiptStep onAddReceipt={vi.fn()} onLoadWorkspace={vi.fn()} />);
     expect(screen.getAllByRole('button', { name: 'Remove item' })).toHaveLength(1);
 
-    act(() => useReceiptStore.getState().setActiveReceiptId('r2'));
+    act(() => quickSplitStore.getState().setActiveReceiptId('r2'));
 
     expect(screen.getAllByRole('button', { name: 'Remove item' })).toHaveLength(2);
     expect(screen.getByRole('heading', { name: 'Items 2' })).toBeInTheDocument();
@@ -241,10 +241,10 @@ describe('ReceiptStep', () => {
       press(screen.getByRole('button', { name: 'Remove Lunch' }));
 
       const dialog = screen.getByRole('alertdialog', { name: 'Remove Lunch?' });
-      expect(useReceiptStore.getState().receipts).toHaveLength(3);
+      expect(quickSplitStore.getState().receipts).toHaveLength(3);
       fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-      expect(useReceiptStore.getState().receipts).toHaveLength(3);
+      expect(quickSplitStore.getState().receipts).toHaveLength(3);
     });
 
     it('removes exactly the pressed receipt and keeps the open one open', () => {
@@ -253,7 +253,7 @@ describe('ReceiptStep', () => {
       press(screen.getByRole('button', { name: 'Remove Lunch' }));
       confirmRemoval();
 
-      const state = useReceiptStore.getState();
+      const state = quickSplitStore.getState();
       expect(state.receipts.map((receipt) => receipt.name)).toEqual(['Dinner', 'Drinks']);
       expect(state.activeReceiptId).toBe('r2');
       expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Dinner');

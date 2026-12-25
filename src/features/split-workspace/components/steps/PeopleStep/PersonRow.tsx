@@ -1,5 +1,5 @@
 import type { Person } from '@shared/types';
-import { PersonAvatar } from '@features/split-workspace/components/shared/PersonAvatar';
+import { PersonAvatar } from '@shared/components/PersonAvatar';
 import { cn } from '@shared/utils/cn';
 
 interface Props {

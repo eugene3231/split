@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PayerSelect } from './PayerSelect';
 import { SummaryStep } from './SummaryStep';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import { quickSplitStore } from '@features/split-workspace/stores/receiptStore';
 import {
   amountCharge,
   makeItem,
@@ -53,10 +54,10 @@ describe('SummaryStep', () => {
     const lunch = makeReceipt({ name: 'Lunch', items: items() });
     const dinner = makeReceipt({ name: 'Dinner', items: items() });
     seedStore([alice], [lunch, dinner]);
-    useReceiptStore.getState().setActiveReceiptId(lunch.id);
+    quickSplitStore.getState().setActiveReceiptId(lunch.id);
     const openAtAdd = vi.fn();
     render(
-      <SummaryStep onAddReceipt={() => openAtAdd(useReceiptStore.getState().activeReceiptId)} />,
+      <SummaryStep onAddReceipt={() => openAtAdd(quickSplitStore.getState().activeReceiptId)} />,
     );
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: /Dinner/ }));
@@ -98,7 +99,7 @@ describe('SummaryStep', () => {
       [alice, bob],
       [makeReceipt({ items: [makeItem({ amountInput: '10', assignment })] })],
     );
-    render(<SummaryStep onAddReceipt={vi.fn()} />);
+    render(<SummaryStep onAddReceipt={vi.fn()} payerSelect={<PayerSelect />} />);
     expect(screen.queryByText('Pays Alice')).toBeNull();
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Paid by' }), {
@@ -291,12 +292,12 @@ describe('SummaryStep', () => {
     render(<SummaryStep onAddReceipt={vi.fn()} />);
 
     fireEvent.click(screen.getByTestId('apply-discount-reconcile-btn'));
-    const afterFirstTap = useReceiptStore.getState().receipts;
+    const afterFirstTap = quickSplitStore.getState().receipts;
     expect(afterFirstTap[0].discount).toMatchObject({ mode: 'amount', amountInput: '1.00' });
     expect(screen.getByText(/Mismatch found/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('apply-discount-reconcile-btn'));
-    expect(useReceiptStore.getState().receipts).toBe(afterFirstTap);
+    expect(quickSplitStore.getState().receipts).toBe(afterFirstTap);
   });
 
   it('adds a short receipt total as rounding that every opened card then shows', () => {
@@ -432,7 +433,7 @@ describe('SummaryStep', () => {
   });
   it('shows QR readiness only after generation and replaces it when the number changes', async () => {
     seedDinner();
-    const aliceId = useReceiptStore.getState().people[0].id;
+    const aliceId = quickSplitStore.getState().people[0].id;
     let complete!: (urls: Record<string, string>) => void;
     generatePaynowQrDataUrls.mockImplementation(
       () =>

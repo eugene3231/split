@@ -5,7 +5,7 @@ import type { OcrResponse } from '@shared/types';
 import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
 import { useTurnstileStore } from '@features/receipt-scanner/stores/turnstileStore';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import { quickSplitStore } from '@features/split-workspace/stores/receiptStore';
 import { ReceiptStep } from '@features/split-workspace/components/steps/ReceiptStep/ReceiptStep';
 import { useReceiptImport } from '@features/split-workspace/components/steps/ReceiptStep/useReceiptImport';
 import { equalShares } from '@features/split-workspace/logic/assignment';
@@ -44,7 +44,7 @@ function seedReceiptWithFile() {
     ],
     { activeReceiptId: 'r1' },
   );
-  useReceiptStore
+  quickSplitStore
     .getState()
     .patchReceipt('r1', { receiptFile: new File(['img'], 'r.jpg', { type: 'image/jpeg' }) });
 }
@@ -69,8 +69,8 @@ describe('receipt step scanning through the server', () => {
   it('scans an untouched receipt on the first press, with no key and no dialog', async () => {
     window.localStorage.setItem('split.deviceToken', 'pass');
     fetchMock.mockResolvedValueOnce(Response.json({ receipt }));
-    useReceiptStore.getState().resetSplit();
-    const { activeReceiptId, patchReceipt } = useReceiptStore.getState();
+    quickSplitStore.getState().resetSplit();
+    const { activeReceiptId, patchReceipt } = quickSplitStore.getState();
     patchReceipt(activeReceiptId, {
       receiptFile: new File(['%PDF-'], 'r.pdf', { type: 'application/pdf' }),
     });
@@ -91,7 +91,7 @@ describe('receipt step scanning through the server', () => {
 
     await act(() => result.current.handleScanReceipt());
 
-    const items = useReceiptStore.getState().receipts[0].items;
+    const items = quickSplitStore.getState().receipts[0].items;
     expect(items.map((item) => item.name)).toEqual(['Nasi Lemak']);
     expect(useGeminiStore.getState().showApiKeyModal).toBe(false);
   });
@@ -136,7 +136,7 @@ describe('receipt step scanning through the server', () => {
     expect(useGeminiStore.getState().apiKeyRequest?.reason).toBe(
       "You've used today's free scans. Add your own Gemini key to keep scanning.",
     );
-    expect(useReceiptStore.getState().receipts[0].items.map((item) => item.name)).toEqual(['Old']);
+    expect(quickSplitStore.getState().receipts[0].items.map((item) => item.name)).toEqual(['Old']);
     expect(useScanStore.getState().scanStateByReceipt.r1.isScanning).toBe(false);
   });
 

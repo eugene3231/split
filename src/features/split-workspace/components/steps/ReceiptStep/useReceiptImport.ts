@@ -1,13 +1,18 @@
 import { useShallow } from 'zustand/shallow';
 import { scanReceipt, useScanStore } from '@features/receipt-scanner';
 import { useGeminiStore, type SavedApiKey } from '@features/split-workspace/stores/geminiStore';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import {
+  isWorkspaceRetired,
+  useReceiptStore,
+  useWorkspaceStoreApi,
+} from '@features/split-workspace/stores/receiptStore';
 
 interface UseReceiptImportArgs {
   activeReceiptId: string;
 }
 
 export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
+  const store = useWorkspaceStoreApi();
   const patchReceipt = useReceiptStore((state) => state.patchReceipt);
   const askForApiKey = useGeminiStore((state) => state.askForApiKey);
   const { geminiApiKeyInput, geminiModel } = useGeminiStore(
@@ -26,7 +31,7 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
 
   /** Resolves to whether the scan filled in the receipt. */
   const handleScanReceipt = async (): Promise<boolean> => {
-    const { receipts, people } = useReceiptStore.getState();
+    const { receipts, people } = store.getState();
     const receipt = receipts.find((candidate) => candidate.id === activeReceiptId);
     if (!receipt) return false;
     const scannedFile = receipt.receiptFile ?? null;
@@ -42,7 +47,8 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
         apiKeyInput,
         model,
         isCurrent: () =>
-          useReceiptStore.getState().receipts.find((candidate) => candidate.id === activeReceiptId)
+          !isWorkspaceRetired(store) &&
+          store.getState().receipts.find((candidate) => candidate.id === activeReceiptId)
             ?.receiptFile === scannedFile,
         onNeedsKey: (reason) => {
           keyRequest = askForApiKey(reason);
@@ -53,18 +59,18 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
     const savedKey = await keyRequest;
     if (savedKey) payload = await scanWith(savedKey.apiKey, savedKey.model);
 
-    if (!payload) {
+    if (!payload || isWorkspaceRetired(store)) {
       return false;
     }
 
-    const currentReceipt = useReceiptStore
+    const currentReceipt = store
       .getState()
       .receipts.find((candidate) => candidate.id === activeReceiptId);
     if (currentReceipt && (currentReceipt.receiptFile ?? null) !== scannedFile) {
       return false;
     }
 
-    const result = useReceiptStore.getState().applyReceiptScan({ receipt, people, payload });
+    const result = store.getState().applyReceiptScan({ receipt, people, payload });
     if (result.kind === 'applied') {
       useScanStore.getState().setPhotoState(receipt.id, 'read');
       return true;

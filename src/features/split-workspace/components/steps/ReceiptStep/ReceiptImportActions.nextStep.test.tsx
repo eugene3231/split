@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyzeReceiptWithGemini } from '@features/receipt-scanner/api/geminiApi';
 import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import { quickSplitStore, useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import type { OcrResponse } from '@shared/types';
 import { resetAllStores } from '../../../../../tests/integration/testHelpers';
 import { ReceiptImportActions } from './ReceiptImportActions';
@@ -80,7 +80,7 @@ describe('before a photo is added', () => {
   });
 
   const typeAnItem = () => {
-    const { activeReceiptId, receipts, updateItem } = useReceiptStore.getState();
+    const { activeReceiptId, receipts, updateItem } = quickSplitStore.getState();
     updateItem(activeReceiptId, receipts[0].items[0].id, (item) => ({ ...item, amountInput: '5' }));
   };
 
@@ -251,7 +251,7 @@ describe('the next step after a photo is added', () => {
 
   it('does not keep the photo of a receipt that was removed', async () => {
     render(<ScanCard />);
-    const { activeReceiptId, addReceipt, removeReceipt } = useReceiptStore.getState();
+    const { activeReceiptId, addReceipt, removeReceipt } = quickSplitStore.getState();
     addPhoto();
     await scan();
 
@@ -267,14 +267,14 @@ describe('the next step after a photo is added', () => {
 
 describe('scanning over entered data', () => {
   function enterItem() {
-    const { receipts, updateItem } = useReceiptStore.getState();
+    const { receipts, updateItem } = quickSplitStore.getState();
     updateItem(receipts[0].id, receipts[0].items[0].id, (item) => ({
       ...item,
       name: 'Typed by hand',
       amountInput: '8.00',
     }));
   }
-  const itemNames = () => useReceiptStore.getState().receipts[0].items.map((item) => item.name);
+  const itemNames = () => quickSplitStore.getState().receipts[0].items.map((item) => item.name);
 
   it('scans an untouched receipt straight away', async () => {
     render(<ScanCard />);
@@ -343,7 +343,7 @@ describe('scanning over entered data', () => {
 
   it.each([
     ['the photo', () => addPhoto(photo('drinks.jpg'))],
-    ['the open receipt', () => act(() => useReceiptStore.getState().addReceipt())],
+    ['the open receipt', () => act(() => quickSplitStore.getState().addReceipt())],
   ])('takes the question back when %s changes', async (_, change) => {
     enterItem();
     render(<ScanCard />);

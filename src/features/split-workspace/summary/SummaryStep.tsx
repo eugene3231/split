@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ReconciliationNotice } from '@features/split-workspace/components/shared/ReconciliationNotice';
 import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
@@ -7,7 +7,10 @@ import { BottomNavStatus } from '@features/split-workspace/components/BottomNav'
 import { canShareImages } from '@features/split-workspace/summary/shareSplit';
 import { PersonBreakdownCard } from '@features/split-workspace/summary/breakdown/PersonBreakdownCard';
 import { BASE_CURRENCY } from '@shared/constants';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import {
+  useReceiptStore,
+  useWorkspaceStoreApi,
+} from '@features/split-workspace/stores/receiptStore';
 import { SummaryTabs } from './SummaryTabs';
 import { CurrencyToggle } from './CurrencyToggle';
 import { GrandTotalCard } from './GrandTotalCard';
@@ -25,14 +28,25 @@ import { cn } from '@shared/utils/cn';
 import { tearApart } from './tearApart';
 
 export type SummaryStepProps = {
-  /** Where the bottom bar takes the step's primary action, Share or Save image. */
+  /** Where the bottom bar takes the step's primary action. */
   actionSlot?: HTMLDivElement | null;
-  onAddReceipt: () => void;
+  /** Takes the bottom bar's place of Share or Save image. */
+  primaryAction?: ReactNode;
+  /** Left out, the summary offers no way to add another receipt. */
+  onAddReceipt?: () => void;
+  /** Left out, the summary does not ask who paid. */
+  payerSelect?: ReactNode;
 };
 
-export function SummaryStep({ actionSlot, onAddReceipt }: SummaryStepProps) {
+export function SummaryStep({
+  actionSlot,
+  primaryAction,
+  onAddReceipt,
+  payerSelect,
+}: SummaryStepProps) {
+  const store = useWorkspaceStoreApi();
   const [activeTab, setActiveTab] = useState<string>(() => {
-    const receipts = useReceiptStore.getState().receipts;
+    const receipts = store.getState().receipts;
     return receipts.length > 1 ? 'total' : receipts[0].id;
   });
   const [showBaseCurrency, setShowBaseCurrency] = useState(false);
@@ -63,10 +77,12 @@ export function SummaryStep({ actionSlot, onAddReceipt }: SummaryStepProps) {
   const showCurrencyControls = view.billedCurrencies.some((currency) => currency !== BASE_CURRENCY);
 
   // A new receipt takes after the open one, which is the one on show here.
-  const addReceipt = () => {
-    if (receiptForExport) setActiveReceiptId(receiptForExport.id);
-    onAddReceipt();
-  };
+  const addReceipt =
+    onAddReceipt &&
+    (() => {
+      if (receiptForExport) setActiveReceiptId(receiptForExport.id);
+      onAddReceipt();
+    });
 
   const [canShareImage] = useState(canShareImages);
   const isOverview = mode === 'overview';
@@ -89,7 +105,7 @@ export function SummaryStep({ actionSlot, onAddReceipt }: SummaryStepProps) {
 
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 [&>button]:mb-0">
           <SummaryModeToggle mode={mode} onModeChange={changeMode} />
-          {receipts.length === 1 && (
+          {receipts.length === 1 && addReceipt && (
             <AddReceiptButton
               data-testid="summary-add-receipt-btn"
               labelOnPhones
@@ -123,6 +139,7 @@ export function SummaryStep({ actionSlot, onAddReceipt }: SummaryStepProps) {
             displayCurrency={view.total.currency}
             currentReceipt={receiptForExport}
             payer={payer}
+            payerSelect={payerSelect}
             showsPersonCards={!isOverview}
             onRenameReceipt={renameReceipt}
           />
@@ -132,7 +149,7 @@ export function SummaryStep({ actionSlot, onAddReceipt }: SummaryStepProps) {
           <ExportActions
             exportState={exportState}
             text={text}
-            onDownload={canShareImage ? download : undefined}
+            onDownload={primaryAction || canShareImage ? download : undefined}
             onCopy={copy}
             onPreview={preview}
           />
@@ -190,12 +207,14 @@ export function SummaryStep({ actionSlot, onAddReceipt }: SummaryStepProps) {
                 view.total.currency,
               )}
             />
-            <PrimaryExportButton
-              exportState={exportState}
-              canShareImage={canShareImage}
-              onShare={share}
-              onDownload={download}
-            />
+            {primaryAction ?? (
+              <PrimaryExportButton
+                exportState={exportState}
+                canShareImage={canShareImage}
+                onShare={share}
+                onDownload={download}
+              />
+            )}
           </>,
           actionSlot,
         )}

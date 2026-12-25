@@ -15,7 +15,7 @@ import { useSlideDirection } from '@features/split-workspace/hooks/useSlideDirec
 import type { AssignMode } from '@features/split-workspace/types';
 import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
 import { SlideIn } from '@features/split-workspace/components/shared/SlideIn';
-import { SegmentedToggle } from '@features/split-workspace/components/shared/SegmentedToggle';
+import { SegmentedToggle } from '@shared/components/SegmentedToggle';
 import { personColor } from '@shared/utils/personColors';
 import { ClaimPeopleRail } from './ClaimPeopleRail';
 import { ItemClaimList } from './ItemClaimList';

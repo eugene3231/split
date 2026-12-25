@@ -1,6 +1,6 @@
 import type { ClaimPerson, ClaimSection } from '@features/split-workspace/logic/claim';
 import type { SlideDirection } from '@features/split-workspace/hooks/useSlideDirection';
-import { PersonAvatar } from '@features/split-workspace/components/shared/PersonAvatar';
+import { PersonAvatar } from '@shared/components/PersonAvatar';
 import { SlideIn } from '@features/split-workspace/components/shared/SlideIn';
 import { ReceiptLeftPill } from './ReceiptLeftPill';
 

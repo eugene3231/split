@@ -3,7 +3,7 @@ import { StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_GEMINI_MODEL, GEMINI_MODELS } from '@features/receipt-scanner/constants';
 import { LOCAL_STORAGE_OCR_SETTINGS_KEY } from '@features/split-workspace/constants';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import { quickSplitStore } from '@features/split-workspace/stores/receiptStore';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 
 const { generatePersonBreakdownImageMock } = vi.hoisted(() => ({
@@ -16,6 +16,7 @@ vi.mock('@features/split-workspace/summary/breakdown/personBreakdownImage', () =
 
 import { ReceiptSplitterPage } from '@pages/ReceiptSplitterPage';
 import { NOBODY, equalShares, makeAssignment } from '@features/split-workspace/logic/assignment';
+import { appUpdateHeld } from '@shared/logic/appUpdateHold';
 import { reloadWorkspace } from '../tests/integration/testHelpers';
 
 // ---------------------------------------------------------------------------
@@ -23,7 +24,7 @@ import { reloadWorkspace } from '../tests/integration/testHelpers';
 // ---------------------------------------------------------------------------
 
 function resetStore() {
-  useReceiptStore.getState().resetSplit();
+  quickSplitStore.getState().resetSplit();
   useGeminiStore.setState({
     geminiApiKeyInput: 'test-key',
     geminiModel: DEFAULT_GEMINI_MODEL,
@@ -463,7 +464,7 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.getByTestId('wizard-continue-btn')).toBeDisabled();
 
       act(() =>
-        useReceiptStore.getState().patchReceipt('r1', {
+        quickSplitStore.getState().patchReceipt('r1', {
           items: [
             {
               id: 'r1-i1',
@@ -517,12 +518,12 @@ describe('ReceiptSplitterPage integration', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Split all evenly' }));
       const dialog = screen.getByRole('alertdialog');
       expect(dialog).not.toHaveTextContent(/replaces/i);
-      expect(useReceiptStore.getState().receipts[0].items[0].assignment).toEqual(NOBODY);
+      expect(quickSplitStore.getState().receipts[0].items[0].assignment).toEqual(NOBODY);
       fireEvent.click(within(dialog).getByRole('button', { name: 'Split evenly' }));
 
       expectActiveStepNav('items');
       expect(
-        Object.keys(useReceiptStore.getState().receipts[0].items[0].assignment.shares),
+        Object.keys(quickSplitStore.getState().receipts[0].items[0].assignment.shares),
       ).toEqual(['p1', 'p2']);
     });
 
@@ -570,10 +571,10 @@ describe('ReceiptSplitterPage integration', () => {
       );
 
       expectActiveStepNav('items');
-      expect(useReceiptStore.getState().receipts[0].items[0].assignment).toEqual(
+      expect(quickSplitStore.getState().receipts[0].items[0].assignment).toEqual(
         makeAssignment({ p1: 2, p2: 1 }),
       );
-      expect(useReceiptStore.getState().receipts[1].items[0].assignment).toEqual(
+      expect(quickSplitStore.getState().receipts[1].items[0].assignment).toEqual(
         equalShares(['p1', 'p2']),
       );
     });
@@ -586,13 +587,13 @@ describe('ReceiptSplitterPage integration', () => {
       clickContinue();
       expect(screen.getByRole('button', { name: 'Split all evenly' })).toBeDisabled();
       fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i1'));
-      const original = useReceiptStore.getState().receipts;
+      const original = quickSplitStore.getState().receipts;
       fireEvent.click(screen.getByRole('button', { name: 'Split all evenly' }));
       expect(screen.getByRole('alertdialog')).toHaveTextContent(/replaces/i);
       fireEvent.click(
         within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }),
       );
-      expect(useReceiptStore.getState().receipts).toEqual(original);
+      expect(quickSplitStore.getState().receipts).toEqual(original);
       fireEvent.click(screen.getByRole('button', { name: 'Split all evenly' }));
       fireEvent.click(
         within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Split evenly' }),
@@ -613,7 +614,7 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.queryByTestId('receipt-empty-state')).not.toBeInTheDocument();
 
       // Remove all items via the store to trigger empty state
-      const { activeReceiptId, patchReceipt } = useReceiptStore.getState();
+      const { activeReceiptId, patchReceipt } = quickSplitStore.getState();
       act(() => patchReceipt(activeReceiptId, { items: [] }));
       await waitFor(() => expect(screen.getByTestId('receipt-empty-state')).toBeInTheDocument());
     });
@@ -624,12 +625,12 @@ describe('ReceiptSplitterPage integration', () => {
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
       // Clear items to trigger empty state
-      const { activeReceiptId, patchReceipt } = useReceiptStore.getState();
+      const { activeReceiptId, patchReceipt } = quickSplitStore.getState();
       act(() => patchReceipt(activeReceiptId, { items: [] }));
       await waitFor(() => expect(screen.getByTestId('receipt-empty-state')).toBeInTheDocument());
 
       fireEvent.click(screen.getByTestId('receipt-add-item-btn'));
-      expect(useReceiptStore.getState().receipts[0].items.length).toBe(1);
+      expect(quickSplitStore.getState().receipts[0].items.length).toBe(1);
     });
   });
 
@@ -757,7 +758,7 @@ describe('ReceiptSplitterPage integration', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Split evenly' }));
 
       expect(screen.getByTestId('export-save-image-btn')).toBeInTheDocument();
-      const items = useReceiptStore.getState().receipts[0].items;
+      const items = quickSplitStore.getState().receipts[0].items;
       expect(items[1].assignment).toEqual(equalShares(['p1', 'p2']));
       expect(items[0].assignment).toEqual(equalShares(['p1']));
     });
@@ -807,7 +808,7 @@ describe('ReceiptSplitterPage integration', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Split evenly' }));
 
       expect(screen.getByTestId('export-save-image-btn')).toBeInTheDocument();
-      const [item] = useReceiptStore.getState().receipts[0].items;
+      const [item] = quickSplitStore.getState().receipts[0].items;
       expect(item.assignment).toEqual({ shares: { p1: 3, p2: 1 }, unassignedShare: 0 });
     });
 
@@ -822,7 +823,7 @@ describe('ReceiptSplitterPage integration', () => {
 
       fireEvent.click(screen.getByTestId('claim-item-toggle-r2-i1'));
 
-      const [, r2] = useReceiptStore.getState().receipts;
+      const [, r2] = quickSplitStore.getState().receipts;
       expect(r2.items[0].assignment).toEqual(equalShares(['p1']));
     });
 
@@ -837,7 +838,7 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.getByTestId('wizard-continue-btn')).toHaveTextContent('Split 2 left evenly');
 
       fireEvent.click(screen.getByTestId('item-claim-chip-r1-i1-p2'));
-      expect(useReceiptStore.getState().receipts[0].items[0].assignment).toEqual(
+      expect(quickSplitStore.getState().receipts[0].items[0].assignment).toEqual(
         equalShares(['p2']),
       );
       expect(screen.getAllByTestId('claim-person-p2')[0]).toHaveTextContent('$2.00');
@@ -1134,7 +1135,7 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.queryByTestId('wizard-continue-btn')).not.toBeInTheDocument();
 
       act(() =>
-        useReceiptStore.getState().updateItem('r1', 'r1-i1', (item) => ({
+        quickSplitStore.getState().updateItem('r1', 'r1-i1', (item) => ({
           ...item,
           assignment: NOBODY,
         })),
@@ -1154,7 +1155,7 @@ describe('ReceiptSplitterPage integration', () => {
       fireEvent.click(screen.getByTestId('workspace-preset-dinner-for-twelve'));
 
       expectActiveStepNav('items');
-      expect(useReceiptStore.getState().people).toHaveLength(12);
+      expect(quickSplitStore.getState().people).toHaveLength(12);
       expect(screen.getByTestId('wizard-step-nav-final')).not.toBeDisabled();
     });
 
@@ -1172,15 +1173,15 @@ describe('ReceiptSplitterPage integration', () => {
 
       fireEvent.click(openResetDialog().getByRole('button', { name: 'Cancel' }));
       expectActiveStepNav('items');
-      expect(useReceiptStore.getState().people.map((person) => person.name)).toEqual([
+      expect(quickSplitStore.getState().people.map((person) => person.name)).toEqual([
         'Alice',
         'Bob',
       ]);
-      expect(useReceiptStore.getState().receipts[0].items[0].name).toBe('Chicken Rice');
+      expect(quickSplitStore.getState().receipts[0].items[0].name).toBe('Chicken Rice');
 
       fireEvent.click(openResetDialog().getByRole('button', { name: 'Reset split' }));
       expectActiveStepNav('receipt');
-      const { people, receipts } = useReceiptStore.getState();
+      const { people, receipts } = quickSplitStore.getState();
       expect(people).toEqual([]);
       expect(receipts).toHaveLength(1);
       expect(receipts[0].items.map((item) => item.name)).not.toContain('Chicken Rice');
@@ -1279,13 +1280,35 @@ it('completes a person removal when navigating away before the exit finishes', (
   try {
     openPeopleStep();
     addPeople('Alice, Bob');
-    const alice = useReceiptStore.getState().people.find((person) => person.name === 'Alice');
+    const alice = quickSplitStore.getState().people.find((person) => person.name === 'Alice');
     if (!alice) throw new Error('Alice was not added');
     fireEvent.click(screen.getByTestId(`remove-person-${alice.id}`));
     clickContinue();
     clickBack();
-    expect(useReceiptStore.getState().people.map((person) => person.name)).toEqual(['Bob']);
+    expect(quickSplitStore.getState().people.map((person) => person.name)).toEqual(['Bob']);
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+describe('app updates', () => {
+  it('waits on the receipt step and while a photo is loaded, which a reload would lose', () => {
+    seedDraft({});
+    render(<ReceiptSplitterPage />);
+    const onReceipt = appUpdateHeld();
+    clickContinue();
+    const onItems = appUpdateHeld();
+    clickBack();
+    const onPeople = appUpdateHeld();
+    act(() =>
+      quickSplitStore.getState().patchReceipt('r1', { receiptFile: new File(['x'], 'r.jpg') }),
+    );
+
+    expect({ onReceipt, onItems, onPeople }).toEqual({
+      onReceipt: true,
+      onItems: false,
+      onPeople: false,
+    });
+    expect(appUpdateHeld()).toBe(true);
+  });
 });

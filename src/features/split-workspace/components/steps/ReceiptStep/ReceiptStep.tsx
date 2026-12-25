@@ -25,8 +25,10 @@ import { BASE_CURRENCY } from '@shared/constants';
 import { cn } from '@shared/utils/cn';
 
 type Props = {
-  onAddReceipt: () => void;
-  onLoadWorkspace: (draft: SessionDraft) => void;
+  /** Left out, the workspace keeps to the one receipt it has. */
+  onAddReceipt?: () => void;
+  /** Left out, a blank receipt offers no sample. */
+  onLoadWorkspace?: (draft: SessionDraft) => void;
 };
 
 export function ReceiptStep({ onAddReceipt, onLoadWorkspace }: Props) {
@@ -82,7 +84,11 @@ export function ReceiptStep({ onAddReceipt, onLoadWorkspace }: Props) {
           value={receipt.id}
           onValueChange={setActiveReceiptId}
           className="mb-6"
-          action={<AddReceiptButton data-testid="receipt-add-receipt-btn" onClick={onAddReceipt} />}
+          action={
+            onAddReceipt && (
+              <AddReceiptButton data-testid="receipt-add-receipt-btn" onClick={onAddReceipt} />
+            )
+          }
         >
           {receipts.map((tab) => (
             <ReceiptTab
@@ -209,7 +215,7 @@ export function ReceiptStep({ onAddReceipt, onLoadWorkspace }: Props) {
             )}
           </section>
 
-          {isStarting && <TrySample onLoadWorkspace={onLoadWorkspace} />}
+          {isStarting && onLoadWorkspace && <TrySample onLoadWorkspace={onLoadWorkspace} />}
         </div>
 
         {!isStarting && (

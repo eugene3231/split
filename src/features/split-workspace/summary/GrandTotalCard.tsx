@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Person, Receipt } from '@shared/types';
 import { formatMoneyAmount, getCurrencySymbol } from '@shared/logic/core/money';
 import { ReceiptNameField } from '@features/split-workspace/components/shared/ReceiptNameField';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { cn } from '@shared/utils/cn';
-import { PayerSelect } from './PayerSelect';
 import { PayNowField } from './PayNowField';
 import { SlipTotal } from './SlipTotal';
 import type { PayNowStatus } from './useSummaryModel';
@@ -18,6 +17,7 @@ interface Props {
   displayCurrency: CurrencyCode;
   currentReceipt: Receipt | null;
   payer: Person | undefined;
+  payerSelect?: ReactNode;
   /** Overview has no person cards, so the PayNow note points back to By person. */
   showsPersonCards: boolean;
   onRenameReceipt: (id: string, name: string) => void;
@@ -30,6 +30,7 @@ export function GrandTotalCard({
   displayCurrency,
   currentReceipt,
   payer,
+  payerSelect,
   showsPersonCards,
   onRenameReceipt,
 }: Props) {
@@ -81,7 +82,7 @@ export function GrandTotalCard({
             {formatMoneyAmount(grandTotal, displayCurrency)}
           </SlipTotal>
         </p>
-        <PayerSelect />
+        {payerSelect}
       </div>
 
       {(showPayNow || statusMessage) && (

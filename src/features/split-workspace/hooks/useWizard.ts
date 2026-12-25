@@ -1,8 +1,18 @@
 import { useEffect, useState } from 'react';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import { useShallow } from 'zustand/shallow';
+import {
+  selectActiveReceipt,
+  useReceiptStore,
+  useWorkspaceStoreApi,
+} from '@features/split-workspace/stores/receiptStore';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import type { EditableItem, Person, Receipt } from '@shared/types';
-import type { AssignMode, SessionDraft, WizardStep } from '@features/split-workspace/types';
+import {
+  WIZARD_STEPS,
+  type AssignMode,
+  type SessionDraft,
+  type WizardStep,
+} from '@features/split-workspace/types';
 import { loadWizardState, saveWizardState } from '@features/split-workspace/logic/persistence';
 import { resolveWizardStep } from '@features/split-workspace/logic/wizardState';
 import { getContinueLabel } from '@features/split-workspace/logic/wizardSteps';
@@ -16,16 +26,23 @@ import {
 import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
 import { splitUnassignedItemsEqually } from '@features/split-workspace/logic/assignmentInteraction';
 
-export function useWizard(items: EditableItem[], people: Person[], receipts: Receipt[]) {
+export function useWizard(
+  items: EditableItem[],
+  people: Person[],
+  receipts: Receipt[],
+  /** The steps this wizard walks, in order; a step left out is never shown. */
+  steps: readonly WizardStep[] = WIZARD_STEPS,
+) {
   const setShowApiKeyModal = useGeminiStore((state) => state.setShowApiKeyModal);
   const addReceipt = useReceiptStore((state) => state.addReceipt);
   const resetSplit = useReceiptStore((state) => state.resetSplit);
   const loadWorkspace = useReceiptStore((state) => state.loadWorkspace);
   const updateItems = useReceiptStore((state) => state.updateItems);
 
-  const [initialWizardState] = useState(() => loadWizardState());
+  const { wizardKey } = useWorkspaceStoreApi();
+  const [initialWizardState] = useState(() => loadWizardState(wizardKey));
   const [activeStepState, setActiveStep] = useState<WizardStep>(
-    initialWizardState?.step ?? 'receipt',
+    initialWizardState?.step ?? steps[0],
   );
   const [activePersonIdState, setActivePersonId] = useState(
     initialWizardState?.activePersonId ?? '',
@@ -38,13 +55,14 @@ export function useWizard(items: EditableItem[], people: Person[], receipts: Rec
   const allReceiptItems = receipts.flatMap((receipt) => receipt.items);
   const allItemsAssigned = isStepValid('items', { items: allReceiptItems, people });
 
-  const activeStep = resolveWizardStep(activeStepState, items, allReceiptItems, people);
+  const resolvedStep = resolveWizardStep(activeStepState, items, allReceiptItems, people);
+  const activeStep = steps.includes(resolvedStep) ? resolvedStep : steps[0];
   const activePersonId = resolveActivePersonId(activePersonIdState, people);
   const claimContinue = resolveClaimContinue(assignMode, receipts, people, activePersonId);
 
   useEffect(() => {
-    saveWizardState({ step: activeStep, activePersonId, assignMode });
-  }, [activeStep, activePersonId, assignMode]);
+    saveWizardState(wizardKey, { step: activeStep, activePersonId, assignMode });
+  }, [wizardKey, activeStep, activePersonId, assignMode]);
 
   const canContinue = activeStep === 'items' || isStepValid(activeStep, { items, people });
   const continueLabel = getContinueLabel(activeStep, {
@@ -109,20 +127,14 @@ export function useWizard(items: EditableItem[], people: Person[], receipts: Rec
   const cancelSplitLeftovers = () => setConfirmingLeftovers(false);
 
   const handleBack = () => {
-    if (activeStep === 'final') {
-      setActiveStep('items');
-      return;
+    if (activeStep === 'items' && assignMode === 'person') {
+      const previousPersonId = resolvePreviousPersonId(people, activePersonId);
+      if (previousPersonId) {
+        setActivePersonId(previousPersonId);
+        return;
+      }
     }
-
-    if (activeStep === 'items') {
-      const previousPersonId =
-        assignMode === 'person' ? resolvePreviousPersonId(people, activePersonId) : null;
-      if (previousPersonId) setActivePersonId(previousPersonId);
-      else setActiveStep('people');
-      return;
-    }
-
-    if (activeStep === 'people') setActiveStep('receipt');
+    setActiveStep(steps[Math.max(0, steps.indexOf(activeStep) - 1)]);
   };
 
   const handleAddReceipt = () => {
@@ -155,6 +167,8 @@ export function useWizard(items: EditableItem[], people: Person[], receipts: Rec
   };
 
   return {
+    steps,
+    isFirstStep: activeStep === steps[0],
     activeStep,
     activePersonId,
     selectPerson,
@@ -173,4 +187,14 @@ export function useWizard(items: EditableItem[], people: Person[], receipts: Rec
     confirmSplitLeftovers,
     cancelSplitLeftovers,
   };
+}
+
+export type Wizard = ReturnType<typeof useWizard>;
+
+export function useWorkspaceWizard(steps?: readonly WizardStep[]): Wizard {
+  const { people, receipts } = useReceiptStore(
+    useShallow((state) => ({ people: state.people, receipts: state.receipts })),
+  );
+  const activeReceipt = useReceiptStore(selectActiveReceipt);
+  return useWizard(activeReceipt.items, people, receipts, steps);
 }
