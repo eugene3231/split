@@ -109,7 +109,7 @@ Each run writes to `.verify/evidence/<timestamp>-<journey>-<viewport>-<head|base
 
 Proof standards:
 
-- Drive the real user path: clicks, typing, menus, the bottom bar. Never set Zustand stores or `localStorage` directly to reach a state. Load a test split from the menu instead.
+- Drive the real user path: clicks, typing, menus, the bottom bar. Never set Zustand stores or `localStorage` directly to reach a state. Load an example split from the menu instead.
 - Capture the action and the result. The per-step screenshots do the first. An assertion on the visible text or ARIA tree does the second.
 - Check side effects alongside the screen. Read the saved draft with `storage()`, open the downloaded PNG, and read the clipboard.
 - Read the exported PNG yourself when the change touches the summary. Screen and PNG are drawn by two renderers (see `docs/EXPORT-PARITY.md`), so a passing screen proves nothing about the image.
@@ -129,7 +129,7 @@ Proof standards:
 
 - `innerText` includes icon names and avatar initials: the continue button reads `Next: Bob\narrow_forward`, and a row in `people-list` includes the initial and `close`. Match with `/^Next: Bob/` or `includes`, or assert on the ARIA tree.
 - The `Gemini API key` dialog never opens by itself. Open it with `Add key` on the scan card of an empty receipt, or with `Add Gemini key to scan` once a photo is there.
-- Loading a test split over entered work opens `Replace this split?`. Confirm with `Replace split`.
+- Loading an example split over entered work opens `Replace this split?`. Confirm with `Replace split`.
 - Removing a receipt, `Remove all` people and `Split all evenly` each open a confirm dialog (`getByRole('alertdialog')`) before anything changes.
 - The By person flow walks every person before `See summary` (`Next: Bob`, `Next: Charlie`, then `See summary`).
 - Full-page screenshots draw sticky bars (app bar, bottom bar) where they sat in the viewport, which can be mid-page. That is the capture, not a layout bug.

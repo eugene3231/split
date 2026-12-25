@@ -57,9 +57,9 @@ pnpm dev
 - Your Gemini API key
 - The model to use
 
-## Test splits
+## Examples
 
-Open the three-dot menu in the header and pick one of the `Test splits` to load sample people, items and charges and see how the app works.
+Open the three-dot menu in the header and pick one under `Examples` to load sample people, items and charges and see how the app works.
 
 ## Notes
 

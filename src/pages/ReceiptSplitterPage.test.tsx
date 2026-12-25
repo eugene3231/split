@@ -1098,7 +1098,7 @@ describe('ReceiptSplitterPage integration', () => {
   });
 
   describe('Header menu', () => {
-    it('loads a test split on an empty workspace straight into Items', () => {
+    it('loads an example split on an empty workspace straight into Items', () => {
       render(<ReceiptSplitterPage />);
 
       fireEvent.keyDown(screen.getByTestId('workspace-menu-btn'), { key: 'Enter' });
