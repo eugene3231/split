@@ -181,12 +181,22 @@ export function savePersistedDraft(draft: SessionDraft): void {
   draftStorage.save(draft);
 }
 
-/** Blank receipts used to be saved with service charge and GST both on, before anyone asked. */
+function isOnAtDefaultRate(charge: ChargeState, fallback: ChargeState): boolean {
+  return (
+    charge.enabled && charge.mode === fallback.mode && charge.percentInput === fallback.percentInput
+  );
+}
+
+/** Blank receipts used to be saved with both charges on at their default rates, before anyone asked. */
 function switchOffUnaskedCharges(receipt: Receipt): Receipt {
   const isBlank =
     !receipt.receiptTotalInput.trim() &&
     receipt.items.every((item) => !item.name.trim() && !item.amountInput.trim());
-  if (!isBlank || !receipt.serviceCharge.enabled || !receipt.gst.enabled) return receipt;
+  const isUntouched =
+    isBlank &&
+    isOnAtDefaultRate(receipt.serviceCharge, defaultServiceChargeState) &&
+    isOnAtDefaultRate(receipt.gst, defaultGstState);
+  if (!isUntouched) return receipt;
   return {
     ...receipt,
     serviceCharge: { ...receipt.serviceCharge, enabled: false },
