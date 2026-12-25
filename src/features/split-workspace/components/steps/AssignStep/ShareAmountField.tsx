@@ -24,7 +24,6 @@ export function ShareAmountField({ label, isAdjusting, onAdjust, onCommit, testI
       <button
         type="button"
         aria-label={`Your share ${label}, tap to ${isAdjusting ? 'type an amount or percent' : 'change it'}`}
-        aria-expanded={isAdjusting}
         data-testid={testId}
         onClick={isAdjusting ? () => setDraft('') : onAdjust}
         className="-mr-2 h-9 min-w-18 rounded-lg px-2 text-right font-semibold whitespace-nowrap tabular-nums underline decoration-outline/60 decoration-dotted decoration-2 underline-offset-4 transition-colors hover:bg-surface-container hover:decoration-transparent"
