@@ -86,12 +86,18 @@ export default async function groupTwoPhones({ page: ana, step, shot, url, asser
     }
     await ben.getByRole('heading', { name: "Everyone's settled up" }).waitFor();
     await shot('settled', ben);
-    await ana.getByText(/settled up/i).first().waitFor();
+    await ana
+      .getByText(/settled up/i)
+      .first()
+      .waitFor();
   });
 
   await step('the activity list names who did what', async () => {
     await ana.getByRole('link', { name: 'Activity' }).click();
-    await ana.getByText(/Dinner/).first().waitFor();
+    await ana
+      .getByText(/Dinner/)
+      .first()
+      .waitFor();
   });
 
   await step('the group is on home, and the split from before still opens', async () => {
