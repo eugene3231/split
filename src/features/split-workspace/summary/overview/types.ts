@@ -47,6 +47,7 @@ export interface OverviewReceiptSection {
 
 export interface SummaryOverview {
   people: Person[];
+  payer?: Person;
   sections: OverviewReceiptSection[];
   currency: CurrencyCode;
   totalCents: number;

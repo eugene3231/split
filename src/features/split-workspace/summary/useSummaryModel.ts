@@ -94,7 +94,7 @@ export function useSummaryModel({ activeTab, showBaseCurrency }: UseSummaryModel
   );
   const payer = people.find((person) => person.id === payerId);
   const summaryBreakdown = resolveSummaryBreakdown({ people, view, qrDataUrls, payer });
-  const summaryOverview = resolveSummaryOverview({ people, view });
+  const summaryOverview = resolveSummaryOverview({ people, payer, view });
 
   return {
     people,

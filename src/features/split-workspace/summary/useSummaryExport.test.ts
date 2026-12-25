@@ -234,6 +234,17 @@ describe('useSummaryExport', () => {
     expect(result.current.exportState).toEqual({ kind: 'idle' });
   });
 
+  it('gives up when the browser refuses an image that was ready at the tap', async () => {
+    stubShare().mockRejectedValue(new DOMException('Blocked', 'NotAllowedError'));
+    const { result } = renderExporter();
+
+    await act(async () => result.current.share());
+    expect(result.current.exportState.kind).toBe('share-ready');
+    await act(async () => result.current.share());
+
+    expect(result.current.exportState.kind).toBe('error');
+  });
+
   it('draws the image again when the split changed before the second tap', async () => {
     const share = stubShare();
     share.mockRejectedValueOnce(new DOMException('Too late', 'NotAllowedError'));
