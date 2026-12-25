@@ -102,11 +102,18 @@ export function useSummaryExport({ model, mode }: UseSummaryExportArgs) {
     beginAction('share');
     const content = JSON.stringify([mode, model.summaryBreakdown, model.summaryOverview]);
     try {
-      const unshared = unsharedRef.current;
-      const file = unshared?.content === content ? unshared.file : await generateImage();
+      const drawn = unsharedRef.current?.content === content ? unsharedRef.current.file : null;
+      unsharedRef.current = null;
+      const file = drawn ?? (await generateImage());
       const outcome = await shareImage(file);
-      unsharedRef.current = outcome === 'needs-tap' ? { content, file } : null;
-      setExportState({ kind: outcome === 'needs-tap' ? 'share-ready' : 'idle' });
+      if (outcome === 'done') {
+        setExportState({ kind: 'idle' });
+        return;
+      }
+      // An image that was ready at the tap had nothing to wait for, so another tap won't help.
+      if (drawn) throw new Error('The browser refused to share.');
+      unsharedRef.current = { content, file };
+      setExportState({ kind: 'share-ready' });
     } catch {
       setExportState({ kind: 'error', message: 'Unable to share the image. Save it instead.' });
     }
