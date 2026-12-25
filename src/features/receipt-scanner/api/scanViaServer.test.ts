@@ -121,6 +121,53 @@ describe('scanViaServer', () => {
     await expect(second).resolves.toEqual(receipt);
   });
 
+  describe('when the server is busy', () => {
+    const busy = () =>
+      Response.json({ kind: 'unreachable' }, { status: 503, headers: { 'Retry-After': '5' } });
+
+    beforeEach(() => {
+      saveDeviceToken('pass');
+      vi.useFakeTimers();
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('waits as long as it is told, then scans', async () => {
+      replies = [busy(), Response.json({ receipt })];
+      const scan = scanViaServer(file, API);
+
+      await vi.advanceTimersByTimeAsync(4_900);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(100);
+
+      await expect(scan).resolves.toEqual(receipt);
+    });
+
+    it('gives up as unreachable after two more tries', async () => {
+      replies = [busy(), busy(), busy()];
+      const failed = expect(scanViaServer(file, API)).rejects.toMatchObject({
+        kind: 'unreachable',
+      });
+
+      await vi.advanceTimersByTimeAsync(10_000);
+      await failed;
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('does not send a photo again once it is removed', async () => {
+      replies = [busy()];
+      let isCurrent = true;
+      const failed = expect(scanViaServer(file, API, () => isCurrent)).rejects.toMatchObject({
+        kind: 'unknown',
+      });
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      isCurrent = false;
+      await vi.advanceTimersByTimeAsync(4_000);
+      await failed;
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('mints once and retries once when the stored pass is refused', async () => {
     saveDeviceToken('stale');
     replies = [

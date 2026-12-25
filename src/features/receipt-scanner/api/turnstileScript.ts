@@ -7,6 +7,8 @@ export interface TurnstileApi {
       sitekey: string;
       callback: (token: string) => void;
       'error-callback': () => void;
+      'timeout-callback': () => void;
+      'unsupported-callback': () => void;
     },
   ) => string;
   remove: (widgetId: string) => void;

@@ -56,7 +56,11 @@ describe('TurnstileCheck', () => {
     expect(removeMock).toHaveBeenCalledWith('widget-1');
   });
 
-  it('rejects with bot-check-failed when the widget errors', async () => {
+  it.each([
+    ['errors', 'error-callback'],
+    ['is left unanswered', 'timeout-callback'],
+    ['does not support the browser', 'unsupported-callback'],
+  ] as const)('rejects with bot-check-failed when the widget %s', async (_, callback) => {
     render(<TurnstileCheck />);
     let token!: Promise<string>;
     act(() => {
@@ -64,7 +68,7 @@ describe('TurnstileCheck', () => {
     });
     await waitFor(() => expect(renderOptions).not.toBeNull());
 
-    act(() => renderOptions?.['error-callback']());
+    act(() => renderOptions?.[callback]());
 
     await expect(token).rejects.toMatchObject({ kind: 'bot-check-failed' });
   });

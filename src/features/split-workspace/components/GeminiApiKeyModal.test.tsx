@@ -55,6 +55,17 @@ describe('GeminiApiKeyModal', () => {
     expect(useGeminiStore.getState().apiKeyRequest).toBeNull();
   });
 
+  it('answers every scan that failed with the one key', async () => {
+    const { askForApiKey } = useGeminiStore.getState();
+    const answers = Promise.all([askForApiKey('First failed.'), askForApiKey('Second failed.')]);
+    render(<GeminiApiKeyModal />);
+
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'my-key' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect((await answers).map((saved) => saved?.apiKey)).toEqual(['my-key', 'my-key']);
+  });
+
   it('shows no reason when opened by hand', () => {
     render(<GeminiApiKeyModal />);
 

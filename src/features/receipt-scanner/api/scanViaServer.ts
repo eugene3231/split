@@ -1,5 +1,6 @@
 import type { OcrResponse } from '@shared/types';
 import { SCAN_PATH, scanResponseSchema } from '@shared/api/scan';
+import { scanMimeType } from '@features/receipt-scanner/logic/scanMimeType';
 import { ScanError } from '@features/receipt-scanner/logic/scanError';
 import {
   clearDeviceToken,
@@ -9,7 +10,9 @@ import {
 import { readServerError } from '@features/receipt-scanner/api/serverError';
 import { requestTurnstileToken } from '@features/receipt-scanner/stores/turnstileStore';
 
-const SCAN_TIMEOUT_MS = 60_000;
+/** Longer than the server allows for an upload (30s) and Gemini (45s) together. */
+const SCAN_TIMEOUT_MS = 90_000;
+const BUSY_RETRIES = 2;
 
 let minting: Promise<string> | null = null;
 let lastScan: Promise<unknown> = Promise.resolve();
@@ -59,21 +62,25 @@ function postScanInTurn(
   token: string,
   isCurrent: () => boolean,
 ): Promise<OcrResponse> {
-  const scan = lastScan.then(() => {
-    if (!isCurrent()) throw new ScanError('unknown');
-    return postScan(apiUrl, file, token);
-  });
+  const scan = lastScan.then(() => postScan(apiUrl, file, token, isCurrent));
   lastScan = scan.catch(() => undefined);
   return scan;
 }
 
-async function postScan(apiUrl: string, file: File, token: string): Promise<OcrResponse> {
+async function postScan(
+  apiUrl: string,
+  file: File,
+  token: string,
+  isCurrent: () => boolean,
+  retriesLeft = BUSY_RETRIES,
+): Promise<OcrResponse> {
+  if (!isCurrent()) throw new ScanError('unknown');
   let response: Response;
   try {
     response = await fetch(`${apiUrl}${SCAN_PATH}`, {
       method: 'POST',
       headers: {
-        'Content-Type': file.type || 'image/jpeg',
+        'Content-Type': scanMimeType(file),
         Authorization: `Bearer ${token}`,
       },
       body: file,
@@ -81,6 +88,11 @@ async function postScan(apiUrl: string, file: File, token: string): Promise<OcrR
     });
   } catch {
     throw new ScanError('unreachable');
+  }
+  const busySeconds = response.status === 503 ? Number(response.headers.get('Retry-After')) : 0;
+  if (busySeconds > 0 && retriesLeft > 0) {
+    await new Promise((resolve) => setTimeout(resolve, busySeconds * 1000));
+    return postScan(apiUrl, file, token, isCurrent, retriesLeft - 1);
   }
   if (!response.ok) throw await readServerError(response);
 
