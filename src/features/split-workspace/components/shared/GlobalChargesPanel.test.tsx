@@ -213,12 +213,11 @@ describe('tip', () => {
     expect(screen.getByText('$11.80')).toBeInTheDocument();
   });
 
-  it('starts at 20% for a group of six', () => {
+  it('tells a group of six that a tip may be on the bill already', () => {
     renderMeal(6);
 
     fireEvent.click(screen.getByRole('switch', { name: 'Tip' }));
 
-    expect(useReceiptStore.getState().receipts[0].tip.percentInput).toBe('20');
     expect(screen.getByTestId('tip-hint')).toHaveTextContent('6 or more people');
   });
 

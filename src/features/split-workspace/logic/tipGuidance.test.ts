@@ -1,35 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { resolveTipGuidance, selectedTipPercent } from './tipGuidance';
+import { describeUsualTip, selectedTipPercent } from './tipGuidance';
 import {
   amountCharge,
   disabledCharge,
   percentCharge,
 } from '../../../tests/integration/testHelpers';
 
-describe('resolveTipGuidance', () => {
+describe('describeUsualTip', () => {
   it.each([
-    [1, '18'],
-    [5, '18'],
-    [6, '20'],
-    [12, '20'],
-  ])('suggests %i people start at %s%%', (partySize, suggestedPercent) => {
-    expect(resolveTipGuidance({ partySize, serviceCharge: disabledCharge }).suggestedPercent).toBe(
-      suggestedPercent,
-    );
+    [1, 'For table service'],
+    [5, 'For table service'],
+    [6, 'For 6 or more people'],
+    [12, 'For 6 or more people'],
+  ])('tells %i people what is usual: %s', (partySize, start) => {
+    expect(describeUsualTip({ partySize, serviceCharge: disabledCharge })).toMatch(start);
   });
 
   it('warns about a service charge before the group size', () => {
-    expect(resolveTipGuidance({ partySize: 8, serviceCharge: amountCharge('12.00') })).toEqual({
-      suggestedPercent: '18',
-      hint: 'This receipt already has a service charge, which usually takes the place of a tip.',
-    });
+    expect(describeUsualTip({ partySize: 8, serviceCharge: amountCharge('12.00') })).toBe(
+      'This receipt already has a service charge, which usually takes the place of a tip.',
+    );
   });
 
   it('ignores a service charge that is switched on at zero', () => {
-    expect(resolveTipGuidance({ partySize: 2, serviceCharge: percentCharge('0') })).toEqual({
-      suggestedPercent: '18',
-      hint: 'For table service in the US, 15–20% of the bill before tax is usual.',
-    });
+    expect(describeUsualTip({ partySize: 2, serviceCharge: percentCharge('0') })).toBe(
+      'For table service in the US, 15–20% of the bill before tax is usual.',
+    );
   });
 });
 
