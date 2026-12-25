@@ -538,18 +538,25 @@ describe('importDraftFromJson', () => {
     expect(receipt?.gst).toEqual({ ...defaultGstState, enabled });
   });
 
-  it('keeps GST that was switched on before the first item was typed', () => {
+  it.each([
+    ['GST on its own', { enabled: false }, {}],
+    ['a fixed service charge', { mode: 'amount', amountInput: '10' }, {}],
+    ['a different GST rate', {}, { percentInput: '8' }],
+  ])('keeps %s entered before the first item is typed', (_, serviceCharge, gst) => {
     const receipt = {
       ...receipt1,
       items: [],
       receiptTotalInput: '',
-      serviceCharge: { ...defaultServiceChargeState, enabled: false },
-      gst: { ...defaultGstState, enabled: true },
+      serviceCharge: { ...defaultServiceChargeState, enabled: true, ...serviceCharge },
+      gst: { ...defaultGstState, enabled: true, ...gst },
     };
     const draft = { ...minimalDraftState, version: 3, receipts: [receipt] };
     window.localStorage.setItem(LOCAL_STORAGE_DRAFT_KEY, JSON.stringify(draft));
 
-    expect(loadPersistedDraft()?.receipts[0].gst.enabled).toBe(true);
+    expect(loadPersistedDraft()?.receipts[0]).toMatchObject({
+      serviceCharge: receipt.serviceCharge,
+      gst: receipt.gst,
+    });
   });
 
   it('shares an item between everyone when its assignment cannot be read', () => {
