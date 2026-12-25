@@ -51,6 +51,14 @@ describe('reading the environment', () => {
     expect(env.TRUST_CF_CONNECTING_IP).toBe(true);
   });
 
+  it('reduces an allowed origin to what a browser sends', () => {
+    const { ALLOWED_ORIGINS } = parseEnv({
+      ...MINIMAL,
+      ALLOWED_ORIGINS: 'https://Split-Receipt.netlify.app/, https://split.example:443/app',
+    });
+    expect(ALLOWED_ORIGINS).toEqual(['https://split-receipt.netlify.app', 'https://split.example']);
+  });
+
   it('anchors the origin pattern so a longer host cannot slip in', () => {
     const pattern = parseEnv({
       ...MINIMAL,

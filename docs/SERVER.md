@@ -13,7 +13,7 @@ pnpm build:server && pnpm start:server
 
 The secret above is Cloudflare's published always-pass test secret. `server/test/stubGemini.ts` stands in for Gemini when you do not want to spend a real call. Run it with `node server/test/stubGemini.ts --port 8090` and set `GEMINI_BASE_URL=http://localhost:8090`.
 
-The image is built with `docker build -t split-api .` and `.github/workflows/image.yml` builds it on every PR. The image is never pushed. The NAS builds it from source.
+The image is built with `docker build -t split-api .` and `.github/workflows/image.yml` builds it on every PR. The image is never pushed. The NAS builds it from source. The health check's one-second start interval needs Docker 25 or later.
 
 ## Variables
 
@@ -24,7 +24,7 @@ The server parses all of these once at startup in `server/src/env.ts` and refuse
 | `GEMINI_API_KEY`           | required                                    | The shared key.                                                                 |
 | `TURNSTILE_SECRET`         | required                                    | Cloudflare Turnstile secret for the bot check.                                  |
 | `SCAN_MODEL`               | `gemini-3.1-flash-lite`                     | One of `GEMINI_MODELS`. The server ignores any model the client asks for.       |
-| `GEMINI_BASE_URL`          | `https://generativelanguage.googleapis.com` | Where Gemini is. Tests and lanes point it at the stub.                          |
+| `GEMINI_BASE_URL`          | `https://generativelanguage.googleapis.com` | Where Gemini is. Tests point it at the stub.                                    |
 | `ALLOWED_ORIGINS`          | none                                        | Comma-separated origins allowed by CORS.                                        |
 | `ALLOWED_ORIGIN_PATTERN`   | none                                        | Regex for more origins, such as Netlify previews. Anchored by the server.       |
 | `TRUST_CF_CONNECTING_IP`   | `0`                                         | `1` reads the client address from `CF-Connecting-IP`. See below.                |
@@ -43,7 +43,7 @@ Every route is under `/api/v1/`. The request and response shapes are in `src/sha
 - `POST /devices` takes a Turnstile token and returns a random 256-bit pass. The server stores only its SHA-256 hash. This is the only route that reads the client address.
 - `POST /scan` needs `Authorization: Bearer <pass>` and takes the raw image bytes as the body, with the image type as `Content-Type` (JPEG, PNG, WebP, HEIC, HEIF or PDF, up to 10 MiB). It returns `{ receipt }`.
 
-The order on `/scan` is the pass (401), the body (415, 413 or 408), the limits (429), then Gemini. Nothing is counted until the body has passed.
+The order on `/scan` is the pass (401), the limits (429), a free slot (503), the body (415, 413 or 408), then Gemini. Nothing is counted until the body has passed.
 
 Every error body carries a `kind`, and the browser decides on that kind. Only a bad photo (`bad-image`) and a missing pass (`needs-device`, handled by minting one and retrying once) do not ask the user for a key.
 
