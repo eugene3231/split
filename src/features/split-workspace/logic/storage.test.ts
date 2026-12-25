@@ -124,9 +124,8 @@ describe('draft storage', () => {
             discount: defaultDiscountState,
             serviceCharge: defaultServiceChargeState,
             gst: defaultGstState,
-            tip: defaultTipState,
             receiptTotalInput: '',
-            // no `roundingInput`, `currency` or `exchangeRateOverride` fields
+            // no `tip`, `roundingInput`, `currency` or `exchangeRateOverride` fields
           },
         ],
         activeReceiptId: 'r1',

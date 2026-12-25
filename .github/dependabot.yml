@@ -9,3 +9,15 @@ updates:
     directory: '/' # Location of package manifests
     schedule:
       interval: 'weekly'
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'
+    ignore:
+      # `engines` pins Node 24, so the types stay on 24 too.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']

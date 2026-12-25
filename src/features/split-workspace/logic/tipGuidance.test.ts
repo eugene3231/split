@@ -39,7 +39,6 @@ describe('selectedTipPercent', () => {
     ['a preset written with decimals', percentCharge('15.00'), '15'],
     ['another percent', percentCharge('17'), null],
     ['a fixed amount', amountCharge('20'), null],
-    ['a tip that is off', { ...percentCharge('18'), enabled: false }, null],
   ])('reads %s', (_, tip, expected) => {
     expect(selectedTipPercent(tip)).toBe(expected);
   });

@@ -1,29 +1,34 @@
 import type { AssignmentCommand } from '@features/split-workspace/logic/assignmentInteraction';
 import type { ClaimPerson, ClaimSection } from '@features/split-workspace/logic/claim';
+import type { SlideDirection } from '@features/split-workspace/hooks/useSlideDirection';
 import { ClaimItemRow } from './ClaimItemRow';
 import { ReceiptClaimSection } from './ReceiptClaimSection';
+import { ReceiptPersonHeading } from './ReceiptPersonHeading';
 import { ReceiptSelectAllAction } from './ReceiptSelectAllAction';
 
 interface Props {
   sections: ClaimSection[];
   activePerson: ClaimPerson;
   people: ClaimPerson[];
+  direction: SlideDirection;
   onCommand: (receiptId: string, itemId: string, command: AssignmentCommand) => void;
 }
 
-export function PersonClaimList({ sections, activePerson, people, onCommand }: Props) {
+export function PersonClaimList({ sections, activePerson, people, direction, onCommand }: Props) {
   return sections.map((section) => (
     <ReceiptClaimSection
       key={section.receiptId}
       receiptId={section.receiptId}
       name={section.name}
-      leftCount={section.leftCount}
       leading={
         <ReceiptSelectAllAction
           section={section}
           personId={activePerson.id}
-          personName={activePerson.firstName}
+          personName={activePerson.shortName}
         />
+      }
+      heading={
+        <ReceiptPersonHeading section={section} person={activePerson} direction={direction} />
       }
     >
       {section.items.map((item) => {
@@ -33,7 +38,7 @@ export function PersonClaimList({ sections, activePerson, people, onCommand }: P
           <ClaimItemRow
             key={item.id}
             item={item}
-            personName={activePerson.firstName}
+            personName={activePerson.shortName}
             onToggle={() =>
               apply({
                 type: 'toggle-person',

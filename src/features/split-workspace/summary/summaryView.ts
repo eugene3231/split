@@ -5,6 +5,7 @@ import {
   convertSplitResult,
   getEffectiveRate,
 } from '@features/split-workspace/logic/exchangeRates';
+import { resolveTotalsCurrency, selectBilled } from '@features/split-workspace/logic/split/billed';
 import { mapNonEmpty, type NonEmptyArray } from '@features/split-workspace/logic/nonEmpty';
 
 /** Amounts as the summary shows them, beside the same amounts in the base currency. */
@@ -33,7 +34,7 @@ export interface SummaryView {
   receipts: NonEmptyArray<ReceiptView>;
   /** Everything in `receipts` added up. */
   total: ViewAmounts;
-  /** Each currency the receipts were billed in, in receipt order. */
+  /** Each currency the receipts were billed in, in receipt order. Blank ones do not count. */
   billedCurrencies: CurrencyCode[];
 }
 
@@ -69,12 +70,14 @@ export function resolveSummaryView({
   }
 
   const receipts = mapNonEmpty(receiptSplits, resolve);
-  const billedCurrencies = [...new Set(receipts.map(({ receipt }) => receipt.currency))];
-  // Totals can stay as billed only when every receipt shares one currency.
-  const currency =
-    !showBaseCurrency && billedCurrencies.length === 1 ? billedCurrencies[0] : BASE_CURRENCY;
-  const sharesOneRate =
-    billedCurrencies.length === 1 && new Set(receipts.map(({ rate }) => rate)).size === 1;
+  // A blank receipt is listed like any other, but has no say in the currency.
+  const billed = selectBilled(receiptSplits);
+  const billedCurrencies = [...new Set(billed.map(({ receipt }) => receipt.currency))];
+  const currency = showBaseCurrency ? BASE_CURRENCY : resolveTotalsCurrency(billed);
+  const billedRates = receipts
+    .filter((_, index) => billed.includes(receiptSplits[index]))
+    .map(({ rate }) => rate);
+  const sharesOneRate = billedCurrencies.length === 1 && new Set(billedRates).size === 1;
 
   return {
     scope: 'all',
@@ -83,10 +86,10 @@ export function resolveSummaryView({
       split:
         currency === BASE_CURRENCY
           ? consolidated
-          : consolidateSplits(receiptSplits, exchangeRates, currency),
+          : consolidateSplits(billed, exchangeRates, currency),
       baseSplit: consolidated,
       currency,
-      rate: sharesOneRate ? receipts[0].rate : null,
+      rate: sharesOneRate ? billedRates[0] : null,
     },
     billedCurrencies,
   };

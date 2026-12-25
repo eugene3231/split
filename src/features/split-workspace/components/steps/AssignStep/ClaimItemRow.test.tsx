@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ClaimItem } from '@features/split-workspace/logic/claim';
 import { ClaimItemRow } from './ClaimItemRow';
@@ -50,6 +50,15 @@ describe('ClaimItemRow', () => {
     expect(screen.getByRole('button', { name: 'Only Alice had this' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Take a bigger share' }));
     expect(callbacks.onStepShare).toHaveBeenCalledWith('increase');
+  });
+
+  it('gives the full price beside a share, and leaves it out when the share is all of it', () => {
+    renderRow();
+    expect(screen.getByTestId('claim-item-full-price-bread')).toHaveTextContent('of $12.00');
+    cleanup();
+
+    renderRow({ ...item, share: item.share && { ...item.share, amountLabel: '$12.00' } });
+    expect(screen.queryByTestId('claim-item-full-price-bread')).not.toBeInTheDocument();
   });
 
   it('renders the full amount directly for selected and unselected items', () => {
@@ -109,22 +118,21 @@ describe('ClaimItemRow', () => {
     expect(callbacks.onToggle).not.toHaveBeenCalled();
   });
 
-  it('keeps the stepper beside the amount, and moves who else has it under the name', () => {
+  it('keeps who has it beside the amount, and the share controls on the line below', () => {
     const alice = {
       id: 'a',
       name: 'Alice',
-      firstName: 'Alice',
+      shortName: 'Alice',
       colorIndex: 0,
       totalCents: 0,
       isActive: true,
     };
     renderRow({ ...item, claimants: [alice] });
-    const nameLine = screen.getByTestId('claim-item-toggle-bread').parentElement!;
-    const actionLine = screen.getByTestId('claim-item-split-evenly-bread').parentElement!;
-    expect(within(nameLine).getByTestId('claim-item-share-bread')).toBeInTheDocument();
-    expect(within(nameLine).getByTestId('claim-item-amount-bread')).toBeInTheDocument();
-    expect(within(nameLine).queryByTestId('claim-item-claimants-bread')).not.toBeInTheDocument();
-    expect(within(actionLine).getByTestId('claim-item-claimants-bread')).toBeInTheDocument();
+    const actionLine = screen.getByTestId('claim-item-actions-bread');
+    expect(within(actionLine).getByTestId('claim-item-share-bread')).toBeInTheDocument();
+    expect(within(actionLine).getByTestId('claim-item-split-evenly-bread')).toBeInTheDocument();
+    expect(within(actionLine).queryByTestId('claim-item-amount-bread')).not.toBeInTheDocument();
+    expect(within(actionLine).queryByTestId('claim-item-claimants-bread')).not.toBeInTheDocument();
   });
 
   it('names the share as a share, and the whole item as All rather than a quantity', () => {

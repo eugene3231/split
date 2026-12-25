@@ -81,6 +81,17 @@ describe('useWizard', () => {
     expect(result.current.continueLabel).toBe('Next: Bob');
   });
 
+  it('leaves the key dialog closed on the way to a receipt, even with no key', () => {
+    useGeminiStore.setState({ geminiApiKeyInput: '' });
+    const { result } = renderWizard([makeReceipt('r1', ['i1'])]);
+
+    act(() => result.current.handleNext());
+    expect(result.current.activeStep).toBe('receipt');
+    act(() => result.current.handleAddReceipt());
+
+    expect(useGeminiStore.getState().showApiKeyModal).toBe(false);
+  });
+
   it('moves to the next person, then the summary once everything is claimed', () => {
     saveWizardState({ step: 'items', activePersonId: 'p1', assignMode: 'person' });
     const { result } = renderWizard([makeReceipt('r1', ['i1']), makeReceipt('r2', ['i2'])]);

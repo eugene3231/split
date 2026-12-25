@@ -6,7 +6,7 @@ export const TIP_PERCENTS = ['15', '18', '20', '22'] as const;
 export type TipPercent = (typeof TIP_PERCENTS)[number];
 
 /** The party size from which US restaurants commonly add a gratuity to the bill themselves. */
-export const LARGE_PARTY_SIZE = 6;
+const LARGE_PARTY_SIZE = 6;
 
 export interface TipGuidance {
   /** The preset a tip starts at when it is switched on. */
@@ -38,9 +38,9 @@ export function resolveTipGuidance({ partySize, serviceCharge }: TipGuidanceInpu
   };
 }
 
-/** The preset a tip is set to, or null when it is off, a fixed amount or another percent. */
+/** The preset a tip is set to, or null when it is a fixed amount or another percent. */
 export function selectedTipPercent(tip: ChargeState): TipPercent | null {
-  if (!tip.enabled || tip.mode !== 'percent') return null;
+  if (tip.mode !== 'percent') return null;
   const rate = parseNumber(tip.percentInput);
   return TIP_PERCENTS.find((percent) => Number(percent) === rate) ?? null;
 }

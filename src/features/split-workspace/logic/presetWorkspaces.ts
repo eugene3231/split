@@ -57,11 +57,11 @@ const LUNCH_FOR_THREE: PresetDefinition = {
       name: 'Lunch',
       serviceCharge: { percent: '10' },
       gst: { percent: '9' },
-      total: '47.48',
+      total: '61.15',
       items: [
-        { name: 'Chicken Rice', price: '8.50', claim: 'Alice' },
-        { name: 'Iced Lemon Tea', price: '3.20', claim: 'Bob' },
-        { name: 'Pasta Alfredo', price: '15.90', claim: { Bob: 2, Charlie: 1 } },
+        { name: 'Avocado Toast', price: '15.00', claim: 'Alice' },
+        { name: 'Pasta Alfredo', price: '18.00', claim: 'Bob' },
+        { name: 'Butter Croissant', price: '6.00', claim: 'Charlie' },
         { name: 'Truffle Fries', price: '12.00', claim: ['Alice', 'Bob', 'Charlie'] },
       ],
     },
@@ -269,13 +269,19 @@ function describePreset(definition: PresetDefinition): string {
     .join(' · ');
 }
 
+function toPresetWorkspace(definition: PresetDefinition): PresetWorkspace {
+  return {
+    id: definition.id,
+    label: definition.label,
+    description: describePreset(definition),
+    build: () => buildPresetDraft(definition),
+  };
+}
+
+/** The sample the first screen offers someone new. */
+export const LUNCH_FOR_THREE_WORKSPACE = toPresetWorkspace(LUNCH_FOR_THREE);
+
 export const PRESET_WORKSPACES: PresetWorkspace[] = [
-  LUNCH_FOR_THREE,
-  DINNER_FOR_TWELVE,
-  BALI_TRIP_FOR_FIVE,
-].map((definition) => ({
-  id: definition.id,
-  label: definition.label,
-  description: describePreset(definition),
-  build: () => buildPresetDraft(definition),
-}));
+  LUNCH_FOR_THREE_WORKSPACE,
+  ...[DINNER_FOR_TWELVE, BALI_TRIP_FOR_FIVE].map(toPresetWorkspace),
+];

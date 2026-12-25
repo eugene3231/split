@@ -40,11 +40,21 @@ it('shows a receipt mismatch in the receipt currency', () => {
   expect(screen.getByText('Mismatch found (¥1)')).toBeInTheDocument();
 });
 
+it('explains the printed total only until it is filled in', () => {
+  renderPanel({ receiptTotalInput: '' });
+  const field = screen.getByLabelText(/^Printed total/);
+  expect(screen.getByText(/to check the items against/)).toBeInTheDocument();
+
+  fireEvent.change(field, { target: { value: '5' } });
+
+  expect(screen.queryByText(/to check the items against/)).not.toBeInTheDocument();
+});
+
 it('lists the charge toggles in the order they are applied', () => {
   renderPanel();
 
   expect(screen.getAllByRole('switch').map((toggle) => toggle.getAttribute('aria-label'))).toEqual([
-    'Global Discount',
+    'Bill discount',
     'Service Charge',
     'GST / Tax',
     'Tip',
@@ -121,24 +131,24 @@ it('writes charge amounts and the receipt total the way the receipt currency is 
   expect(screen.getByTestId('receipt-total-input')).toHaveValue('1,206,500');
 });
 
-it('shows the receipt currency on the amount toggle and next to the amount', () => {
+it('names the unit once, on the toggle beside the amount', () => {
   renderPanel({ currency: 'IDR', serviceCharge: amountCharge('') });
 
   expect(screen.getByRole('radio', { name: 'Service Charge as an amount' })).toHaveTextContent(
     'Rp',
   );
   const input = screen.getByRole('textbox', { name: 'Service Charge amount' });
-  expect(input.previousElementSibling).toHaveTextContent('Rp');
+  expect(input.parentElement).not.toHaveTextContent('Rp');
   expect(input).toHaveAttribute('placeholder', '0');
 });
 
-it('puts the percent sign after the percent', () => {
+it('shows a percent as a bare number beside the % toggle', () => {
   renderPanel({ gst: percentCharge('9.00') });
 
   const input = screen.getByRole('textbox', { name: 'GST / Tax percent' });
   expect(input).toHaveValue('9');
-  expect(input.previousElementSibling).toBeNull();
-  expect(input.nextElementSibling).toHaveTextContent('%');
+  expect(input.parentElement).not.toHaveTextContent('%');
+  expect(screen.getByRole('radio', { name: 'GST / Tax as a percent' })).toHaveTextContent('%');
 });
 
 it('keeps what the person types until they leave the receipt total', () => {
@@ -226,27 +236,43 @@ describe('tip', () => {
     fireEvent.click(screen.getByRole('radio', { name: '22%' }));
 
     expect(useReceiptStore.getState().receipts[0].tip.percentInput).toBe('22');
-    expect(screen.queryByRole('textbox', { name: 'Tip percent' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Tip percent' })).toHaveValue('22');
   });
 
-  it('keeps a custom tip open while typing a value that matches a preset', () => {
+  it('takes a percent that is not a preset', () => {
     renderMeal(2, { tip: percentCharge('18') });
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Custom' }));
-    const input = screen.getByRole('textbox', { name: 'Tip percent' });
-    fireEvent.focus(input);
-    fireEvent.change(input, { target: { value: '20' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tip percent' }), {
+      target: { value: '17' },
+    });
 
-    expect(useReceiptStore.getState().receipts[0].tip.percentInput).toBe('20');
-    expect(screen.getByRole('textbox', { name: 'Tip percent' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Custom' })).toHaveAttribute('aria-checked', 'true');
+    expect(useReceiptStore.getState().receipts[0].tip.percentInput).toBe('17');
+    expect(screen.getByRole('radio', { name: '18%' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByText('$11.70')).toBeInTheDocument();
   });
 
-  it('opens on the custom field for a fixed tip', () => {
+  it('goes back to a percent when a preset is tapped on a fixed tip', () => {
     renderMeal(2, { tip: amountCharge('5.00') });
-
-    expect(screen.getByRole('textbox', { name: 'Tip amount' })).toHaveValue('5.00');
     expect(screen.getByText('$15.00')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: '20%' }));
+
+    expect(useReceiptStore.getState().receipts[0].tip).toMatchObject({
+      mode: 'percent',
+      percentInput: '20',
+    });
+  });
+
+  it('keeps the tip that was set when it is switched off and on again', () => {
+    renderMeal(2, { tip: percentCharge('12') });
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Tip' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Tip' }));
+
+    expect(useReceiptStore.getState().receipts[0].tip).toMatchObject({
+      enabled: true,
+      percentInput: '12',
+    });
   });
 
   it('checks the printed total without the tip', () => {
