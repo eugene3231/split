@@ -1,9 +1,6 @@
 import type { ChargeKind, Person } from '@shared/types';
 import type { CurrencyCode } from '@shared/constants';
 
-/** How much of each receipt a person's card spells out. */
-export type SummaryDetail = 'totals' | 'their-items' | 'all-items';
-
 export interface BreakdownExchangeRate {
   rate: number;
   fromCurrency: CurrencyCode;
@@ -20,8 +17,7 @@ export interface BreakdownItemRow {
   kind: 'item';
   id: string;
   label: string;
-  /** Null for an item the person had no share of, which is listed only under "All items". */
-  amountCents: number | null;
+  amountCents: number;
   currency: CurrencyCode;
 }
 
@@ -48,13 +44,6 @@ export interface BreakdownEmptyRow {
 export type BreakdownRow =
   BreakdownItemRow | BreakdownRuleRow | BreakdownChargeRow | BreakdownEmptyRow;
 
-export interface ReceiptBreakdownTotal {
-  id: string;
-  label: string;
-  totalCents: number;
-  currency: CurrencyCode;
-}
-
 export interface ReceiptBreakdownSection {
   id: string;
   title: string;
@@ -68,9 +57,7 @@ export interface ReceiptBreakdownSection {
 
 /** What a person's card shows under its header: one of these, never a mix. */
 export type PersonBreakdownBody =
-  | { kind: 'receiptTotals'; totals: ReceiptBreakdownTotal[] }
-  | { kind: 'sections'; sections: ReceiptBreakdownSection[] }
-  | { kind: 'empty'; message: string };
+  { kind: 'sections'; sections: ReceiptBreakdownSection[] } | { kind: 'empty'; message: string };
 
 export interface PersonBreakdown {
   person: Person;

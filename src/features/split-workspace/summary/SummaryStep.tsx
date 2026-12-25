@@ -13,7 +13,6 @@ import { CurrencyToggle } from './CurrencyToggle';
 import { GrandTotalCard } from './GrandTotalCard';
 import { ExportActions, SaveImageButton } from './ExportActions';
 import { AddReceiptButton } from '@features/split-workspace/components/shared/ReceiptTabs';
-import { ResetSplitAction } from '@features/split-workspace/components/ResetSplitAction';
 import { ImagePreviewModal } from './ImagePreviewModal';
 import { soleReceipt } from '@features/split-workspace/summary/summaryView';
 import { useSummaryModel } from './useSummaryModel';
@@ -22,27 +21,20 @@ import { SummaryModeToggle } from './SummaryModeToggle';
 import type { SummaryMode } from './SummaryModeToggle';
 import { OverviewTable } from '@features/split-workspace/summary/overview/OverviewTable';
 import { MixedCurrencyNote } from './MixedCurrencyNote';
-import { PersonBreakdownAnchor, PersonTotalsList } from './PersonTotalsList';
 import { cn } from '@shared/utils/cn';
-import { SummaryDetailToggle } from './SummaryDetailToggle';
 import { tearApart } from './tearApart';
-import type { SummaryDetail } from '@features/split-workspace/summary/breakdown/types';
-
-const TOTALS_LIST_MIN_PEOPLE = 5;
 
 export type SummaryStepProps = {
   /** Where the bottom bar takes the step's primary action, Save image. */
   actionSlot?: HTMLDivElement | null;
   onAddReceipt: () => void;
-  onResetSplit: () => void;
 };
 
-export function SummaryStep({ actionSlot, onAddReceipt, onResetSplit }: SummaryStepProps) {
+export function SummaryStep({ actionSlot, onAddReceipt }: SummaryStepProps) {
   const [activeTab, setActiveTab] = useState<string>(() => {
     const receipts = useReceiptStore.getState().receipts;
     return receipts.length > 1 ? 'total' : receipts[0].id;
   });
-  const [detail, setDetail] = useState<SummaryDetail>('their-items');
   const [showBaseCurrency, setShowBaseCurrency] = useState(false);
   const [mode, setMode] = useState<SummaryMode>('by-person');
   // Cards that arrive by tearing apart don't also fade in. Later ones do.
@@ -59,7 +51,7 @@ export function SummaryStep({ actionSlot, onAddReceipt, onResetSplit }: SummaryS
     setMode(next);
   };
 
-  const model = useSummaryModel({ activeTab, showBaseCurrency, detail });
+  const model = useSummaryModel({ activeTab, showBaseCurrency });
   const { people, receipts, renameReceipt, view, summaryBreakdown, summaryOverview } = model;
   const patchReceipt = useReceiptStore((state) => state.patchReceipt);
   const setActiveReceiptId = useReceiptStore((state) => state.setActiveReceiptId);
@@ -78,8 +70,6 @@ export function SummaryStep({ actionSlot, onAddReceipt, onResetSplit }: SummaryS
 
   const nativeShareSupported = getShareSupport() === 'native';
   const isOverview = mode === 'overview';
-  // A few cards side by side already show every total, so the list only earns its place in a crowd.
-  const showTotalsList = !isOverview && people.length >= TOTALS_LIST_MIN_PEOPLE;
 
   return (
     <div>
@@ -123,8 +113,7 @@ export function SummaryStep({ actionSlot, onAddReceipt, onResetSplit }: SummaryS
         )}
 
       {/* On a phone the total leads and the actions follow the cards. From lg the total and the
-          actions share a band above the content. By person in a large group adds an index of the
-          cards beside them; otherwise the content takes the full width. */}
+          actions share a band above the content. */}
       <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-12 lg:gap-x-8">
         <div className="lg:col-span-8">
           <GrandTotalCard
@@ -139,7 +128,7 @@ export function SummaryStep({ actionSlot, onAddReceipt, onResetSplit }: SummaryS
           />
         </div>
 
-        <div className="order-last flex flex-col gap-3 lg:order-none lg:col-span-4 lg:self-center">
+        <div className="order-last lg:order-none lg:col-span-4 lg:self-center">
           <ExportActions
             exportState={exportState}
             text={text}
@@ -147,34 +136,27 @@ export function SummaryStep({ actionSlot, onAddReceipt, onResetSplit }: SummaryS
             onShare={share}
             onPreview={preview}
           />
-          <ResetSplitAction onConfirm={onResetSplit} className="self-center" />
         </div>
 
-        <div className={cn('min-w-0', showTotalsList ? 'lg:col-span-8' : 'lg:col-span-12')}>
-          <div
-            data-testid="summary-controls"
-            className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 empty:hidden"
-          >
-            {!isOverview && <SummaryDetailToggle detail={detail} onDetailChange={setDetail} />}
-            {showCurrencyControls && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:ml-auto">
-                <CurrencyToggle
-                  showBaseCurrency={showBaseCurrency}
-                  onToggle={setShowBaseCurrency}
-                  activeTab={activeTab}
-                  currentCurrency={nativeCurrency}
-                />
-                {!receiptForExport && !showBaseCurrency && view.total.currency === BASE_CURRENCY ? (
-                  <MixedCurrencyNote currencies={view.billedCurrencies} />
-                ) : receiptForExport && view.total.rate ? (
-                  <p className="text-xs text-on-surface-variant">
-                    1 {BASE_CURRENCY} = {formatExchangeRate(1 / view.total.rate)} {nativeCurrency}
-                    {receiptForExport.exchangeRateOverride ? ' (custom rate)' : ''}
-                  </p>
-                ) : null}
-              </div>
-            )}
-          </div>
+        <div className="min-w-0 lg:col-span-12">
+          {showCurrencyControls && (
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <CurrencyToggle
+                showBaseCurrency={showBaseCurrency}
+                onToggle={setShowBaseCurrency}
+                activeTab={activeTab}
+                currentCurrency={nativeCurrency}
+              />
+              {!receiptForExport && !showBaseCurrency && view.total.currency === BASE_CURRENCY ? (
+                <MixedCurrencyNote currencies={view.billedCurrencies} />
+              ) : receiptForExport && view.total.rate ? (
+                <p className="text-xs text-on-surface-variant">
+                  1 {BASE_CURRENCY} = {formatExchangeRate(1 / view.total.rate)} {nativeCurrency}
+                  {receiptForExport.exchangeRateOverride ? ' (custom rate)' : ''}
+                </p>
+              ) : null}
+            </div>
+          )}
 
           {isOverview ? (
             <div key={`overview-${activeTab}`} className="motion-safe:animate-fade-in">
@@ -185,25 +167,16 @@ export function SummaryStep({ actionSlot, onAddReceipt, onResetSplit }: SummaryS
               key={`by-person-${activeTab}`}
               ref={sheetRef}
               className={cn(
-                'grid grid-cols-1 gap-x-4 gap-y-7 pb-2 md:grid-cols-2',
+                'grid grid-cols-1 items-start gap-x-4 gap-y-5 pb-2 md:grid-cols-2 lg:grid-cols-3',
                 !isArriving && 'motion-safe:animate-fade-in',
-                showTotalsList ? detail === 'totals' && 'xl:grid-cols-3' : 'lg:grid-cols-3',
               )}
             >
               {summaryBreakdown.personBreakdowns.map((breakdown) => (
-                <PersonBreakdownAnchor key={breakdown.person.id} personId={breakdown.person.id}>
-                  <PersonBreakdownCard breakdown={breakdown} />
-                </PersonBreakdownAnchor>
+                <PersonBreakdownCard key={breakdown.person.id} breakdown={breakdown} />
               ))}
             </div>
           )}
         </div>
-
-        {showTotalsList && (
-          <aside className="hidden lg:sticky lg:top-[calc(var(--app-bar-height)+1.5rem)] lg:col-span-4 lg:block lg:self-start">
-            <PersonTotalsList breakdowns={summaryBreakdown.personBreakdowns} />
-          </aside>
-        )}
       </div>
 
       {actionSlot &&

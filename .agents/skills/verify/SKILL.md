@@ -45,7 +45,7 @@ Shipped journeys, all proven:
 
 - `manual-split` types two receipt items, adds two people, assigns them By person, and checks the summary totals and the saved draft.
 - `items-active-person` scrolls the Items step at several widths, with long names and after a change of person, and checks that the active person stays on screen.
-- `test-split-summary` loads `Lunch for 3` from the header menu, opens the summary, checks each card's total, copies the text summary, saves the PNG, and reloads to prove persistence.
+- `test-split-summary` loads `Lunch for 3` from the header menu, opens the summary, checks each card's total, opens one to its items, copies the text summary, saves the PNG, and reloads to prove persistence.
 - `foreign-totals` bills one receipt in MYR beside a blank SGD one, and checks that the Items rail, the bottom bar, the summary, the copied text and both PNGs stay in MYR.
 - `receipt-scan` saves a Gemini key, uploads a photo, answers Gemini with a fixture through `page.route`, and checks the request, the filled items, the detected charges, and the saved draft.
 - `receipt-tabs` adds three receipts, removes one that is not open with a real press and a confirm, and checks the open receipt stays open, focus lands on its tab, and the next new receipt gets an unused name and the open receipt's currency.
@@ -81,7 +81,7 @@ export default async function ({ page, step, assert }) {
 Selectors, in order of preference. Look the handle up before writing it (`grep -rho 'data-testid=[^ >]*' src`, or an `aria()` snapshot of the screen); guessed selectors were the most common cause of failed runs.
 
 1. `data-testid`: `people-input`, `people-add-btn`, `receipt-add-item-btn`, `wizard-continue-btn`, `wizard-back-btn`, `wizard-step-nav-<step>` (desktop) and `wizard-step-nav-mobile-<step>`, `grand-total-card`, `export-copy-text-btn`, `export-save-image-btn`, `workspace-menu-btn`, `workspace-preset-<id>`.
-2. Role and accessible name: `getByRole('checkbox', { name: 'Laksa' })` for an item row on the Items step, `getByRole('radio', { name: 'Overview' })`, `getByRole('dialog', { name: 'Gemini API key' })`.
+2. Role and accessible name: `getByRole('checkbox', { name: 'Laksa' })` for an item row on the Items step, `getByRole('radio', { name: 'Table' })`, `getByRole('dialog', { name: 'Gemini API key' })`.
 3. Placeholder text, for the item-name field only (`getByPlaceholder('Item name')`).
 
 Ids such as `claim-item-<id>` are random per run, so reach those rows by their accessible name.

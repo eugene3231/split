@@ -120,11 +120,7 @@ export function Workspace() {
           )}
 
           {activeStep === 'final' && (
-            <SummaryStep
-              actionSlot={finalActionSlot}
-              onAddReceipt={handleAddReceipt}
-              onResetSplit={withScrollToTop(handleResetSplit)}
-            />
+            <SummaryStep actionSlot={finalActionSlot} onAddReceipt={handleAddReceipt} />
           )}
         </SlideIn>
       </main>

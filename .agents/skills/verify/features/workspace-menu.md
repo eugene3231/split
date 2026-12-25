@@ -34,4 +34,4 @@ Preconditions:
 
 - The menu is a Radix dropdown in a portal. Find its items by test id from `page`, not from inside the trigger.
 - The import input is visually hidden. Call `setInputFiles` on it directly rather than clicking `Import from file`, which opens a native picker that Playwright cannot drive.
-- `Reset split` is the menu's first item and, on the summary only, a second button below the cards. On the summary, `getByRole('button', { name: 'Reset split' })` finds that button, or the confirm button once the dialog is open, so scope to the dialog to confirm. Both controls clear people and receipts but keep saved groups, which live under their own key.
+- `Reset split` is the menu's first item, and the dialog's confirm button has the same name, so scope to the dialog to confirm. It clears people and receipts but keeps saved groups, which live under their own key.

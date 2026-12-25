@@ -4,7 +4,6 @@ import type {
   BreakdownItemRow,
   BreakdownRow,
   PersonBreakdown,
-  ReceiptBreakdownTotal,
   SummaryBreakdown,
 } from '@features/split-workspace/summary/breakdown/types';
 import { loadImage } from '@shared/utils/loadImage';
@@ -237,9 +236,6 @@ function drawPersonHeader(
 
 function drawBody(ctx: CanvasRenderingContext2D, body: BodyLayout, x: number, y: number): void {
   switch (body.kind) {
-    case 'receiptTotals':
-      for (const total of body.totals) drawReceiptTotal(ctx, total.item, x, y + total.y);
-      return;
     case 'sections':
       for (const section of body.sections) drawSection(ctx, section.item, x, y + section.y);
       return;
@@ -249,23 +245,6 @@ function drawBody(ctx: CanvasRenderingContext2D, body: BodyLayout, x: number, y:
     default:
       body satisfies never;
   }
-}
-
-function drawReceiptTotal(
-  ctx: CanvasRenderingContext2D,
-  total: ReceiptBreakdownTotal,
-  x: number,
-  y: number,
-): void {
-  drawAmountRow(ctx, {
-    x,
-    y: y + 28,
-    width: INNER_WIDTH,
-    label: total.label,
-    value: formatCurrencyFromCents(total.totalCents, total.currency),
-    font: `400 22px ${FONT}`,
-    valueFont: `500 22px ${FONT}`,
-  });
 }
 
 function drawSection(
@@ -331,17 +310,13 @@ function drawRow(
 
 function drawItemRow(ctx: CanvasRenderingContext2D, row: BreakdownItemRow, x: number, y: number) {
   const lines = itemLabelLines(ctx, row);
-  const involved = row.amountCents !== null;
-  const style = involved ? '' : 'italic ';
-  ctx.save();
-  if (!involved) ctx.globalAlpha = 0.4;
   ctx.fillStyle = INK;
-  ctx.font = `${style}400 22px ${FONT}`;
+  ctx.font = `400 22px ${FONT}`;
   lines.forEach((line, index) => ctx.fillText(line, x, y + 27 + index * ITEM_WRAP_H));
 
   ctx.textAlign = 'right';
   ctx.fillText(formatItemAmount(row), x + SECTION_INNER_WIDTH, y + 27);
-  ctx.restore();
+  ctx.textAlign = 'left';
 }
 
 function drawChargeRow(

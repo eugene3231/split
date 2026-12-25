@@ -333,19 +333,9 @@ describe('resolveSummaryBreakdown', () => {
     expect(section.totalCents).toBe(1390);
     expect(rowsOf(section, 'item')[0].amountCents).toBe(1200);
     expect(rowsOf(section, 'charge').map((row) => row.amountCents)).toEqual([100, 200, 90]);
-
-    const [totals] = resolveSummaryBreakdown({
-      people: [alice],
-      view,
-      detail: 'totals',
-    }).personBreakdowns;
-    expect(totals.body).toEqual({
-      kind: 'receiptTotals',
-      totals: [{ id: 'dinner', label: 'Dinner', totalCents: 1390, currency: 'SGD' }],
-    });
   });
 
-  it('shows the combined tab as one section per receipt, or one total per receipt', () => {
+  it('shows the combined tab as one section per receipt', () => {
     const ramenSplit = split({ lines: [line({ itemId: 'ramen', name: 'Ramen' })] });
     const teaSplit = split({
       subtotalCents: 300,
@@ -379,19 +369,6 @@ describe('resolveSummaryBreakdown', () => {
       toCurrency: 'SGD',
       showRate: true,
     });
-
-    const [totals] = resolveSummaryBreakdown({
-      people: [alice],
-      view,
-      detail: 'totals',
-    }).personBreakdowns;
-    expect(totals.body).toEqual({
-      kind: 'receiptTotals',
-      totals: [
-        { id: 'ramen-shop', label: 'Ramen Shop', totalCents: 1200, currency: 'JPY' },
-        { id: 'tea-stall', label: 'Tea Stall', totalCents: 300, currency: 'SGD' },
-      ],
-    });
   });
 
   it('lists only the items a person had, and drops a receipt they had nothing on', () => {
@@ -414,24 +391,6 @@ describe('resolveSummaryBreakdown', () => {
 
     expect(sectionsOf(person).map((section) => section.title)).toEqual(['Dinner']);
     expect(rowsOf(sectionsOf(person)[0], 'item').map((row) => row.label)).toEqual(['Noodles']);
-
-    const [everything] = resolveSummaryBreakdown({
-      people: [alice],
-      view,
-      detail: 'all-items',
-    }).personBreakdowns;
-    expect(sectionsOf(everything).map((section) => section.title)).toEqual(['Dinner', 'Drinks']);
-    expect(sectionsOf(everything)[0].rows).toMatchObject([
-      { kind: 'item', label: 'Noodles', amountCents: 1200 },
-      { kind: 'item', label: 'Tea', amountCents: null },
-    ]);
-
-    const [totals] = resolveSummaryBreakdown({
-      people: [alice],
-      view,
-      detail: 'totals',
-    }).personBreakdowns;
-    expect(totals.body).toMatchObject({ kind: 'receiptTotals', totals: [{ label: 'Dinner' }] });
   });
 
   it('says so when a person had nothing on any receipt', () => {
@@ -452,18 +411,5 @@ describe('resolveSummaryBreakdown', () => {
     const [person] = resolveSummaryBreakdown({ people: [bob], view }).personBreakdowns;
 
     expect(sectionsOf(person)[0].rows).toEqual([{ kind: 'empty', message: 'No items assigned.' }]);
-  });
-
-  it('leaves out the receipt total for a person with nothing on a single receipt', () => {
-    const nothingForBob = makeSplit({ bob: {} });
-    const view = oneReceipt(receiptView({ receipt: makeReceipt({}), split: nothingForBob }));
-
-    const [person] = resolveSummaryBreakdown({
-      people: [bob],
-      view,
-      detail: 'totals',
-    }).personBreakdowns;
-
-    expect(person.body).toEqual({ kind: 'receiptTotals', totals: [] });
   });
 });
