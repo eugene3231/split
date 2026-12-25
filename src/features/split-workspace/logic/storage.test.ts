@@ -293,6 +293,7 @@ const minimalDraftState: WorkspaceState = {
   people: [{ id: 'p1', name: 'Alice' }],
   receipts: [receipt1],
   activeReceiptId: 'r1',
+  payerId: null,
   payerMobile: '',
 };
 
@@ -344,6 +345,13 @@ describe('importDraftFromJson', () => {
     expect(imported?.people).toEqual([{ id: 'p1', name: 'Alice' }]);
     expect(imported?.receipts[0].items[0].name).toBe('Noodles');
     expect(imported?.receipts[0].receiptTotalInput).toBe('8.00');
+  });
+
+  it('has no payer when the saved one is missing, unreadable or not in the split', () => {
+    const draft = JSON.parse(exportDraftToJson(minimalDraftState));
+    for (const payerId of [undefined, 42, 'someone-else']) {
+      expect(importDraftFromJson(JSON.stringify({ ...draft, payerId }))?.payerId).toBeNull();
+    }
   });
 
   it('normalizes non-array people to empty list', () => {

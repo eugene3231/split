@@ -8,21 +8,29 @@ type ShareSupport = 'native' | 'fallback';
 
 export function buildSplitShareText(args: {
   people: Person[];
+  payer?: Person;
   receiptName: string;
   split: SplitResult;
   currency: CurrencyCode;
 }): string {
-  const lines = [
-    `${args.receiptName} total: ${formatCurrencyFromCents(args.split.totals.totalCents, args.currency)}\n`,
-  ];
-
-  for (const person of args.people) {
-    lines.push(
-      `${person.name}: ${formatCurrencyFromCents(args.split.byPerson[person.id].totalCents, args.currency)}`,
+  const { payer } = args;
+  const total = formatCurrencyFromCents(args.split.totals.totalCents, args.currency);
+  const lines = args.people.map((person) => {
+    const amount = formatCurrencyFromCents(
+      args.split.byPerson[person.id].totalCents,
+      args.currency,
     );
-  }
+    if (!payer) return `${person.name}: ${amount}`;
+    return person.id === payer.id
+      ? `${person.name}'s own share: ${amount}`
+      : `${person.name} pays ${payer.name} ${amount}`;
+  });
 
-  return lines.join('\n');
+  return [
+    `${args.receiptName} total: ${total}${payer ? `, paid by ${payer.name}` : ''}`,
+    '',
+    ...lines,
+  ].join('\n');
 }
 
 export function getShareSupport(navigatorLike: ShareNavigator = navigator): ShareSupport {

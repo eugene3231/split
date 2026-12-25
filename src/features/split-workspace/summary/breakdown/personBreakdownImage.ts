@@ -62,6 +62,8 @@ const TITLE_H = 96;
 const BAND_H = 112;
 const BAND_AFTER_GAP = 40;
 const AVATAR_RADIUS = 24;
+/** A payer's long name must not squeeze out the name of the person paying. */
+const HEADER_LABEL_MAX_W = 260;
 
 // `PersonBreakdownCard.tsx` renders the same breakdown on screen. Where the two look
 // different on purpose, a comment at the spot says so and docs/EXPORT-PARITY.md lists it.
@@ -145,17 +147,12 @@ function drawGrandTotalBand(
     y + 90,
   );
 
-  // The same "Split across" line as the total card on screen.
+  // Image only: on screen this corner is where the payer is chosen.
   const right = PAD + width - CARD_PAD;
-  const peopleCount = summaryBreakdown.personBreakdowns.length;
   ctx.fillStyle = 'rgba(255,255,255,0.70)';
   ctx.font = `500 20px ${FONT}`;
   ctx.textAlign = 'right';
-  ctx.fillText(
-    `Split across ${peopleCount} ${peopleCount === 1 ? 'person' : 'people'}`,
-    right,
-    y + 90,
-  );
+  ctx.fillText(ellipsizeText(ctx, summaryBreakdown.note, width / 2 - CARD_PAD), right, y + 90);
 
   // Image only: the cards on screen each keep their rate, but side by side in one image
   // the same rate would repeat on every card, so it is said once here.
@@ -199,8 +196,9 @@ function drawPersonHeader(
   ctx.textAlign = 'right';
   ctx.fillStyle = MUTED;
   ctx.font = `500 18px ${FONT}`;
-  ctx.fillText(breakdown.headerLabel, right, y + 18);
-  const labelWidth = ctx.measureText(breakdown.headerLabel).width;
+  const label = ellipsizeText(ctx, breakdown.headerLabel, HEADER_LABEL_MAX_W);
+  ctx.fillText(label, right, y + 18);
+  const labelWidth = ctx.measureText(label).width;
 
   ctx.fillStyle = INK;
   ctx.font = `700 40px ${HEADLINE_FONT}`;

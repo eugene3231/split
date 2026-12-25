@@ -95,6 +95,7 @@ describe('WorkspaceMenu', () => {
       people: [{ id: 'p9', name: 'Mei' }],
       receipts: [makeReceipt({ id: 'r9', items: [makeItem({ name: 'Satay' })] })],
       activeReceiptId: 'r9',
+      payerId: null,
       payerMobile: '',
     });
 

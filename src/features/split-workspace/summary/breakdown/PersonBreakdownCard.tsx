@@ -58,7 +58,7 @@ export function PersonBreakdownCard({ breakdown }: Props) {
           </h3>
         </div>
         <div className="ml-auto flex-shrink-0 text-right">
-          <span className="mb-1 block text-xs leading-none font-medium text-on-surface-variant">
+          <span className="mb-1 block max-w-40 truncate text-xs leading-snug font-medium text-on-surface-variant">
             {breakdown.headerLabel}
           </span>
           <p className="leading-none">

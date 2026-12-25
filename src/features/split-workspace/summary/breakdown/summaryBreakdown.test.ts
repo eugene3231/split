@@ -91,6 +91,21 @@ function rowsOf<K extends BreakdownRow['kind']>(
 }
 
 describe('resolveSummaryBreakdown', () => {
+  it('says who to pay once a payer is chosen, and which receipts it covers until then', () => {
+    const entry = receiptView({
+      receipt: makeReceipt({ id: 'r1', name: 'Dinner' }),
+      split: makeSplit({ alice: { subtotalCents: 1200 }, bob: { subtotalCents: 800 } }),
+    });
+    const input = { people: [alice, bob], view: oneReceipt(entry) };
+    const labels = (payer?: Person) => {
+      const { note, personBreakdowns } = resolveSummaryBreakdown({ ...input, payer });
+      return [note, ...personBreakdowns.map((person) => person.headerLabel)];
+    };
+
+    expect(labels()).toEqual(['Split across 2 people', 'Total', 'Total']);
+    expect(labels(alice)).toEqual(['Paid by Alice', 'Own share', 'Pays Alice']);
+  });
+
   it.each(['r1', 'total'])(
     'uses allocated SGD cents for conversion copy on the %s tab',
     (activeTab) => {

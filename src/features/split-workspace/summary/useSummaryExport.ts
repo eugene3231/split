@@ -19,7 +19,7 @@ export type SummaryExportState =
   | { kind: 'error'; message: string };
 
 interface UseSummaryExportArgs {
-  model: Pick<SummaryModel, 'people' | 'view' | 'summaryBreakdown' | 'summaryOverview'>;
+  model: Pick<SummaryModel, 'people' | 'payer' | 'view' | 'summaryBreakdown' | 'summaryOverview'>;
   mode: SummaryMode;
 }
 
@@ -31,6 +31,7 @@ export function useSummaryExport({ model, mode }: UseSummaryExportArgs) {
   const receiptName = soleReceipt(model.view)?.name;
   const text = buildSplitShareText({
     people: model.people,
+    payer: model.payer,
     receiptName: receiptName ?? '',
     split: model.view.total.split,
     currency: model.view.total.currency,

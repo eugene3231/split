@@ -47,6 +47,7 @@ Shipped journeys, all proven:
 - `items-active-person` scrolls the Items step at several widths, with long names and after a change of person, and checks that the active person stays on screen.
 - `test-split-summary` loads `Lunch for 3` from the header menu, opens the summary, checks each card's total, opens one to its items, copies the text summary, saves the PNG, and reloads to prove persistence.
 - `foreign-totals` bills one receipt in MYR beside a blank SGD one, and checks that the Items rail, the bottom bar, the summary, the copied text and both PNGs stay in MYR.
+- `who-paid` names Alice as the payer, adds her PayNow number, and checks the cards, the codes, the copied text and the PNG.
 - `receipt-scan` saves a Gemini key, uploads a photo, answers Gemini with a fixture through `page.route`, and checks the request, the filled items, the detected charges, and the saved draft.
 - `receipt-tabs` adds three receipts, removes one that is not open with a real press and a confirm, and checks the open receipt stays open, focus lands on its tab, and the next new receipt gets an unused name and the open receipt's currency.
 - `confirm-destructive` proves `Remove all`, `Split all evenly` and removing a receipt each ask first, that Cancel changes nothing, and that the saved draft changes only after the confirm.
