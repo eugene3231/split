@@ -1,12 +1,8 @@
-import {
-  DEVICES_PATH,
-  deviceMintRequestSchema,
-  deviceMintResponseSchema,
-} from '@shared/api/devices';
+import { DEVICES_PATH, deviceMintResponseSchema } from '@shared/api/devices';
 import { ScanError } from '@features/receipt-scanner/logic/scanError';
 import { readServerError } from '@features/receipt-scanner/api/serverError';
 
-export const DEVICE_TOKEN_KEY = 'split.deviceToken';
+const DEVICE_TOKEN_KEY = 'split.deviceToken';
 const MINT_TIMEOUT_MS = 15_000;
 
 export function loadDeviceToken(): string | null {
@@ -39,7 +35,7 @@ export async function mintDeviceToken(apiUrl: string, turnstileToken: string): P
     response = await fetch(`${apiUrl}${DEVICES_PATH}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(deviceMintRequestSchema.parse({ turnstileToken })),
+      body: JSON.stringify({ turnstileToken }),
       signal: AbortSignal.timeout(MINT_TIMEOUT_MS),
     });
   } catch {
