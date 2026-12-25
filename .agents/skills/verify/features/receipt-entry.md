@@ -35,7 +35,7 @@ Preconditions:
 
 ## Gotchas
 
-- New receipts start with Service Charge 10% and GST 9% switched on. $15.00 of items totals $17.99, not $15.00.
+- New receipts start with Service Charge and GST switched off, so $15.00 of items totals $15.00. Switching one on fills in 10% or 9%.
 - `Add key` is on the scan card only while the receipt has no photo and opened with no priced items. With a photo, `scan-receipt-btn` opens the dialog instead.
 - On a touch screen `+ Discount` shows once its row has been used. Focus the item's name or price first.
 - On the phone viewport `locator.click()` sends mouse events, not a touch. Use `locator.tap()` to press as a finger does; `receipt-tabs` picks by `navigator.maxTouchPoints`.

@@ -35,7 +35,6 @@ Preconditions:
 - Each receipt section has its own `Split all evenly` button, so pick one with `.first()` or `.last()`. It always opens `Split all items evenly?`; confirm with `Split evenly`.
 - Item rows are Radix checkboxes. `getByRole('button', { name: 'Laksa' })` finds nothing.
 - The rail and `<name> owes` amounts count up over a moment. Wait for the final figure with `waitForFunction` before asserting on it or citing the screenshot.
-- A new receipt has a 10% service charge and 9% GST on by default, so a 16.00 item totals 19.18.
 - The bottom bar's label changes after each tick. Wait for the label you expect before clicking, as the shipped journeys do with `waitForFunction`.
 - An item other people already have in full stays in the list but fades. It is still clickable.
 - Uneven shares are set By person only.

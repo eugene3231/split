@@ -505,6 +505,31 @@ describe('importDraftFromJson', () => {
     expect(imported?.receipts[0].gst).toEqual(defaultGstState);
   });
 
+  it.each([
+    ['switches the charges off on a receipt saved blank', '', false],
+    ['keeps the charges of a receipt with something on it', 'Laksa', true],
+  ])('%s', (_, itemName, enabled) => {
+    const draft = {
+      version: 3,
+      people: [],
+      receipts: [
+        {
+          id: 'r1',
+          name: 'R1',
+          items: [{ id: 'i1', name: itemName, amountInput: '', discountPercentInput: '' }],
+          serviceCharge: { ...defaultServiceChargeState, enabled: true },
+          gst: { ...defaultGstState, enabled: true },
+        },
+      ],
+    };
+    window.localStorage.setItem(LOCAL_STORAGE_DRAFT_KEY, JSON.stringify(draft));
+
+    const receipt = loadPersistedDraft()?.receipts[0];
+
+    expect(receipt?.serviceCharge).toEqual({ ...defaultServiceChargeState, enabled });
+    expect(receipt?.gst).toEqual({ ...defaultGstState, enabled });
+  });
+
   it('shares an item between everyone when its assignment cannot be read', () => {
     const json = JSON.stringify({
       version: 2,

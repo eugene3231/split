@@ -1,0 +1,3 @@
+ts	phase	decision	why	evidence	result
+2026-12-25T09:51:40Z	plan	one stack of small PRs: CI, charges off, menu wording, receipt first, items, summary, who paid, share, then the open feature PRs	they all touch the same steps and tests, so separate branches from main would conflict with each other	.github/workflows/ci.yml	stacked PRs now get CI
+2026-12-25T09:51:40Z	charges	service charge and GST start off; blank autosaved receipts are switched off when loaded	a typed bill gained 19.9% that nobody asked for; people with an old blank draft would have kept it	src/features/split-workspace/logic/draftStorage.ts	manual-split and foreign-totals journeys pass; exported files still round-trip exactly

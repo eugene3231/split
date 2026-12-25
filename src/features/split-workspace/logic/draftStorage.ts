@@ -181,6 +181,20 @@ export function savePersistedDraft(draft: SessionDraft): void {
   draftStorage.save(draft);
 }
 
+/** Blank receipts used to be saved with service charge and GST on, before anyone asked for them. */
+function switchOffUnaskedCharges(receipt: Receipt): Receipt {
+  const isBlank =
+    !receipt.receiptTotalInput.trim() &&
+    receipt.items.every((item) => !item.name.trim() && !item.amountInput.trim());
+  if (!isBlank) return receipt;
+  return {
+    ...receipt,
+    serviceCharge: { ...receipt.serviceCharge, enabled: false },
+    gst: { ...receipt.gst, enabled: false },
+  };
+}
+
 export function loadPersistedDraft(): SessionDraft | null {
-  return draftStorage.load();
+  const draft = draftStorage.load();
+  return draft && { ...draft, receipts: mapNonEmpty(draft.receipts, switchOffUnaskedCharges) };
 }
