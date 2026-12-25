@@ -39,14 +39,17 @@ export default async function whoPaid({ page, step, shot, save, storage, assert,
     assert.match(clipboard, /Bob pays Alice \$26\.38/);
   });
 
-  await step('the image names the payer', async () => {
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByTestId('export-save-image-btn').click(),
-    ]);
-    const file = join(evidenceDir, `export-${download.suggestedFilename()}`);
-    await download.saveAs(file);
-    assert.ok(readFileSync(file).length > 10_000, 'PNG has content');
+  await step('save both images, which name the payer', async () => {
+    for (const view of ['Table', 'By person']) {
+      await page.getByRole('radio', { name: view }).click();
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByTestId('export-save-image-btn').click(),
+      ]);
+      const file = join(evidenceDir, `export-${download.suggestedFilename()}`);
+      await download.saveAs(file);
+      assert.ok(readFileSync(file).length > 10_000, 'PNG has content');
+    }
   });
 
   await step('a different payer starts without her number', async () => {
