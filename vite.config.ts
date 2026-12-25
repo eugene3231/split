@@ -15,6 +15,8 @@ export default defineConfig({
     },
   },
   test: {
+    // Only to catch a hang. The default 5s fails good tests while other checkouts use the CPU.
+    testTimeout: 30_000,
     projects: [
       {
         extends: true,
@@ -23,15 +25,25 @@ export default defineConfig({
             label: 'unit',
             color: 'green',
           },
+          environment: 'node',
+          // Each file still gets its own globals and modules, without booting a process for them.
+          pool: 'vmThreads',
+          setupFiles: ['./src/tests/setup.ts'],
+          include: ['src/**/logic/**/*.test.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: {
+            label: 'dom',
+            color: 'yellow',
+          },
           environment: 'jsdom',
+          pool: 'vmThreads',
           setupFiles: ['./src/tests/setup.ts'],
           include: ['src/**/*.test.{ts,tsx}'],
-          exclude: [
-            '**/node_modules/**',
-            '.claude/**',
-            '.worktrees/**',
-            'src/tests/integration/**',
-          ],
+          exclude: ['src/**/logic/**/*.test.ts', 'src/tests/integration/**'],
         },
       },
       {

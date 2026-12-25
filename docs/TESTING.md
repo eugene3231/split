@@ -19,6 +19,10 @@ Every feature and bug fix ships with tests.
 
 `src/tests/setup.ts` is the shared setup entrypoint.
 
+A `.test.ts` file in a `logic/` folder runs in plain Node, which starts faster; every other test runs in jsdom. A `logic/` test that needs the browser, such as one that reads `localStorage`, starts with `// @vitest-environment jsdom`. Without that line it fails with `window is not defined`.
+
+`pnpm check` runs only the tests that import something your branch changed. `pnpm check --all` runs every test, as CI does.
+
 ## What to test
 
 **Always:**
