@@ -1,311 +1,189 @@
-import type {
-  ChargeState,
-  EditableItem,
-  Person,
-  PersonReceiptLineItem,
-  SplitResult,
-} from '@shared/types';
+import type { Person, PersonSplit, Receipt, ReceiptSplit, SplitResult } from '@shared/types';
 import { parseCurrencyToCents } from '@shared/logic/core/money';
-import { resolveReceiptCharges } from '@features/split-workspace/logic/split/charges';
 import {
-  parseDiscountPercent,
-  resolveDiscountedAmountCents,
-} from '@features/split-workspace/logic/split/pricing';
+  resolveChargeCents,
+  resolveReceiptCharges,
+} from '@features/split-workspace/logic/split/charges';
+import { resolveDiscountedAmountCents } from '@features/split-workspace/logic/split/pricing';
 import { convertSplitResult } from '@features/split-workspace/logic/exchangeRates';
 import { allocateCents } from '@features/split-workspace/logic/split/allocation';
-import { BASE_CURRENCY } from '@shared/constants';
+import { sumAmounts } from '@features/split-workspace/logic/split/amounts';
+import { BASE_CURRENCY, type CurrencyCode } from '@shared/constants';
 import { allocateItemShares } from '@features/split-workspace/logic/itemShare';
+import type { NonEmptyArray } from '@features/split-workspace/logic/nonEmpty';
+
+/** What it takes to price a receipt. */
+export type ReceiptPricing = Pick<
+  Receipt,
+  'items' | 'discount' | 'serviceCharge' | 'gst' | 'tip' | 'roundingInput'
+>;
 
 interface ResolvedItem {
   itemId: string;
   name: string;
-  grossAmountCents: number;
-  discountPercent: number;
-  discountAmountCents: number;
-  assignedPersonIds: Set<string>;
+  /** Only the people on the item have an entry. */
   netByPerson: Record<string, number>;
-  grossByPerson: Record<string, number>;
-  treatedBy?: string;
 }
 
-export function computeSplit({
-  people,
-  items,
-  discount,
-  serviceCharge,
-  gst,
-  tip,
-}: {
-  people: Person[];
-  items: EditableItem[];
-  discount: ChargeState;
-  serviceCharge: ChargeState;
-  gst: ChargeState;
-  tip: ChargeState;
-}): SplitResult {
+/**
+ * Splits a receipt between the people on its items. An item nobody has is left out, and the
+ * part of an item that is still unassigned is charged to nobody.
+ */
+export function computeSplit(receipt: ReceiptPricing, people: Person[]): SplitResult {
   const personIds = people.map((person) => person.id);
   const validPeopleSet = new Set(personIds);
 
-  const subtotalByPersonCents = initializeCentsMap(personIds);
-  let unassignedItemCount = 0;
-
   const resolvedItems: ResolvedItem[] = [];
 
-  for (const item of items) {
+  for (const item of receipt.items) {
     const netAmountCents = resolveDiscountedAmountCents(item);
     if (netAmountCents === null || netAmountCents === 0) continue;
 
-    const grossAmountCents = parseCurrencyToCents(item.amountInput) ?? netAmountCents;
-    const discountPercent = parseDiscountPercent(item.discountPercentInput);
-    const discountAmountCents = Math.max(0, grossAmountCents - netAmountCents);
-    const name = item.name.trim() || 'Untitled item';
-
-    let assignedPersonIds: Set<string>;
-    let netByPerson: Record<string, number>;
-    let grossByPerson: Record<string, number>;
-
-    if (item.assignment.mode === 'single') {
-      if (!validPeopleSet.has(item.assignment.personId)) {
-        unassignedItemCount += 1;
-        continue;
-      }
-      assignedPersonIds = new Set([item.assignment.personId]);
-      netByPerson = { [item.assignment.personId]: netAmountCents };
-      grossByPerson = { [item.assignment.personId]: grossAmountCents };
-    } else {
-      const selectedIds = Array.from(
-        new Set(item.assignment.personIds.filter((id) => validPeopleSet.has(id))),
-      );
-      if (selectedIds.length === 0) {
-        unassignedItemCount += 1;
-        continue;
-      }
-      const { weights, unassignedWeight } = item.assignment;
-      netByPerson = allocateItemShares(netAmountCents, selectedIds, weights, unassignedWeight);
-      grossByPerson = allocateItemShares(grossAmountCents, selectedIds, weights, unassignedWeight);
-      assignedPersonIds = new Set(selectedIds);
-    }
+    const shares = Object.fromEntries(
+      Object.entries(item.assignment.shares).filter(([id]) => validPeopleSet.has(id)),
+    );
+    if (Object.keys(shares).length === 0) continue;
 
     resolvedItems.push({
       itemId: item.id,
-      name,
-      grossAmountCents,
-      discountPercent,
-      discountAmountCents,
-      assignedPersonIds,
-      netByPerson,
-      grossByPerson,
-      treatedBy: assignedPersonIds.has(item.assignment.treatedBy ?? '')
-        ? item.assignment.treatedBy
-        : undefined,
+      name: item.name.trim() || 'Untitled item',
+      netByPerson: allocateItemShares(netAmountCents, { ...item.assignment, shares }),
     });
   }
 
-  const lineItemsByPerson = initializeLineItemMap(personIds);
-  const involvedCountByPerson = initializeCentsMap(personIds);
+  const linesByPerson = Object.fromEntries(
+    personIds.map((personId) => [
+      personId,
+      resolvedItems.map((resolved) => ({
+        itemId: resolved.itemId,
+        name: resolved.name,
+        amountCents: Object.hasOwn(resolved.netByPerson, personId)
+          ? resolved.netByPerson[personId]
+          : null,
+      })),
+    ]),
+  );
+  const subtotalByPerson = Object.fromEntries(
+    personIds.map((personId) => [
+      personId,
+      linesByPerson[personId].reduce((sum, line) => sum + (line.amountCents ?? 0), 0),
+    ]),
+  );
 
-  for (const personId of personIds) {
-    for (const resolved of resolvedItems) {
-      if (resolved.assignedPersonIds.has(personId)) {
-        const net = resolved.netByPerson[personId];
-        const gross = resolved.grossByPerson[personId];
-        subtotalByPersonCents[personId] += net;
-        involvedCountByPerson[personId] += 1;
-        lineItemsByPerson[personId].push({
-          itemId: resolved.itemId,
-          name: resolved.name,
-          grossAmountCents: gross,
-          discountPercent: resolved.discountPercent,
-          discountAmountCents: Math.max(0, gross - net),
-          netAmountCents: net,
-          assignedAmountCents: net,
-          splitCount: resolved.assignedPersonIds.size,
-          involved: true,
-          treatedBy: resolved.treatedBy,
-        });
-      } else {
-        lineItemsByPerson[personId].push({
-          itemId: resolved.itemId,
-          name: resolved.name,
-          grossAmountCents: resolved.grossAmountCents,
-          discountPercent: resolved.discountPercent,
-          discountAmountCents: resolved.discountAmountCents,
-          netAmountCents: 0,
-          assignedAmountCents: 0,
-          splitCount: resolved.assignedPersonIds.size,
-          involved: false,
-          treatedBy: resolved.treatedBy,
-        });
-      }
-    }
-  }
-
-  const subtotalCents = sumMapValues(subtotalByPersonCents);
-  const { discountCents, serviceChargeCents, gstCents, tipCents } = resolveReceiptCharges({
-    subtotalCents,
-    discount,
-    serviceCharge,
-    gst,
-    tip,
+  const subtotalCents = sumMapValues(subtotalByPerson);
+  const { discountCents, discountedSubtotalCents, serviceChargeCents, gstCents } =
+    resolveReceiptCharges({
+      subtotalCents,
+      discount: receipt.discount,
+      serviceCharge: receipt.serviceCharge,
+      gst: receipt.gst,
+    });
+  const onReceipt = personIds.filter((personId) =>
+    linesByPerson[personId].some((line) => line.amountCents !== null),
+  );
+  // Each charge is shared in proportion to what it is charged on, and evenly when that is nothing:
+  // between the people on the receipt, or everyone when nobody is on it yet.
+  const chargedIds = onReceipt.length > 0 ? onReceipt : personIds;
+  const shareCharge = (cents: number, base: Record<string, number>) => ({
+    ...Object.fromEntries(personIds.map((personId) => [personId, 0])),
+    ...allocateCents(cents, chargedIds, base),
   });
-  const discountWeights = weightsFromBase(subtotalByPersonCents, personIds);
-  const discountByPersonCents = allocateCents(discountCents, personIds, discountWeights);
 
-  const discountedSubtotalByPersonCents = initializeCentsMap(personIds);
-  for (const personId of personIds) {
-    discountedSubtotalByPersonCents[personId] = Math.max(
-      0,
-      subtotalByPersonCents[personId] - discountByPersonCents[personId],
-    );
-  }
-  const serviceWeights = weightsFromBase(discountedSubtotalByPersonCents, personIds);
-  const serviceByPersonCents = allocateCents(serviceChargeCents, personIds, serviceWeights);
+  const discountByPerson = shareCharge(discountCents, subtotalByPerson);
 
-  const gstWeightSeed = initializeCentsMap(personIds);
-  for (const personId of personIds) {
-    gstWeightSeed[personId] = Math.max(
-      0,
-      discountedSubtotalByPersonCents[personId] + serviceByPersonCents[personId],
-    );
-  }
+  const discountedByPerson = Object.fromEntries(
+    personIds.map((personId) => [
+      personId,
+      Math.max(0, subtotalByPerson[personId] - discountByPerson[personId]),
+    ]),
+  );
+  const serviceByPerson = shareCharge(serviceChargeCents, discountedByPerson);
 
-  const gstWeights = weightsFromBase(gstWeightSeed, personIds);
-  const gstByPersonCents = allocateCents(gstCents, personIds, gstWeights);
-  const tipByPersonCents = allocateCents(tipCents, personIds, serviceWeights);
+  const gstBaseByPerson = Object.fromEntries(
+    personIds.map((personId) => [
+      personId,
+      discountedByPerson[personId] + serviceByPerson[personId],
+    ]),
+  );
+  const gstByPerson = shareCharge(gstCents, gstBaseByPerson);
 
-  const totalByPersonCents = initializeCentsMap(personIds);
-  for (const personId of personIds) {
-    totalByPersonCents[personId] =
-      discountedSubtotalByPersonCents[personId] +
-      serviceByPersonCents[personId] +
-      gstByPersonCents[personId] +
-      tipByPersonCents[personId];
-  }
+  // Rounding comes after tax and is split evenly between everyone with something on the receipt.
+  const roundingByPerson = allocateCents(
+    parseCurrencyToCents(receipt.roundingInput) ?? 0,
+    onReceipt,
+    Object.fromEntries(onReceipt.map((personId) => [personId, 1])),
+  );
 
-  const grandTotalCents = sumMapValues(totalByPersonCents);
+  // The tip goes on top of the printed total, and is worked out on the bill before tax.
+  const tipByPerson = shareCharge(
+    resolveChargeCents(receipt.tip, discountedSubtotalCents),
+    discountedByPerson,
+  );
 
-  return {
-    lineItemsByPerson,
-    involvedCountByPerson,
-    subtotalByPersonCents,
-    discountByPersonCents,
-    serviceByPersonCents,
-    gstByPersonCents,
-    tipByPersonCents,
-    totalByPersonCents,
-    subtotalCents,
-    discountCents,
-    serviceChargeCents,
-    gstCents,
-    tipCents,
-    grandTotalCents,
-    unassignedItemCount,
-  };
+  const byPerson = Object.fromEntries(
+    personIds.map((personId): [string, PersonSplit] => {
+      const chargeCents = {
+        discount: discountByPerson[personId],
+        service: serviceByPerson[personId],
+        gst: gstByPerson[personId],
+        rounding: roundingByPerson[personId] ?? 0,
+        tip: tipByPerson[personId],
+      };
+      return [
+        personId,
+        {
+          subtotalCents: subtotalByPerson[personId],
+          chargeCents,
+          totalCents:
+            discountedByPerson[personId] +
+            chargeCents.service +
+            chargeCents.gst +
+            chargeCents.rounding +
+            chargeCents.tip,
+          lines: linesByPerson[personId],
+        },
+      ];
+    }),
+  );
+
+  return { totals: sumAmounts(Object.values(byPerson)), byPerson };
 }
 
-export function computeConsolidatedSplit(
-  results: SplitResult[],
-  people: Person[],
-  currencies: string[] = [],
-  exchangeRates: Record<string, number> = {},
-  exchangeRateOverrides: (number | null)[] = [],
-  baseCurrency: string = BASE_CURRENCY,
+/** Every receipt added up in one currency, each converted at its own rate first. */
+export function consolidateSplits(
+  receiptSplits: NonEmptyArray<ReceiptSplit>,
+  exchangeRates: Record<string, number>,
+  currency: CurrencyCode = BASE_CURRENCY,
 ): SplitResult {
-  const personIds = people.map((p) => p.id);
-  const lineItemsByPerson = initializeLineItemMap(personIds);
-  const involvedCountByPerson = initializeCentsMap(personIds);
-  const subtotalByPersonCents = initializeCentsMap(personIds);
-  const discountByPersonCents = initializeCentsMap(personIds);
-  const serviceByPersonCents = initializeCentsMap(personIds);
-  const gstByPersonCents = initializeCentsMap(personIds);
-  const tipByPersonCents = initializeCentsMap(personIds);
-  const totalByPersonCents = initializeCentsMap(personIds);
+  return receiptSplits
+    .map(({ receipt, split }) =>
+      convertSplitResult(
+        split,
+        receipt.currency,
+        currency,
+        exchangeRates,
+        receipt.exchangeRateOverride,
+      ),
+    )
+    .reduce(addSplits);
+}
 
-  let subtotalCents = 0;
-  let discountCents = 0;
-  let serviceChargeCents = 0;
-  let gstCents = 0;
-  let tipCents = 0;
-  let grandTotalCents = 0;
-  let unassignedItemCount = 0;
-
-  for (let i = 0; i < results.length; i++) {
-    const fromCurrency = currencies[i] ?? baseCurrency;
-    const override = exchangeRateOverrides[i] ?? null;
-    const result =
-      fromCurrency !== baseCurrency
-        ? convertSplitResult(results[i], fromCurrency, baseCurrency, exchangeRates, override)
-        : results[i];
-
-    for (const personId of personIds) {
-      const lines = result.lineItemsByPerson[personId] ?? [];
-      lineItemsByPerson[personId].push(...lines);
-      involvedCountByPerson[personId] += result.involvedCountByPerson[personId] ?? 0;
-      subtotalByPersonCents[personId] += result.subtotalByPersonCents[personId] ?? 0;
-      discountByPersonCents[personId] += result.discountByPersonCents[personId] ?? 0;
-      serviceByPersonCents[personId] += result.serviceByPersonCents[personId] ?? 0;
-      gstByPersonCents[personId] += result.gstByPersonCents[personId] ?? 0;
-      tipByPersonCents[personId] += result.tipByPersonCents[personId] ?? 0;
-      totalByPersonCents[personId] += result.totalByPersonCents[personId] ?? 0;
-    }
-    subtotalCents += result.subtotalCents;
-    discountCents += result.discountCents;
-    serviceChargeCents += result.serviceChargeCents;
-    gstCents += result.gstCents;
-    tipCents += result.tipCents;
-    grandTotalCents += result.grandTotalCents;
-    unassignedItemCount += result.unassignedItemCount;
-  }
-
+/** Both splits cover the same people. */
+function addSplits(a: SplitResult, b: SplitResult): SplitResult {
   return {
-    lineItemsByPerson,
-    involvedCountByPerson,
-    subtotalByPersonCents,
-    discountByPersonCents,
-    serviceByPersonCents,
-    gstByPersonCents,
-    tipByPersonCents,
-    totalByPersonCents,
-    subtotalCents,
-    discountCents,
-    serviceChargeCents,
-    gstCents,
-    tipCents,
-    grandTotalCents,
-    unassignedItemCount,
+    totals: sumAmounts([a.totals, b.totals]),
+    byPerson: Object.fromEntries(
+      Object.entries(a.byPerson).map(([personId, person]) => {
+        const other = b.byPerson[personId];
+        return [
+          personId,
+          { ...sumAmounts([person, other]), lines: [...person.lines, ...other.lines] },
+        ];
+      }),
+    ),
   };
-}
-
-function initializeCentsMap(personIds: string[]): Record<string, number> {
-  return Object.fromEntries(personIds.map((personId) => [personId, 0]));
-}
-
-function initializeLineItemMap(personIds: string[]): Record<string, PersonReceiptLineItem[]> {
-  return Object.fromEntries(personIds.map((personId) => [personId, []]));
 }
 
 function sumMapValues(values: Record<string, number>): number {
   return Object.values(values).reduce((sum, value) => sum + value, 0);
-}
-
-function weightsFromBase(
-  base: Record<string, number>,
-  personIds: string[],
-): Record<string, number> {
-  const weights = initializeCentsMap(personIds);
-
-  for (const personId of personIds) {
-    weights[personId] = Math.max(base[personId] ?? 0, 0);
-  }
-
-  const totalWeight = sumMapValues(weights);
-  if (totalWeight > 0) {
-    return weights;
-  }
-
-  for (const personId of personIds) {
-    weights[personId] = 1;
-  }
-
-  return weights;
 }

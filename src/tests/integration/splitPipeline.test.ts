@@ -1,15 +1,22 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
-import { useReceiptSplit } from '@features/split-workspace/hooks/useReceiptSplit';
-import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
-import { defaultServiceChargeState, defaultGstState } from '@features/split-workspace/constants';
+import { act, renderHook } from '@testing-library/react';
+import type { EditableItem, Person, Receipt, SplitResult } from '@shared/types';
+import { useSplits } from '@features/split-workspace/hooks/useSplits';
 import {
-  disabledCharge,
-  percentCharge,
+  selectActiveReceipt,
+  useReceiptStore,
+} from '@features/split-workspace/stores/receiptStore';
+import {
+  computeReceiptTotals,
+  resolveReconciliation,
+} from '@features/split-workspace/logic/reconciliation';
+import { NOBODY, equalShares, makeAssignment } from '@features/split-workspace/logic/assignment';
+import { centsByPerson } from '@features/split-workspace/logic/split/amounts';
+import {
   amountCharge,
-  makePerson,
   makeItem,
   makeReceipt,
+  percentCharge,
   resetAllStores,
   seedStore,
   sumValues,
@@ -17,802 +24,277 @@ import {
 
 beforeEach(resetAllStores);
 
-function useSplitFromStore() {
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  return renderHook(() => useReceiptSplit());
+const alice = { id: 'alice', name: 'Alice' };
+const bob = { id: 'bob', name: 'Bob' };
+const cara = { id: 'cara', name: 'Cara' };
+
+function solo(person: Person, amountInput: string, discountPercentInput = ''): EditableItem {
+  return makeItem({ amountInput, discountPercentInput, assignment: equalShares([person.id]) });
+}
+
+function shared(people: Person[], amountInput: string, weights?: number[]): EditableItem {
+  return makeItem({
+    amountInput,
+    assignment: weights
+      ? makeAssignment(Object.fromEntries(people.map((person, i) => [person.id, weights[i]])))
+      : equalShares(people.map((person) => person.id)),
+  });
+}
+
+/** The splits as the app derives them from the store, with the active receipt's picked out. */
+function renderSplits(people: Person[], receipts: Receipt[], rates?: Record<string, number>) {
+  seedStore(people, receipts, rates && { exchangeRates: rates });
+  return renderHook(() => {
+    const { receiptSplits, consolidated } = useSplits();
+    const activeId = useReceiptStore(selectActiveReceipt).id;
+    const active = receiptSplits.find(({ receipt }) => receipt.id === activeId);
+    if (!active) throw new Error('The active receipt has no split');
+    return { active: active.split, consolidated };
+  }).result;
+}
+
+function reconcileActiveReceipt() {
+  const state = useReceiptStore.getState();
+  return resolveReconciliation(selectActiveReceipt(state), state.people);
+}
+
+/** Each person's total by name, after checking they add up to the receipt's. */
+function totalsByName(split: SplitResult, people: Person[]) {
+  const totals = centsByPerson(split, 'total');
+  expect(sumValues(totals)).toBe(split.totals.totalCents);
+  return Object.fromEntries(people.map((person) => [person.name, totals[person.id]]));
 }
 
 describe('Split pipeline integration', () => {
-  describe('Core scenarios', () => {
-    it('1: basic single receipt — per-person totals sum to grand total', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-          makeItem({
-            amountInput: '20.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(sumValues(active.split.totalByPersonCents)).toBe(active.split.grandTotalCents);
-      expect(active.split.totalByPersonCents[alice.id]).toBeGreaterThan(0);
-      expect(active.split.totalByPersonCents[bob.id]).toBeGreaterThan(0);
-    });
-
-    it('2: equal 3-way split — all totals nonzero, sum equals grand total', () => {
-      const p1 = makePerson('Alice');
-      const p2 = makePerson('Ben');
-      const p3 = makePerson('Cara');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'equal', personId: '', personIds: [p1.id, p2.id, p3.id] },
-          }),
-        ],
-      });
-
-      seedStore([p1, p2, p3], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(sumValues(active.split.totalByPersonCents)).toBe(active.split.grandTotalCents);
-      expect(active.split.totalByPersonCents[p1.id]).toBeGreaterThan(0);
-      expect(active.split.totalByPersonCents[p2.id]).toBeGreaterThan(0);
-      expect(active.split.totalByPersonCents[p3.id]).toBeGreaterThan(0);
-    });
-
-    it('3: service charge + GST — enabling charges increases grand total', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-          makeItem({
-            amountInput: '20.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
+  it.each<{ scenario: string; people: Person[]; receipt: Partial<Receipt>; totals: object }>([
+    {
+      scenario: 'charges each person for their own items',
+      people: [alice, bob],
+      receipt: { items: [solo(alice, '10.00'), solo(bob, '20.00')] },
+      totals: { Alice: 1000, Bob: 2000 },
+    },
+    {
+      scenario: 'gives the odd cent of a three-way split to one person',
+      people: [alice, bob, cara],
+      receipt: { items: [shared([alice, bob, cara], '10.00')] },
+      totals: { Alice: 334, Bob: 333, Cara: 333 },
+    },
+    {
+      scenario: 'adds GST on top of the service charge',
+      people: [alice, bob],
+      receipt: {
+        items: [solo(alice, '10.00'), solo(bob, '20.00')],
         serviceCharge: percentCharge('10'),
         gst: percentCharge('9'),
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(active.split.grandTotalCents).toBeGreaterThan(active.split.subtotalCents);
-      expect(active.split.serviceChargeCents).toBeGreaterThan(0);
-      expect(active.split.gstCents).toBeGreaterThan(0);
-      expect(sumValues(active.split.totalByPersonCents)).toBe(active.split.grandTotalCents);
-    });
-
-    it('4: receipt-level discount (amount) — reduces grand total, stays non-negative', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
+      },
+      // Service $3.00 on $30, then GST $2.97 on $33, each shared 1:2.
+      totals: { Alice: 1199, Bob: 2398 },
+    },
+    {
+      scenario: 'takes a fixed receipt discount off in proportion to each subtotal',
+      people: [alice, bob],
+      receipt: {
+        items: [solo(alice, '10.00'), solo(bob, '30.00')],
         discount: amountCharge('4.00'),
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(active.split.discountCents).toBe(400);
-      expect(active.split.grandTotalCents).toBeLessThan(2000);
-      expect(active.split.grandTotalCents).toBeGreaterThanOrEqual(0);
-      expect(sumValues(active.split.totalByPersonCents)).toBe(active.split.grandTotalCents);
-    });
-
-    it('5: receipt-level discount (percent) — reduces grand total proportionally', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
-        discount: percentCharge('20'),
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(active.split.discountCents).toBeGreaterThan(0);
-      expect(active.split.grandTotalCents).toBeLessThan(2000);
-      expect(sumValues(active.split.totalByPersonCents)).toBe(active.split.grandTotalCents);
-    });
-
-    it('6: item-level discount — only affects the discounted item person', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            discountPercentInput: '50',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(active.split.totalByPersonCents[alice.id]).toBeLessThan(
-        active.split.totalByPersonCents[bob.id],
-      );
-      expect(sumValues(active.split.totalByPersonCents)).toBe(active.split.grandTotalCents);
-    });
-
-    it('7: item + receipt discounts combined — both reduce more than either alone', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receiptNoDiscount = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            discountPercentInput: '50',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
-      });
-      const receiptWithItemDiscountOnly = makeReceipt({
-        items: receiptNoDiscount.items,
-        discount: { ...disabledCharge },
-      });
-      const receiptWithBoth = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            discountPercentInput: '50',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
-        discount: amountCharge('2.00'),
-      });
-
-      seedStore([alice, bob], [receiptWithItemDiscountOnly]);
-      const itemOnlyResult = useSplitFromStore().result.current.active.split;
-
-      resetAllStores();
-      seedStore([alice, bob], [receiptWithBoth]);
-      const bothResult = useSplitFromStore().result.current.active.split;
-
-      expect(bothResult.grandTotalCents).toBeLessThan(itemOnlyResult.grandTotalCents);
-      expect(sumValues(bothResult.totalByPersonCents)).toBe(bothResult.grandTotalCents);
-    });
-
-    it('8: all charges + item discount — grand total > discounted subtotal, sums add up', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            discountPercentInput: '50',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-          makeItem({
-            amountInput: '20.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
+      },
+      totals: { Alice: 900, Bob: 2700 },
+    },
+    {
+      scenario: 'takes a percent receipt discount off everyone',
+      people: [alice, bob],
+      receipt: { items: [solo(alice, '10.00'), solo(bob, '10.00')], discount: percentCharge('20') },
+      totals: { Alice: 800, Bob: 800 },
+    },
+    {
+      scenario: 'takes an item discount off that item only',
+      people: [alice, bob],
+      receipt: { items: [solo(alice, '10.00', '50'), solo(bob, '10.00')] },
+      totals: { Alice: 500, Bob: 1000 },
+    },
+    {
+      scenario: 'applies the receipt discount after item discounts',
+      people: [alice, bob],
+      receipt: {
+        items: [solo(alice, '10.00', '50'), solo(bob, '10.00')],
+        discount: amountCharge('3.00'),
+      },
+      totals: { Alice: 400, Bob: 800 },
+    },
+    {
+      scenario: 'spreads a fixed service charge by subtotal',
+      people: [alice, bob],
+      receipt: {
+        items: [solo(alice, '10.00'), solo(bob, '20.00')],
+        serviceCharge: amountCharge('3.00'),
+      },
+      totals: { Alice: 1100, Bob: 2200 },
+    },
+    {
+      scenario: 'splits a weighted item and its service charge 2:1',
+      people: [alice, bob],
+      receipt: {
+        items: [shared([alice, bob], '30.00', [2, 1])],
         serviceCharge: percentCharge('10'),
+      },
+      totals: { Alice: 2200, Bob: 1100 },
+    },
+    {
+      scenario: 'reads percent weights the same as their reduced shares',
+      people: [alice, bob],
+      receipt: { items: [shared([alice, bob], '30.00', [60, 40])] },
+      totals: { Alice: 1800, Bob: 1200 },
+    },
+    {
+      scenario: 'charges a half-claimed item to its one claimant at half price',
+      people: [alice, bob],
+      receipt: {
+        items: [makeItem({ amountInput: '10.00', assignment: makeAssignment({ alice: 1 }, 1) })],
+      },
+      totals: { Alice: 500, Bob: 0 },
+    },
+    {
+      scenario: 'splits rounding evenly between the people on the receipt',
+      people: [alice, bob, cara],
+      receipt: { items: [solo(alice, '10.00'), solo(bob, '20.00')], roundingInput: '0.03' },
+      totals: { Alice: 1002, Bob: 2001, Cara: 0 },
+    },
+    {
+      scenario: 'tips on the bill before tax, by what each person had',
+      people: [alice, bob],
+      receipt: {
+        items: [solo(alice, '10.00'), solo(bob, '30.00')],
         gst: percentCharge('9'),
+        tip: percentCharge('20'),
+      },
+      totals: { Alice: 1290, Bob: 3870 },
+    },
+    {
+      scenario: 'tips on the bill after the receipt discount',
+      people: [alice, bob],
+      receipt: {
+        items: [solo(alice, '10.00'), solo(bob, '10.00')],
+        discount: percentCharge('50'),
+        tip: percentCharge('20'),
+      },
+      totals: { Alice: 600, Bob: 600 },
+    },
+    {
+      scenario: 'spreads a fixed tip by what each person had, not evenly like rounding',
+      people: [alice, bob, cara],
+      receipt: {
+        items: [solo(alice, '10.00'), solo(bob, '30.00')],
+        tip: amountCharge('8.00'),
+      },
+      totals: { Alice: 1200, Bob: 3600, Cara: 0 },
+    },
+    {
+      scenario: 'charges nothing to someone who had nothing',
+      people: [alice, bob],
+      receipt: { items: [solo(alice, '10.00')] },
+      totals: { Alice: 1000, Bob: 0 },
+    },
+    {
+      scenario: 'skips zero-priced and fully discounted items',
+      people: [alice, bob],
+      receipt: { items: [solo(alice, '0'), solo(alice, '5.00', '100'), solo(bob, '10.00')] },
+      totals: { Alice: 0, Bob: 1000 },
+    },
+    {
+      scenario: 'never charges below zero when the discount is larger than the bill',
+      people: [alice, bob],
+      receipt: { items: [solo(alice, '5.00')], discount: amountCharge('10.00') },
+      totals: { Alice: 0, Bob: 0 },
+    },
+    {
+      scenario: 'leaves out an item whose people are no longer in the split',
+      people: [alice, bob],
+      receipt: { items: [makeItem({ amountInput: '10.00', assignment: equalShares(['gone']) })] },
+      totals: { Alice: 0, Bob: 0 },
+    },
+  ])('$scenario', ({ people, receipt, totals }) => {
+    const result = renderSplits(people, [makeReceipt(receipt)]);
+
+    expect(totalsByName(result.current.active, people)).toEqual(totals);
+  });
+
+  describe('multiple receipts', () => {
+    it('computes charges per receipt, then adds the receipts up', () => {
+      const lunch = makeReceipt({
+        items: [solo(alice, '10.00')],
+        serviceCharge: percentCharge('10'),
       });
+      const dinner = makeReceipt({ items: [solo(bob, '20.00')], gst: percentCharge('9') });
 
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
+      const { consolidated } = renderSplits([alice, bob], [lunch, dinner]).current;
 
-      expect(active.split.grandTotalCents).toBeGreaterThan(active.split.subtotalCents);
-      expect(active.split.serviceChargeCents).toBeGreaterThan(0);
-      expect(active.split.gstCents).toBeGreaterThan(0);
-      expect(sumValues(active.split.totalByPersonCents)).toBe(active.split.grandTotalCents);
+      expect(totalsByName(consolidated, [alice, bob])).toEqual({ Alice: 1100, Bob: 2180 });
+      expect(consolidated.totals.chargeCents).toEqual({
+        discount: 0,
+        service: 100,
+        gst: 180,
+        rounding: 0,
+        tip: 0,
+      });
+    });
+
+    it('converts a foreign receipt to SGD before adding it', () => {
+      const local = makeReceipt({ items: [solo(alice, '10.00')] });
+      const abroad = makeReceipt({ items: [solo(bob, '20.00')], currency: 'USD' });
+
+      const { consolidated } = renderSplits([alice, bob], [local, abroad], {
+        SGD: 1,
+        USD: 1.35,
+      }).current;
+
+      expect(totalsByName(consolidated, [alice, bob])).toEqual({ Alice: 1000, Bob: 2700 });
+    });
+
+    it('re-totals when the user overrides the exchange rate', () => {
+      const local = makeReceipt({ items: [solo(alice, '10.00')] });
+      const abroad = makeReceipt({ items: [solo(bob, '10.00')], currency: 'USD' });
+      const result = renderSplits([alice, bob], [local, abroad], { SGD: 1, USD: 1.35 });
+      expect(result.current.consolidated.totals.totalCents).toBe(2350);
+
+      act(() => useReceiptStore.getState().patchReceipt(abroad.id, { exchangeRateOverride: 1.5 }));
+
+      expect(result.current.consolidated.totals.totalCents).toBe(2500);
     });
   });
 
-  describe('Multi-receipt scenarios', () => {
-    it('9: multi-receipt same currency — consolidated = sum of individual grand totals', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const r1 = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-        ],
-      });
-      const r2 = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '20.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
-      });
+  describe('reconciliation against the printed total', () => {
+    it.each([
+      ['10.00', 0],
+      ['', null],
+    ])('reports the gap to a receipt total of %j as %j', (receiptTotalInput, cents) => {
+      seedStore([alice], [makeReceipt({ items: [solo(alice, '10.00')], receiptTotalInput })]);
 
-      seedStore([alice, bob], [r1, r2]);
-      const { result } = useSplitFromStore();
-      const { consolidated } = result.current;
-
-      const receiptGrandTotals = consolidated.splitByReceipt.map((s) => s.grandTotalCents);
-      const sumOfReceipts = receiptGrandTotals.reduce((a, b) => a + b, 0);
-      expect(consolidated.split.grandTotalCents).toBe(sumOfReceipts);
-      expect(sumValues(consolidated.split.totalByPersonCents)).toBe(
-        consolidated.split.grandTotalCents,
-      );
+      expect(reconcileActiveReceipt().cents).toBe(cents);
     });
 
-    it('10: multi-receipt with charges per receipt — charges computed independently then summed', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const r1 = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-        ],
-        serviceCharge: percentCharge('10'),
-        gst: { ...disabledCharge },
-      });
-      const r2 = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '20.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
-        serviceCharge: { ...disabledCharge },
-        gst: percentCharge('9'),
-      });
+    it('discounts an overcharge down to the printed total', () => {
+      const receipt = makeReceipt({ items: [solo(alice, '10.00')], receiptTotalInput: '8.00' });
+      const result = renderSplits([alice, bob], [receipt]);
+      const { cents, fix } = reconcileActiveReceipt();
+      expect(cents).toBe(-200);
+      if (!fix) throw new Error('Expected a corrective discount');
 
-      seedStore([alice, bob], [r1, r2]);
-      const { result } = useSplitFromStore();
-      const { consolidated } = result.current;
+      act(() => useReceiptStore.getState().patchReceipt(receipt.id, fix));
 
-      expect(consolidated.splitByReceipt[0].serviceChargeCents).toBeGreaterThan(0);
-      expect(consolidated.splitByReceipt[0].gstCents).toBe(0);
-      expect(consolidated.splitByReceipt[1].gstCents).toBeGreaterThan(0);
-      expect(consolidated.splitByReceipt[1].serviceChargeCents).toBe(0);
-
-      expect(consolidated.split.serviceChargeCents).toBe(
-        consolidated.splitByReceipt[0].serviceChargeCents,
-      );
-      expect(consolidated.split.gstCents).toBe(consolidated.splitByReceipt[1].gstCents);
-      expect(sumValues(consolidated.split.totalByPersonCents)).toBe(
-        consolidated.split.grandTotalCents,
-      );
+      expect(result.current.active.totals.totalCents).toBe(800);
+      expect(reconcileActiveReceipt().cents).toBe(0);
     });
 
-    it('11: multi-receipt multi-currency — conversion changes consolidated total', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const r1 = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-        ],
-        currency: 'SGD',
-      });
-      const r2 = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '20.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
-        currency: 'USD',
-      });
-
-      seedStore([alice, bob], [r1, r2], { exchangeRates: { SGD: 1, USD: 1.35 } });
-      const { result } = useSplitFromStore();
-      const { consolidated } = result.current;
-
-      expect(consolidated.split.grandTotalCents).toBeGreaterThan(r1Total() + 2000);
-      expect(sumValues(consolidated.split.totalByPersonCents)).toBe(
-        consolidated.split.grandTotalCents,
-      );
-
-      function r1Total() {
-        return result.current.consolidated.splitByReceipt[0].grandTotalCents;
-      }
-    });
-
-    it('12: multi-receipt + exchange rate override — override changes consolidated total', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const rSgd = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-        ],
-        currency: 'SGD',
-      });
-      const rUsd = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
-        currency: 'USD',
-        exchangeRateOverride: null,
-      });
-
-      seedStore([alice, bob], [rSgd, rUsd], { exchangeRates: { SGD: 1, USD: 1.35 } });
-      const { result } = useSplitFromStore();
-      const consolidatedAuto = result.current.consolidated.split.grandTotalCents;
-
-      act(() => {
-        useReceiptStore.getState().setReceiptExchangeRateOverride(rUsd.id, 1.5);
-      });
-
-      const consolidatedOverride = result.current.consolidated.split.grandTotalCents;
-      expect(consolidatedOverride).not.toBe(consolidatedAuto);
-    });
-  });
-
-  describe('Edge cases', () => {
-    it('13: single person — grand total equals person total', () => {
-      const alice = makePerson('Alice');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '15.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-        ],
-      });
-
-      seedStore([alice], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(active.split.grandTotalCents).toBe(active.split.totalByPersonCents[alice.id]);
-      expect(active.split.unassignedItemCount).toBe(0);
-    });
-
-    it('14: person assigned to no items — zero subtotal, involvedCount = 0', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-        ],
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(active.split.subtotalByPersonCents[bob.id]).toBe(0);
-      expect(active.split.involvedCountByPerson[bob.id]).toBe(0);
-      expect(active.split.totalByPersonCents[bob.id]).toBe(0);
-    });
-
-    it('15: all items unassigned — grand total > 0, all per-person totals are 0', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: 'nonexistent', personIds: [] },
-          }),
-        ],
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(active.split.unassignedItemCount).toBeGreaterThan(0);
-      expect(sumValues(active.split.totalByPersonCents)).toBe(0);
-      expect(active.split.subtotalCents).toBe(0);
-      expect(active.split.grandTotalCents).toBe(0);
-    });
-
-    it('16: zero-amount item — skipped, does not affect totals', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '0',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(active.split.subtotalCents).toBe(1000);
-      expect(active.split.totalByPersonCents[bob.id]).toBe(1000);
-    });
-
-    it('17: 100% item discount — item skipped entirely', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '5.00',
-            discountPercentInput: '100',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(active.split.subtotalCents).toBe(1000);
-      expect(active.split.totalByPersonCents[bob.id]).toBe(1000);
-      expect(active.split.involvedCountByPerson[alice.id]).toBe(0);
-    });
-
-    it('18: reconciliation overcharge — reconciliationCents is negative', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-        ],
-        receiptTotalInput: '8.00',
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-
-      expect(result.current.reconciliation.cents).toBeLessThan(0);
-
-      act(() => {
-        result.current.reconciliation.applyCorrectiveDiscount();
-      });
-
-      expect(result.current.active.split.grandTotalCents).toBeLessThan(1000);
-    });
-
-    it('19: reconciliation exact match — reconciliationCents is 0', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-        ],
-        receiptTotalInput: '10.00',
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-
-      expect(result.current.reconciliation.cents).toBe(0);
-    });
-
-    it('20: reconciliation no receipt total — reconciliationCents is null', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-        ],
-        receiptTotalInput: '',
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-
-      expect(result.current.reconciliation.cents).toBeNull();
-    });
-
-    it('21: charge mode=amount — service as fixed amount, sums to serviceChargeCents', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-          makeItem({
-            amountInput: '20.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
-        serviceCharge: amountCharge('5.00'),
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(active.split.serviceChargeCents).toBe(500);
-      expect(sumValues(active.split.serviceByPersonCents)).toBe(500);
-      expect(sumValues(active.split.totalByPersonCents)).toBe(active.split.grandTotalCents);
-    });
-
-    it('22: only GST, no service — GST computed on subtotal', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-          makeItem({
-            amountInput: '20.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
-        serviceCharge: { ...defaultServiceChargeState, enabled: false },
-        gst: percentCharge('9'),
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(active.split.serviceChargeCents).toBe(0);
-      expect(active.split.gstCents).toBeGreaterThan(0);
-      expect(sumValues(active.split.totalByPersonCents)).toBe(active.split.grandTotalCents);
-    });
-
-    it('23: only service, no GST — service computed, GST = 0', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-          makeItem({
-            amountInput: '20.00',
-            assignment: { mode: 'single', personId: bob.id, personIds: [bob.id] },
-          }),
-        ],
-        serviceCharge: percentCharge('10'),
-        gst: { ...defaultGstState, enabled: false },
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(active.split.serviceChargeCents).toBeGreaterThan(0);
-      expect(active.split.gstCents).toBe(0);
-      expect(sumValues(active.split.totalByPersonCents)).toBe(active.split.grandTotalCents);
-    });
-
-    it('25: weighted 2:1 split — per-person totals reflect weights and sum to grand total', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '30.00',
-            assignment: {
-              mode: 'equal',
-              personId: '',
-              personIds: [alice.id, bob.id],
-              weights: { [alice.id]: 2, [bob.id]: 1 },
-            },
-          }),
-        ],
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(active.split.subtotalByPersonCents[alice.id]).toBe(2000);
-      expect(active.split.subtotalByPersonCents[bob.id]).toBe(1000);
-      expect(sumValues(active.split.totalByPersonCents)).toBe(active.split.grandTotalCents);
-    });
-
-    it('26: weighted 2:1 + service charge — charges distribute proportionally to weighted subtotals', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '30.00',
-            assignment: {
-              mode: 'equal',
-              personId: '',
-              personIds: [alice.id, bob.id],
-              weights: { [alice.id]: 2, [bob.id]: 1 },
-            },
-          }),
-        ],
-        serviceCharge: percentCharge('10'),
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      // Subtotals: Alice $20, Bob $10
-      expect(active.split.subtotalByPersonCents[alice.id]).toBe(2000);
-      expect(active.split.subtotalByPersonCents[bob.id]).toBe(1000);
-
-      // 10% service on $30 = $3 total, distributed 2:1
-      expect(active.split.serviceChargeCents).toBe(300);
-      expect(active.split.serviceByPersonCents[alice.id]).toBe(200);
-      expect(active.split.serviceByPersonCents[bob.id]).toBe(100);
-
-      // Totals: Alice $22, Bob $11
-      expect(active.split.totalByPersonCents[alice.id]).toBe(2200);
-      expect(active.split.totalByPersonCents[bob.id]).toBe(1100);
-      expect(active.split.grandTotalCents).toBe(3300);
-      expect(sumValues(active.split.totalByPersonCents)).toBe(active.split.grandTotalCents);
-    });
-
-    it('27: percent-commit weights produce identical computeSplit output to equivalent shares weights', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-
-      const percentReceipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '30.00',
-            assignment: {
-              mode: 'equal',
-              personId: '',
-              personIds: [alice.id, bob.id],
-              weights: { [alice.id]: 60, [bob.id]: 40 },
-            },
-          }),
-        ],
-      });
-      seedStore([alice, bob], [percentReceipt]);
-      const percentSplit = useSplitFromStore().result.current.active.split;
-
-      resetAllStores();
-
-      const sharesReceipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '30.00',
-            assignment: {
-              mode: 'equal',
-              personId: '',
-              personIds: [alice.id, bob.id],
-              weights: { [alice.id]: 3, [bob.id]: 2 },
-            },
-          }),
-        ],
-      });
-      seedStore([alice, bob], [sharesReceipt]);
-      const sharesSplit = useSplitFromStore().result.current.active.split;
-
-      expect(percentSplit.totalByPersonCents).toEqual(sharesSplit.totalByPersonCents);
-      expect(percentSplit.grandTotalCents).toBe(sharesSplit.grandTotalCents);
-      expect(sumValues(percentSplit.totalByPersonCents)).toBe(percentSplit.grandTotalCents);
-    });
-
-    it('24: discount larger than subtotal — totals stay non-negative', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
-      const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '5.00',
-            assignment: { mode: 'single', personId: alice.id, personIds: [alice.id] },
-          }),
-        ],
-        discount: amountCharge('10.00'),
-      });
-
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
-      const { active } = result.current;
-
-      expect(active.split.grandTotalCents).toBe(0);
-      expect(active.split.subtotalByPersonCents[alice.id]).toBeGreaterThanOrEqual(0);
-    });
-  });
-
-  describe('Receipt totals before everything is claimed', () => {
     it('counts unclaimed items in receipt totals and reconciliation, not in the split', () => {
-      const alice = makePerson('Alice');
-      const bob = makePerson('Bob');
       const receipt = makeReceipt({
-        items: [
-          makeItem({
-            amountInput: '10.00',
-            assignment: { mode: 'equal', personId: '', personIds: [alice.id] },
-          }),
-          makeItem({
-            amountInput: '20.00',
-            assignment: { mode: 'equal', personId: '', personIds: [] },
-          }),
-        ],
+        items: [solo(alice, '10.00'), makeItem({ amountInput: '20.00', assignment: NOBODY })],
         receiptTotalInput: '30.00',
       });
 
-      seedStore([alice, bob], [receipt]);
-      const { result } = useSplitFromStore();
+      const result = renderSplits([alice, bob], [receipt]);
 
-      expect(result.current.active.receiptTotals.grandTotalCents).toBe(3000);
-      expect(result.current.reconciliation.cents).toBe(0);
-      expect(result.current.active.split.grandTotalCents).toBe(1000);
-      expect(result.current.active.split.unassignedItemCount).toBe(1);
+      expect(computeReceiptTotals(receipt, [alice, bob]).totalCents).toBe(3000);
+      expect(reconcileActiveReceipt().cents).toBe(0);
+      expect(totalsByName(result.current.active, [alice, bob])).toEqual({ Alice: 1000, Bob: 0 });
     });
   });
 });

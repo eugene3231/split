@@ -12,7 +12,9 @@ import {
   resetAllStores,
   seedStore,
 } from '../../../../../tests/integration/testHelpers';
+import { PRESET_WORKSPACES } from '@features/split-workspace/logic/presetWorkspaces';
 import { useReceiptImport } from './useReceiptImport';
+import { NOBODY, equalShares } from '@features/split-workspace/logic/assignment';
 
 vi.mock('@features/receipt-scanner/api/geminiApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@features/receipt-scanner/api/geminiApi')>();
@@ -49,14 +51,12 @@ function seedReceiptWithFile(file: File) {
         id: 'i1',
         name: 'Old item',
         amountInput: '5.00',
-        assignment: { mode: 'equal', personId: '', personIds: [alice.id] },
+        assignment: equalShares([alice.id]),
       }),
     ],
   });
   seedStore([alice], [receipt], { activeReceiptId: 'r1' });
-  useReceiptStore.setState((state) => ({
-    receipts: state.receipts.map((r) => (r.id === 'r1' ? { ...r, receiptFile: file } : r)),
-  }));
+  useReceiptStore.getState().patchReceipt('r1', { receiptFile: file });
 }
 
 describe('useReceiptImport', () => {
@@ -77,7 +77,7 @@ describe('useReceiptImport', () => {
 
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
 
-    let scanPromise: Promise<void> = Promise.resolve();
+    let scanPromise: Promise<unknown> = Promise.resolve();
     act(() => {
       scanPromise = result.current.handleScanReceipt();
     });
@@ -93,9 +93,19 @@ describe('useReceiptImport', () => {
     expect(receipt?.gst.percentInput).toBe('9');
   });
 
-  it('keeps a loaded mock receipt when an older scan finishes', async () => {
-    const file = new File(['a'], 'a.jpg', { type: 'image/jpeg' });
-    seedReceiptWithFile(file);
+  it('says whether the scan filled in the receipt', async () => {
+    seedReceiptWithFile(new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
+    const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
+
+    scanReceiptMock.mockRejectedValueOnce(new Error('offline'));
+    expect(await act(() => result.current.handleScanReceipt())).toBe(false);
+
+    scanReceiptMock.mockResolvedValueOnce(makeOcrPayload());
+    expect(await act(() => result.current.handleScanReceipt())).toBe(true);
+  });
+
+  it('keeps a loaded preset workspace when an older scan finishes', async () => {
+    seedReceiptWithFile(new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
 
     let resolveScan!: (payload: OcrResponse) => void;
     scanReceiptMock.mockImplementation(
@@ -103,88 +113,26 @@ describe('useReceiptImport', () => {
     );
 
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
-    let scanPromise: Promise<void> = Promise.resolve();
+    let scanPromise: Promise<unknown> = Promise.resolve();
     act(() => {
       scanPromise = result.current.handleScanReceipt();
-      result.current.mockReceipts[0].onLoad();
+      useReceiptStore.getState().loadWorkspace(PRESET_WORKSPACES[0].build());
     });
-
-    expect(useReceiptStore.getState().receipts[0].items[0].name).toBe('Chicken Rice');
 
     await act(async () => {
       resolveScan(makeOcrPayload());
       await scanPromise;
     });
 
-    const receipt = useReceiptStore.getState().receipts[0];
-    expect(receipt.items.map((item) => item.name)).toEqual([
-      'Chicken Rice',
-      'Iced Lemon Tea',
+    const { receipts } = useReceiptStore.getState();
+    expect(receipts).toHaveLength(1);
+    expect(receipts[0].items.map((item) => item.name)).toEqual([
+      'Avocado Toast',
       'Pasta Alfredo',
+      'Butter Croissant',
       'Truffle Fries',
     ]);
-    expect(receipt.receiptTotalInput).toBe('47.48');
-    expect(receipt.receiptFile).toBeNull();
-  });
-
-  it.each(['success', 'failure'] as const)(
-    'preserves replacement feedback when an older scan reports %s',
-    async (outcome) => {
-      seedReceiptWithFile(new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
-      let resolveScan!: (payload: OcrResponse) => void;
-      let rejectScan!: (error: Error) => void;
-      scanReceiptMock.mockImplementation(
-        () =>
-          new Promise<OcrResponse>((resolve, reject) => {
-            resolveScan = resolve;
-            rejectScan = reject;
-          }),
-      );
-      const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
-      let scanPromise = Promise.resolve();
-      act(() => {
-        scanPromise = result.current.handleScanReceipt();
-        result.current.mockReceipts[0].onLoad();
-        useScanStore.getState().setScanWarnings('r1', ['Check the replacement receipt']);
-      });
-      await act(async () => {
-        if (outcome === 'success') {
-          resolveScan({ ...makeOcrPayload(), warnings: ['Older scan warning'] });
-        } else {
-          rejectScan(new Error('Older scan failed'));
-        }
-        await scanPromise;
-      });
-      const feedback = useScanStore.getState().scanStateByReceipt.r1;
-      expect(feedback.scanWarnings).toEqual(['Check the replacement receipt']);
-      expect(feedback.scanError).toBeNull();
-      expect(feedback.isScanning).toBe(false);
-      expect(useReceiptStore.getState().receipts[0].items[0].name).toBe('Chicken Rice');
-    },
-  );
-
-  it('ignores late status updates after the receipt file changes', async () => {
-    seedReceiptWithFile(new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
-    let resolveScan!: (payload: OcrResponse) => void;
-    let reportStatus!: (status: string) => void;
-    scanReceiptMock.mockImplementation((_file, _key, _model, setStatus) => {
-      reportStatus = setStatus!;
-      return new Promise<OcrResponse>((resolve) => {
-        resolveScan = resolve;
-      });
-    });
-    const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
-    let scanPromise = Promise.resolve();
-    act(() => {
-      scanPromise = result.current.handleScanReceipt();
-      result.current.handleReceiptFileChange(new File(['b'], 'b.jpg', { type: 'image/jpeg' }));
-      reportStatus('Older request completed');
-    });
-    expect(useScanStore.getState().scanStateByReceipt.r1.scanStatus).toBe('');
-    await act(async () => {
-      resolveScan(makeOcrPayload());
-      await scanPromise;
-    });
+    expect(useScanStore.getState().scanStateByReceipt.r1?.isScanning ?? false).toBe(false);
   });
 
   it('discards scan results when the receipt file was replaced mid-scan', async () => {
@@ -198,7 +146,7 @@ describe('useReceiptImport', () => {
 
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
 
-    let scanPromise: Promise<void> = Promise.resolve();
+    let scanPromise: Promise<unknown> = Promise.resolve();
     act(() => {
       scanPromise = result.current.handleScanReceipt();
     });
@@ -231,7 +179,7 @@ describe('useReceiptImport', () => {
 
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
 
-    let scanPromise: Promise<void> = Promise.resolve();
+    let scanPromise: Promise<unknown> = Promise.resolve();
     act(() => {
       scanPromise = result.current.handleScanReceipt();
     });
@@ -269,29 +217,42 @@ describe('useReceiptImport', () => {
     [
       'item amount',
       () =>
-        useReceiptStore.getState().updateItem('i1', (item) => ({ ...item, amountInput: '15.00' })),
+        useReceiptStore
+          .getState()
+          .updateItem('r1', 'i1', (item) => ({ ...item, amountInput: '15.00' })),
     ],
     [
       'discount',
       () =>
-        useReceiptStore.getState().setDiscount({
-          ...useReceiptStore.getState().receipts[0].discount,
-          enabled: true,
-          amountInput: '2.00',
-          mode: 'amount',
+        useReceiptStore.getState().patchReceipt('r1', {
+          discount: {
+            ...useReceiptStore.getState().receipts[0].discount,
+            enabled: true,
+            amountInput: '2.00',
+            mode: 'amount',
+          },
         }),
     ],
-    ['receipt total', () => useReceiptStore.getState().setReceiptTotalInput('15.00')],
+    [
+      'receipt total',
+      () => useReceiptStore.getState().patchReceipt('r1', { receiptTotalInput: '15.00' }),
+    ],
     ['receipt name', () => useReceiptStore.getState().renameReceipt('r1', 'Corrected dinner')],
     ['currency', () => useReceiptStore.getState().setReceiptCurrency('r1', 'USD')],
-    ['people', () => useReceiptStore.getState().addPeopleFromInput('Bob')],
-    ['assignments', () => useReceiptStore.getState().normalizeItems()],
+    ['people', () => useReceiptStore.getState().addPeople(['Bob'])],
+    [
+      'assignments',
+      () =>
+        useReceiptStore
+          .getState()
+          .updateItem('r1', 'i1', (item) => ({ ...item, assignment: NOBODY })),
+    ],
   ])('keeps %s edits made while scanning and exposes a retry', async (_name, edit) => {
     seedReceiptWithFile(new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
     const deferred = Promise.withResolvers<OcrResponse>();
     scanReceiptMock.mockReturnValue(deferred.promise);
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
-    let scanPromise: Promise<void> = Promise.resolve();
+    let scanPromise: Promise<unknown> = Promise.resolve();
     act(() => {
       scanPromise = result.current.handleScanReceipt();
     });
@@ -312,7 +273,7 @@ describe('useReceiptImport', () => {
     const deferred = Promise.withResolvers<OcrResponse>();
     scanReceiptMock.mockReturnValue(deferred.promise);
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
-    let scanPromise: Promise<void> = Promise.resolve();
+    let scanPromise: Promise<unknown> = Promise.resolve();
     act(() => {
       scanPromise = result.current.handleScanReceipt();
     });

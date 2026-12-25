@@ -1,10 +1,12 @@
-import { useState } from 'react';
-import { cn } from '@shared/utils/cn';
+import { Checkbox } from 'radix-ui';
 import type { ClaimItem } from '@features/split-workspace/logic/claim';
 import type { ShareInput, ShareStep } from '@features/split-workspace/logic/itemShare';
+import { cn } from '@shared/utils/cn';
+import { ClaimantAvatars } from './ClaimantAvatars';
+import { ClaimCheckMark } from './ClaimCheckMark';
+import { ItemActionChip } from './ItemActionChip';
 import { ShareAmountField } from './ShareAmountField';
 import { ShareStepper } from './ShareStepper';
-import { TreatChip } from './TreatChip';
 
 interface Props {
   item: ClaimItem;
@@ -12,8 +14,8 @@ interface Props {
   onToggle: () => void;
   onStepShare: (step: ShareStep) => void;
   onSetShare: (input: ShareInput) => void;
-  onTreat: () => void;
-  onUntreat: () => void;
+  onSplitEvenly: () => void;
+  onTakeAlone: () => void;
 }
 
 export function ClaimItemRow({
@@ -22,95 +24,108 @@ export function ClaimItemRow({
   onToggle,
   onStepShare,
   onSetShare,
-  onTreat,
-  onUntreat,
+  onSplitEvenly,
+  onTakeAlone,
 }: Props) {
-  const [editing, setEditing] = useState(false);
-  const { share, treat } = item;
-  const lockedByOther = treat !== null && !treat.byActive;
+  const { share } = item;
+  // Outside the toggle, so tapping an avatar names the person instead of ticking the item.
+  const avatars = (
+    <ClaimantAvatars
+      claimants={item.claimants}
+      leftLabel={item.leftLabel}
+      testId={`claim-item-claimants-${item.id}`}
+    />
+  );
 
   return (
     <li
       data-testid={`claim-item-${item.id}`}
-      className={cn('flex flex-wrap items-center gap-x-3 py-3', lockedByOther && 'opacity-50')}
+      data-taken={item.takenByOthers || undefined}
+      data-left={item.isLeft || undefined}
+      className={cn(
+        'relative -mx-4 flex flex-wrap items-center gap-x-2 px-4 py-1.5 transition-colors duration-300 md:gap-x-3',
+        item.claimedByActive && 'bg-primary/5',
+        item.isLeft &&
+          'before:absolute before:inset-y-2.5 before:left-1 before:w-1 before:rounded-full before:bg-warning',
+      )}
     >
-      <button
-        type="button"
-        aria-pressed={item.claimedByActive}
+      {/* The name, who has it and the amount share the first line at every width, so the avatars
+          and amounts form columns down the list. The stepper and shortcuts wrap to a second. */}
+      <Checkbox.Root
+        aria-label={item.name}
+        checked={item.claimedByActive}
         data-testid={`claim-item-toggle-${item.id}`}
-        disabled={lockedByOther}
-        onClick={onToggle}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        onCheckedChange={onToggle}
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
       >
-        <span
-          aria-hidden
-          className={cn(
-            'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
-            item.claimedByActive ? 'border-primary bg-primary' : 'border-outline-variant',
-            lockedByOther && 'border-dashed',
-          )}
-        >
-          {item.claimedByActive && (
-            <span className="material-symbols-outlined text-base text-on-primary">check</span>
-          )}
-        </span>
-        <span className="min-w-0">
-          <span className="block font-semibold break-words">{item.name}</span>
-          {item.claimantsLabel && (
+        <ClaimCheckMark checked={item.claimedByActive} />
+        <span className="min-w-0 leading-tight">
+          <span
+            title={item.name}
+            className={cn(
+              'block break-words lg:truncate',
+              item.takenByOthers ? 'text-on-surface-variant' : 'font-semibold',
+            )}
+          >
+            {item.name}
+          </span>
+          {item.isLeft && (
             <span
-              data-testid={`claim-item-claimants-${item.id}`}
-              className="flex items-center gap-1 text-xs text-on-surface-variant"
+              data-testid={`claim-item-left-${item.id}`}
+              className="block text-xs font-semibold text-warning"
             >
-              {treat && (
-                <span aria-hidden className="material-symbols-outlined text-sm">
-                  redeem
-                </span>
-              )}
-              {item.claimantsLabel}
+              {item.leftLabel ?? 'Nobody yet'}
             </span>
           )}
         </span>
-      </button>
-
-      {share ? (
-        <>
-          {!treat && (
-            <ShareStepper
-              share={share}
-              onStep={onStepShare}
-              testId={`claim-item-share-${item.id}`}
+      </Checkbox.Root>
+      {avatars}
+      <div className="flex shrink-0 flex-col items-end md:min-w-24">
+        {share ? (
+          <>
+            <ShareAmountField
+              label={share.amountLabel}
+              onCommit={onSetShare}
+              testId={`claim-item-amount-${item.id}`}
             />
-          )}
-          <ShareAmountField
-            label={share.amountLabel}
-            editing={editing}
-            onEditingChange={setEditing}
-            onCommit={onSetShare}
-            testId={`claim-item-amount-${item.id}`}
-          />
-        </>
-      ) : (
-        <span
-          className={cn(
-            'min-w-18 shrink-0 text-right text-on-surface-variant tabular-nums',
-            lockedByOther && 'line-through',
-          )}
+            {share.amountLabel !== item.priceLabel && (
+              <span
+                data-testid={`claim-item-full-price-${item.id}`}
+                className="-mt-1 text-xs text-on-surface-variant tabular-nums"
+              >
+                of {item.priceLabel}
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="text-on-surface-variant tabular-nums">{item.priceLabel}</span>
+        )}
+      </div>
+      {share && (
+        <div
+          data-testid={`claim-item-actions-${item.id}`}
+          className="mb-1.5 flex min-w-0 basis-full items-center justify-between gap-2 sm:ml-9"
         >
-          {item.priceLabel}
-        </span>
-      )}
-
-      {editing && (
-        <div className="flex basis-full justify-end pt-2">
-          <TreatChip
-            label={treat ? 'Undo treat' : `${personName} treats`}
-            testId={`claim-item-treat-${item.id}`}
-            onClick={() => {
-              if (treat) onUntreat();
-              else onTreat();
-              setEditing(false);
-            }}
-          />
+          <ShareStepper share={share} onStep={onStepShare} testId={`claim-item-share-${item.id}`} />
+          {/* A shortcut that is already in effect can't be pressed, so it reads as the selected side. */}
+          <div className="flex min-w-0 rounded-full bg-surface-container p-0.5 motion-safe:animate-rise-in">
+            <ItemActionChip
+              icon="groups"
+              label="Everyone"
+              description="Split evenly with everyone"
+              disabled={!share.canSplitEvenly}
+              testId={`claim-item-split-evenly-${item.id}`}
+              onClick={onSplitEvenly}
+            />
+            <ItemActionChip
+              icon="person"
+              label={`Only ${personName}`}
+              description={`Only ${personName} had this`}
+              disabled={!share.canTakeAlone}
+              testId={`claim-item-take-alone-${item.id}`}
+              onClick={onTakeAlone}
+            />
+          </div>
         </div>
       )}
     </li>

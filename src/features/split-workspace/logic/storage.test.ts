@@ -6,11 +6,10 @@ import {
   SESSION_STORAGE_GEMINI_API_KEY,
   defaultDiscountState,
   defaultGstState,
-  defaultServiceChargeState,
   defaultTipState,
+  defaultServiceChargeState,
 } from '@features/split-workspace/constants';
 import {
-  clearPersistedDraft,
   exportDraftToJson,
   importDraftFromJson,
   loadPersistedDraft,
@@ -24,6 +23,8 @@ import {
   saveSessionGeminiApiKey,
 } from './geminiSettingsStorage';
 import { loadExchangeRates, saveExchangeRates } from './exchangeRateStorage';
+import type { WorkspaceState } from '@features/split-workspace/types';
+import type { Receipt } from '@shared/types';
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -37,11 +38,12 @@ describe('draft storage', () => {
   });
 
   it('returns null for unsupported draft version', () => {
-    window.localStorage.setItem(LOCAL_STORAGE_DRAFT_KEY, JSON.stringify({ version: 3 }));
+    const draft = JSON.parse(exportDraftToJson(minimalDraftState));
+    window.localStorage.setItem(LOCAL_STORAGE_DRAFT_KEY, JSON.stringify({ ...draft, version: 4 }));
     expect(loadPersistedDraft()).toBeNull();
   });
 
-  it('loads a valid v2 draft', () => {
+  it('loads a version 2 draft and brings it up to version 3', () => {
     window.localStorage.setItem(
       LOCAL_STORAGE_DRAFT_KEY,
       JSON.stringify({
@@ -63,7 +65,9 @@ describe('draft storage', () => {
             discount: defaultDiscountState,
             serviceCharge: defaultServiceChargeState,
             gst: defaultGstState,
+            tip: defaultTipState,
             receiptTotalInput: '1.00',
+            roundingInput: '',
           },
         ],
         activeReceiptId: 'r1',
@@ -72,7 +76,7 @@ describe('draft storage', () => {
     );
 
     const draft = loadPersistedDraft();
-    expect(draft?.version).toBe(2);
+    expect(draft?.version).toBe(3);
     expect(draft?.people).toEqual([{ id: 'p1', name: 'Alice' }]);
     expect(draft?.receipts).toHaveLength(1);
     expect(draft?.receipts[0].name).toBe('Receipt 1');
@@ -93,7 +97,9 @@ describe('draft storage', () => {
             discount: defaultDiscountState,
             serviceCharge: defaultServiceChargeState,
             gst: defaultGstState,
+            tip: defaultTipState,
             receiptTotalInput: '',
+            roundingInput: '',
           },
         ],
         activeReceiptId: 'does-not-exist',
@@ -119,7 +125,7 @@ describe('draft storage', () => {
             serviceCharge: defaultServiceChargeState,
             gst: defaultGstState,
             receiptTotalInput: '',
-            // no `currency` or `exchangeRateOverride` fields
+            // no `tip`, `roundingInput`, `currency` or `exchangeRateOverride` fields
           },
         ],
         activeReceiptId: 'r1',
@@ -128,6 +134,7 @@ describe('draft storage', () => {
     );
 
     const draft = loadPersistedDraft();
+    expect(draft?.receipts[0].roundingInput).toBe('');
     expect(draft?.receipts[0].currency).toBe('SGD');
     expect(draft?.receipts[0].exchangeRateOverride).toBeNull();
   });
@@ -146,7 +153,9 @@ describe('draft storage', () => {
             discount: defaultDiscountState,
             serviceCharge: defaultServiceChargeState,
             gst: defaultGstState,
+            tip: defaultTipState,
             receiptTotalInput: '',
+            roundingInput: '0.40',
             currency: 'THB',
             exchangeRateOverride: 0.038,
           },
@@ -157,8 +166,24 @@ describe('draft storage', () => {
     );
 
     const draft = loadPersistedDraft();
+    expect(draft?.receipts[0].roundingInput).toBe('0.40');
     expect(draft?.receipts[0].currency).toBe('THB');
     expect(draft?.receipts[0].exchangeRateOverride).toBe(0.038);
+  });
+
+  it('falls back to the base currency for a currency the app does not support', () => {
+    window.localStorage.setItem(
+      LOCAL_STORAGE_DRAFT_KEY,
+      JSON.stringify({
+        version: 3,
+        people: [],
+        receipts: [{ id: 'r1', name: 'Receipt 1', items: [], currency: 'XYZ' }],
+        activeReceiptId: 'r1',
+        savedAt: '',
+      }),
+    );
+
+    expect(loadPersistedDraft()?.receipts[0].currency).toBe('SGD');
   });
 
   it('ignores invalid exchangeRateOverride values (0 or negative)', () => {
@@ -175,7 +200,9 @@ describe('draft storage', () => {
             discount: defaultDiscountState,
             serviceCharge: defaultServiceChargeState,
             gst: defaultGstState,
+            tip: defaultTipState,
             receiptTotalInput: '',
+            roundingInput: '',
             currency: 'USD',
             exchangeRateOverride: 0, // invalid — should be null
           },
@@ -206,6 +233,11 @@ describe('ocr settings storage', () => {
   });
 
   it('returns null when no ocr settings have been saved', () => {
+    expect(loadPersistedOcrSettings()).toBeNull();
+  });
+
+  it('returns null for malformed ocr settings JSON', () => {
+    window.localStorage.setItem(LOCAL_STORAGE_OCR_SETTINGS_KEY, '{invalid');
     expect(loadPersistedOcrSettings()).toBeNull();
   });
 
@@ -241,7 +273,7 @@ describe('session gemini API key storage', () => {
   });
 });
 
-const receipt1 = {
+const receipt1: Receipt = {
   id: 'r1',
   name: 'Dinner',
   items: [
@@ -250,7 +282,7 @@ const receipt1 = {
       name: 'Noodles',
       amountInput: '8.00',
       discountPercentInput: '',
-      assignment: { mode: 'single' as const, personId: 'p1', personIds: ['p1'] },
+      assignment: { shares: { p1: 1 }, unassignedShare: 0 },
     },
   ],
   discount: defaultDiscountState,
@@ -258,11 +290,12 @@ const receipt1 = {
   gst: defaultGstState,
   tip: defaultTipState,
   receiptTotalInput: '8.00',
+  roundingInput: '',
   currency: 'SGD',
   exchangeRateOverride: null,
 };
 
-const minimalDraftState = {
+const minimalDraftState: WorkspaceState = {
   people: [{ id: 'p1', name: 'Alice' }],
   receipts: [receipt1],
   activeReceiptId: 'r1',
@@ -271,14 +304,25 @@ const minimalDraftState = {
 
 describe('exportDraftToJson', () => {
   it('produces valid JSON with all required fields', () => {
+    vi.useFakeTimers({ now: new Date('2026-10-16T09:30:00.000Z') });
     const json = exportDraftToJson(minimalDraftState);
+    vi.useRealTimers();
     const parsed = JSON.parse(json);
-    expect(parsed.version).toBe(2);
+    expect(parsed.version).toBe(3);
     expect(parsed.people).toEqual(minimalDraftState.people);
     expect(parsed.receipts).toHaveLength(1);
     expect(parsed.receipts[0].name).toBe('Dinner');
     expect(parsed.activeReceiptId).toBe('r1');
-    expect(parsed.savedAt).toBeTruthy();
+    expect(parsed.savedAt).toBe('2026-10-16T09:30:00.000Z');
+  });
+
+  it('leaves out a picked receipt photo, which JSON cannot carry', () => {
+    const photo = new File(['x'], 'receipt.jpg', { type: 'image/jpeg' });
+    const json = exportDraftToJson({
+      ...minimalDraftState,
+      receipts: [{ ...receipt1, receiptFile: photo }],
+    });
+    expect(JSON.parse(json).receipts[0]).not.toHaveProperty('receiptFile');
   });
 });
 
@@ -288,14 +332,21 @@ describe('importDraftFromJson', () => {
   });
 
   it('returns null for wrong version', () => {
-    expect(importDraftFromJson(JSON.stringify({ version: 3 }))).toBeNull();
+    const draft = JSON.parse(exportDraftToJson(minimalDraftState));
+    expect(importDraftFromJson(JSON.stringify({ ...draft, version: 1 }))).toBeNull();
   });
 
-  it('round-trips a valid v2 draft', () => {
-    const json = exportDraftToJson(minimalDraftState);
+  it('round-trips a draft, shares and unassigned share included', () => {
+    const half = { shares: { p1: 2, p2: 1 }, unassignedShare: 3 };
+    const [item] = receipt1.items;
+    const json = exportDraftToJson({
+      ...minimalDraftState,
+      receipts: [{ ...receipt1, items: [{ ...item, assignment: half }] }],
+    });
     const imported = importDraftFromJson(json);
     expect(imported).not.toBeNull();
-    expect(imported?.version).toBe(2);
+    expect(imported?.version).toBe(3);
+    expect(imported?.receipts[0].items[0].assignment).toEqual(half);
     expect(imported?.people).toEqual([{ id: 'p1', name: 'Alice' }]);
     expect(imported?.receipts[0].items[0].name).toBe('Noodles');
     expect(imported?.receipts[0].receiptTotalInput).toBe('8.00');
@@ -313,7 +364,9 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
@@ -335,7 +388,9 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
@@ -357,7 +412,9 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
@@ -368,7 +425,7 @@ describe('importDraftFromJson', () => {
     expect(imported?.receipts[0].items[0].name).toBe('');
   });
 
-  it('deduplicates personIds in assignment', () => {
+  it('lists a person once when a version 2 item names them twice', () => {
     const json = JSON.stringify({
       version: 2,
       people: [
@@ -391,14 +448,19 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
       savedAt: '',
     });
     const imported = importDraftFromJson(json);
-    expect(imported?.receipts[0].items[0].assignment.personIds).toEqual(['p1', 'p2']);
+    expect(imported?.receipts[0].items[0].assignment).toEqual({
+      shares: { p1: 1, p2: 1 },
+      unassignedShare: 0,
+    });
   });
 
   it('skips people entries with empty id or name', () => {
@@ -417,7 +479,9 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
@@ -440,6 +504,7 @@ describe('importDraftFromJson', () => {
           serviceCharge: null,
           gst: 42,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
@@ -451,7 +516,7 @@ describe('importDraftFromJson', () => {
     expect(imported?.receipts[0].gst).toEqual(defaultGstState);
   });
 
-  it('provides a default assignment when item assignment is null', () => {
+  it('shares an item between everyone when its assignment cannot be read', () => {
     const json = JSON.stringify({
       version: 2,
       people: [{ id: 'p1', name: 'Alice' }],
@@ -471,20 +536,39 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
       savedAt: '',
     });
     const imported = importDraftFromJson(json);
-    const item = imported?.receipts[0].items[0];
-    expect(item?.assignment.mode).toBe('single');
-    expect(item?.assignment.personId).toBe('p1');
-    expect(item?.assignment.personIds).toEqual(['p1']);
+    expect(imported?.receipts[0].items[0].assignment).toEqual({
+      shares: { p1: 1 },
+      unassignedShare: 0,
+    });
   });
 
-  it('round-trips weights through import', () => {
+  it('shares a version 2 single-mode item between everyone, whoever it named', () => {
+    const draft = JSON.parse(exportDraftToJson(minimalDraftState));
+    draft.version = 2;
+    draft.people = [
+      { id: 'p1', name: 'Alice' },
+      { id: 'p2', name: 'Bob' },
+    ];
+    draft.receipts[0].items[0].assignment = { mode: 'single', personId: 'p1', personIds: ['p1'] };
+
+    const imported = importDraftFromJson(JSON.stringify(draft));
+
+    expect(imported?.receipts[0].items[0].assignment).toEqual({
+      shares: { p1: 1, p2: 1 },
+      unassignedShare: 0,
+    });
+  });
+
+  it('reads version 2 weights as shares', () => {
     const json = JSON.stringify({
       version: 2,
       people: [
@@ -513,17 +597,19 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
       savedAt: '',
     });
     const imported = importDraftFromJson(json);
-    expect(imported?.receipts[0].items[0].assignment.weights).toEqual({ p1: 2, p2: 1 });
+    expect(imported?.receipts[0].items[0].assignment.shares).toEqual({ p1: 2, p2: 1 });
   });
 
-  it('keeps saved weights and drops the retired weightsInputMode field', () => {
+  it('keeps version 2 weights and nothing else from the old shape', () => {
     const json = JSON.stringify({
       version: 2,
       people: [
@@ -551,7 +637,9 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
@@ -559,13 +647,7 @@ describe('importDraftFromJson', () => {
     });
     const imported = importDraftFromJson(json);
     const assignment = imported?.receipts[0].items[0].assignment;
-    expect(assignment).toEqual({
-      mode: 'equal',
-      personId: '',
-      personIds: ['p1', 'p2'],
-      weights: { p1: 2, p2: 1 },
-      unassignedWeight: undefined,
-    });
+    expect(assignment).toEqual({ shares: { p1: 2, p2: 1 }, unassignedShare: 0 });
   });
 
   it('round-trips the unassigned share of a half-claimed item', () => {
@@ -594,72 +676,19 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
       savedAt: '',
     });
     const imported = importDraftFromJson(json);
-    expect(imported?.receipts[0].items[0].assignment.unassignedWeight).toBe(1);
-  });
-
-  it('round-trips a treat and a tip, and drops a treat by someone not on the item', () => {
-    const json = JSON.stringify({
-      version: 2,
-      people: [
-        { id: 'p1', name: 'Alice' },
-        { id: 'p2', name: 'Bob' },
-      ],
-      receipts: [
-        {
-          id: 'r1',
-          name: 'R1',
-          items: [
-            {
-              id: 'wine',
-              name: 'Wine',
-              amountInput: '60.00',
-              discountPercentInput: '',
-              assignment: { mode: 'equal', personId: '', personIds: ['p1'], treatedBy: 'p1' },
-            },
-            {
-              id: 'cake',
-              name: 'Cake',
-              amountInput: '9.00',
-              discountPercentInput: '',
-              assignment: { mode: 'equal', personId: '', personIds: ['p1'], treatedBy: 'p2' },
-            },
-          ],
-          discount: defaultDiscountState,
-          serviceCharge: defaultServiceChargeState,
-          gst: defaultGstState,
-          tip: { ...defaultTipState, enabled: true, percentInput: '15' },
-          receiptTotalInput: '',
-        },
-      ],
-      activeReceiptId: 'r1',
-      savedAt: '',
+    expect(imported?.receipts[0].items[0].assignment).toEqual({
+      shares: { p1: 1 },
+      unassignedShare: 1,
     });
-
-    const receipt = importDraftFromJson(json)?.receipts[0];
-
-    expect(receipt?.items.map((item) => item.assignment.treatedBy)).toEqual(['p1', undefined]);
-    expect(receipt?.tip).toMatchObject({ enabled: true, mode: 'percent', percentInput: '15' });
-  });
-
-  it('gives a draft saved before tips a tip that is off', () => {
-    const imported = importDraftFromJson(
-      JSON.stringify({
-        version: 2,
-        people: [],
-        receipts: [{ id: 'r1', name: 'R1', items: [] }],
-        activeReceiptId: 'r1',
-        savedAt: '',
-      }),
-    );
-
-    expect(imported?.receipts[0].tip).toEqual(defaultTipState);
   });
 
   it('ignores a non-positive unassigned share', () => {
@@ -688,14 +717,16 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
       savedAt: '',
     });
     const imported = importDraftFromJson(json);
-    expect(imported?.receipts[0].items[0].assignment.unassignedWeight).toBe(undefined);
+    expect(imported?.receipts[0].items[0].assignment.unassignedShare).toBe(0);
   });
 
   it('drops invalid weight entries (zero, negative, non-number, Infinity)', () => {
@@ -715,7 +746,7 @@ describe('importDraftFromJson', () => {
               assignment: {
                 mode: 'equal',
                 personId: '',
-                personIds: ['p1'],
+                personIds: ['p1', 'p2', 'bad1', 'bad2', 'bad3'],
                 weights: { p1: 2, bad1: 0, bad2: -1, bad3: 'string', bad4: Infinity },
               },
             },
@@ -723,17 +754,26 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
       savedAt: '',
     });
     const imported = importDraftFromJson(json);
-    expect(imported?.receipts[0].items[0].assignment.weights).toEqual({ p1: 2 });
+    // An entry that is not a positive number reads as a missing weight, which is 1.
+    expect(imported?.receipts[0].items[0].assignment.shares).toEqual({
+      p1: 2,
+      p2: 1,
+      bad1: 1,
+      bad2: 1,
+      bad3: 1,
+    });
   });
 
-  it('leaves weights undefined when weights field is absent', () => {
+  it('gives each person a share of 1 when version 2 saved no weights', () => {
     const json = JSON.stringify({
       version: 2,
       people: [{ id: 'p1', name: 'Alice' }],
@@ -753,14 +793,16 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
       savedAt: '',
     });
     const imported = importDraftFromJson(json);
-    expect(imported?.receipts[0].items[0].assignment.weights).toBeUndefined();
+    expect(imported?.receipts[0].items[0].assignment.shares).toEqual({ p1: 1 });
   });
 
   it('rounds fractional imported weights to nearest integer', () => {
@@ -791,14 +833,16 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
       savedAt: '',
     });
     const imported = importDraftFromJson(json);
-    expect(imported?.receipts[0].items[0].assignment.weights).toEqual({ p1: 3, p2: 1 });
+    expect(imported?.receipts[0].items[0].assignment.shares).toEqual({ p1: 3, p2: 1 });
   });
 
   it('allows imported weights greater than 9', () => {
@@ -829,14 +873,16 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
       savedAt: '',
     });
     const imported = importDraftFromJson(json);
-    expect(imported?.receipts[0].items[0].assignment.weights).toEqual({ p1: 15, p2: 1 });
+    expect(imported?.receipts[0].items[0].assignment.shares).toEqual({ p1: 15, p2: 1 });
   });
 
   it('replaces non-array items with a single empty item', () => {
@@ -851,7 +897,9 @@ describe('importDraftFromJson', () => {
           discount: defaultDiscountState,
           serviceCharge: defaultServiceChargeState,
           gst: defaultGstState,
+          tip: defaultTipState,
           receiptTotalInput: '',
+          roundingInput: '',
         },
       ],
       activeReceiptId: 'r1',
@@ -872,19 +920,11 @@ describe('storage availability failures', () => {
     expect(loadPersistedDraft()).toBeNull();
     expect(loadPersistedOcrSettings()).toBeNull();
     expect(() =>
-      savePersistedDraft({
-        version: 2,
-        people: [],
-        receipts: [],
-        activeReceiptId: '',
-        payerMobile: '',
-        savedAt: '',
-      }),
+      savePersistedDraft({ version: 3, ...minimalDraftState, savedAt: '' }),
     ).not.toThrow();
     expect(() =>
       savePersistedOcrSettings({ version: 1, geminiModel: '', savedAt: '' }),
     ).not.toThrow();
-    expect(() => clearPersistedDraft()).not.toThrow();
 
     localStorageGetter.mockRestore();
   });
@@ -901,29 +941,6 @@ describe('storage availability failures', () => {
     expect(() => clearSessionGeminiApiKey()).not.toThrow();
 
     sessionStorageGetter.mockRestore();
-  });
-});
-
-describe('clearPersistedDraft', () => {
-  beforeEach(() => {
-    window.localStorage.clear();
-  });
-
-  it('removes the draft key from localStorage', () => {
-    window.localStorage.setItem(
-      LOCAL_STORAGE_DRAFT_KEY,
-      JSON.stringify({
-        version: 2,
-        people: [],
-        receipts: [],
-        activeReceiptId: '',
-        payerMobile: '',
-        savedAt: '',
-      }),
-    );
-    expect(window.localStorage.getItem(LOCAL_STORAGE_DRAFT_KEY)).not.toBeNull();
-    clearPersistedDraft();
-    expect(window.localStorage.getItem(LOCAL_STORAGE_DRAFT_KEY)).toBeNull();
   });
 });
 
@@ -959,24 +976,5 @@ describe('loadExchangeRates', () => {
     );
     const rates = loadExchangeRates();
     expect(rates).toEqual({ USD: 1.35 });
-  });
-});
-
-describe('loadPersistedOcrSettings', () => {
-  beforeEach(() => {
-    window.localStorage.clear();
-  });
-
-  it('returns null for malformed JSON', () => {
-    window.localStorage.setItem(LOCAL_STORAGE_OCR_SETTINGS_KEY, '{invalid');
-    expect(loadPersistedOcrSettings()).toBeNull();
-  });
-
-  it('returns null for non-v1 version', () => {
-    window.localStorage.setItem(
-      LOCAL_STORAGE_OCR_SETTINGS_KEY,
-      JSON.stringify({ version: 2, geminiModel: 'test', savedAt: '' }),
-    );
-    expect(loadPersistedOcrSettings()).toBeNull();
   });
 });

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { ChargeState, EditableItem, Person } from '@shared/types';
 import { computeSplit } from '@features/split-workspace/logic/split/split';
 import { convertSplitResult } from '@features/split-workspace/logic/exchangeRates';
-import { defaultTipState } from '@features/split-workspace/constants';
+import { NOBODY, equalShares, makeAssignment } from '@features/split-workspace/logic/assignment';
+import { centsByPerson } from '@features/split-workspace/logic/split/amounts';
+import { makeReceipt } from '../../../../tests/integration/testHelpers';
 
 const disabledCharge: ChargeState = {
   enabled: false,
@@ -22,7 +24,7 @@ describe('computeSplit', () => {
         name: 'Meal',
         amountInput: '10.00',
         discountPercentInput: '',
-        assignment: { mode: 'single', personId: 'alice', personIds: ['alice'] },
+        assignment: equalShares(['alice']),
       },
     ];
     const discount: ChargeState = {
@@ -32,21 +34,22 @@ describe('computeSplit', () => {
       amountInput: '20.00',
     };
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+      }),
       people,
-      items,
-      discount,
-      serviceCharge: disabledCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
+    );
     const converted = convertSplitResult(split, 'USD', 'SGD', { USD: 1.35, SGD: 1 });
 
-    expect(split.discountCents).toBe(1000);
-    expect(split.grandTotalCents).toBe(0);
-    expect(converted.discountCents).toBe(1350);
-    expect(converted.gstCents).toBe(0);
-    expect(converted.grandTotalCents).toBe(0);
+    expect(split.totals.chargeCents.discount).toBe(1000);
+    expect(split.totals.totalCents).toBe(0);
+    expect(converted.totals.chargeCents.discount).toBe(1350);
+    expect(converted.totals.chargeCents.gst).toBe(0);
+    expect(converted.totals.totalCents).toBe(0);
   });
 
   it('charges a half-claimed item to its claimant at half price', () => {
@@ -60,26 +63,21 @@ describe('computeSplit', () => {
         name: 'Garlic bread',
         amountInput: '6.00',
         discountPercentInput: '',
-        assignment: {
-          mode: 'equal',
-          personId: '',
-          personIds: ['alice'],
-          weights: { alice: 1 },
-          unassignedWeight: 1,
-        },
+        assignment: makeAssignment({ alice: 1 }, 1),
       },
     ];
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount: disabledCharge,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+      }),
       people,
-      items,
-      discount: disabledCharge,
-      serviceCharge: disabledCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
+    );
 
-    expect(split.totalByPersonCents).toEqual({ alice: 300, bob: 0 });
+    expect(centsByPerson(split, 'total')).toEqual({ alice: 300, bob: 0 });
   });
 
   it('allocates equal split remainders deterministically', () => {
@@ -95,38 +93,35 @@ describe('computeSplit', () => {
         name: 'Shared fries',
         amountInput: '10.00',
         discountPercentInput: '',
-        assignment: {
-          mode: 'equal',
-          personId: '',
-          personIds: ['p1', 'p2', 'p3'],
-        },
+        assignment: equalShares(['p1', 'p2', 'p3']),
       },
     ];
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount: disabledCharge,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+      }),
       people,
-      items,
-      discount: disabledCharge,
-      serviceCharge: disabledCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
+    );
 
-    expect(split.subtotalCents).toBe(1000);
-    expect(split.subtotalByPersonCents).toEqual({
+    expect(split.totals.subtotalCents).toBe(1000);
+    expect(centsByPerson(split, 'subtotal')).toEqual({
       p1: 334,
       p2: 333,
       p3: 333,
     });
-    expect(split.grandTotalCents).toBe(1000);
-    expect(split.totalByPersonCents).toEqual({
+    expect(split.totals.totalCents).toBe(1000);
+    expect(centsByPerson(split, 'total')).toEqual({
       p1: 334,
       p2: 333,
       p3: 333,
     });
-    expect(split.lineItemsByPerson.p1[0]?.assignedAmountCents).toBe(334);
-    expect(split.lineItemsByPerson.p2[0]?.assignedAmountCents).toBe(333);
-    expect(split.lineItemsByPerson.p3[0]?.assignedAmountCents).toBe(333);
+    expect(split.byPerson.p1.lines[0]?.amountCents).toBe(334);
+    expect(split.byPerson.p2.lines[0]?.amountCents).toBe(333);
+    expect(split.byPerson.p3.lines[0]?.amountCents).toBe(333);
   });
 
   it('applies service charge and gst proportionally', () => {
@@ -141,14 +136,14 @@ describe('computeSplit', () => {
         name: 'Alice dish',
         amountInput: '10.00',
         discountPercentInput: '',
-        assignment: { mode: 'single', personId: 'alice', personIds: ['alice'] },
+        assignment: equalShares(['alice']),
       },
       {
         id: 'i2',
         name: 'Bob dish',
         amountInput: '20.00',
         discountPercentInput: '',
-        assignment: { mode: 'single', personId: 'bob', personIds: ['bob'] },
+        assignment: equalShares(['bob']),
       },
     ];
     const serviceCharge: ChargeState = {
@@ -168,25 +163,21 @@ describe('computeSplit', () => {
       detectedSource: null,
     };
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({ items, discount: disabledCharge, serviceCharge, gst }),
       people,
-      items,
-      discount: disabledCharge,
-      serviceCharge,
-      gst,
-      tip: defaultTipState,
-    });
+    );
 
     // Subtotal = $30, service = $3, gst = 9% of $33 = $2.97 → 297 cents
-    expect(split.subtotalCents).toBe(3000);
-    expect(split.serviceChargeCents).toBe(300);
-    expect(split.gstCents).toBe(297);
-    expect(split.grandTotalCents).toBe(3597);
+    expect(split.totals.subtotalCents).toBe(3000);
+    expect(split.totals.chargeCents.service).toBe(300);
+    expect(split.totals.chargeCents.gst).toBe(297);
+    expect(split.totals.totalCents).toBe(3597);
 
     // Alice: 1/3 of each charge; Bob: 2/3
-    expect(split.serviceByPersonCents.alice).toBe(100);
-    expect(split.serviceByPersonCents.bob).toBe(200);
-    expect(split.totalByPersonCents.alice + split.totalByPersonCents.bob).toBe(3597);
+    expect(split.byPerson.alice.chargeCents.service).toBe(100);
+    expect(split.byPerson.bob.chargeCents.service).toBe(200);
+    expect(split.byPerson.alice.totalCents + split.byPerson.bob.totalCents).toBe(3597);
   });
 
   it('applies a global discount proportionally to subtotals', () => {
@@ -200,14 +191,14 @@ describe('computeSplit', () => {
         name: 'Alice dish',
         amountInput: '10.00',
         discountPercentInput: '',
-        assignment: { mode: 'single', personId: 'alice', personIds: ['alice'] },
+        assignment: equalShares(['alice']),
       },
       {
         id: 'i2',
         name: 'Bob dish',
         amountInput: '10.00',
         discountPercentInput: '',
-        assignment: { mode: 'single', personId: 'bob', personIds: ['bob'] },
+        assignment: equalShares(['bob']),
       },
     ];
     const discount: ChargeState = {
@@ -219,20 +210,21 @@ describe('computeSplit', () => {
       detectedSource: null,
     };
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+      }),
       people,
-      items,
-      discount,
-      serviceCharge: disabledCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
+    );
 
-    expect(split.discountCents).toBe(400);
+    expect(split.totals.chargeCents.discount).toBe(400);
     // Equal subtotals → equal discount split
-    expect(split.discountByPersonCents.alice).toBe(200);
-    expect(split.discountByPersonCents.bob).toBe(200);
-    expect(split.grandTotalCents).toBe(1600);
+    expect(split.byPerson.alice.chargeCents.discount).toBe(200);
+    expect(split.byPerson.bob.chargeCents.discount).toBe(200);
+    expect(split.totals.totalCents).toBe(1600);
   });
 
   it('falls back to Untitled item for items with no name', () => {
@@ -243,20 +235,21 @@ describe('computeSplit', () => {
         name: '   ',
         amountInput: '5.00',
         discountPercentInput: '',
-        assignment: { mode: 'single', personId: 'p1', personIds: ['p1'] },
+        assignment: equalShares(['p1']),
       },
     ];
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount: disabledCharge,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+      }),
       people,
-      items,
-      discount: disabledCharge,
-      serviceCharge: disabledCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
+    );
 
-    expect(split.lineItemsByPerson.p1[0]?.name).toBe('Untitled item');
+    expect(split.byPerson.p1.lines[0]?.name).toBe('Untitled item');
   });
 
   it('skips zero-net-amount items (fully discounted)', () => {
@@ -267,29 +260,30 @@ describe('computeSplit', () => {
         name: 'Free item',
         amountInput: '5.00',
         discountPercentInput: '100',
-        assignment: { mode: 'single', personId: 'p1', personIds: ['p1'] },
+        assignment: equalShares(['p1']),
       },
       {
         id: 'i2',
         name: 'Paid item',
         amountInput: '10.00',
         discountPercentInput: '',
-        assignment: { mode: 'single', personId: 'p1', personIds: ['p1'] },
+        assignment: equalShares(['p1']),
       },
     ];
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount: disabledCharge,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+      }),
       people,
-      items,
-      discount: disabledCharge,
-      serviceCharge: disabledCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
+    );
 
-    expect(split.subtotalCents).toBe(1000);
-    expect(split.lineItemsByPerson.p1).toHaveLength(1);
-    expect(split.lineItemsByPerson.p1[0]?.name).toBe('Paid item');
+    expect(split.totals.subtotalCents).toBe(1000);
+    expect(split.byPerson.p1.lines).toHaveLength(1);
+    expect(split.byPerson.p1.lines[0]?.name).toBe('Paid item');
   });
 
   it('records non-involved line items for people who did not order an item', () => {
@@ -303,28 +297,25 @@ describe('computeSplit', () => {
         name: 'Alice only',
         amountInput: '12.00',
         discountPercentInput: '',
-        assignment: { mode: 'single', personId: 'alice', personIds: ['alice'] },
+        assignment: equalShares(['alice']),
       },
     ];
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount: disabledCharge,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+      }),
       people,
-      items,
-      discount: disabledCharge,
-      serviceCharge: disabledCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
+    );
 
-    const bobLine = split.lineItemsByPerson.bob[0];
-    expect(bobLine?.involved).toBe(false);
-    expect(bobLine?.assignedAmountCents).toBe(0);
-    expect(bobLine?.grossAmountCents).toBe(1200);
-    expect(split.involvedCountByPerson.alice).toBe(1);
-    expect(split.involvedCountByPerson.bob).toBe(0);
+    expect(split.byPerson.bob.lines[0].amountCents).toBeNull();
+    expect(split.byPerson.alice.lines[0].amountCents).toBe(1200);
   });
 
-  it('excludes unassigned items and counts them', () => {
+  it('leaves out an item nobody in the split is on', () => {
     const people: Person[] = [{ id: 'p1', name: 'Alice' }];
 
     const items: EditableItem[] = [
@@ -333,61 +324,45 @@ describe('computeSplit', () => {
         name: 'Assigned',
         amountInput: '5.00',
         discountPercentInput: '',
-        assignment: {
-          mode: 'single',
-          personId: 'p1',
-          personIds: ['p1'],
-        },
+        assignment: equalShares(['p1']),
       },
       {
         id: 'item-2',
         name: 'Invalid single assignee',
         amountInput: '10.00',
         discountPercentInput: '',
-        assignment: {
-          mode: 'single',
-          personId: 'missing',
-          personIds: [],
-        },
+        assignment: equalShares(['missing']),
       },
       {
         id: 'item-3',
         name: 'Empty equal split',
         amountInput: '2.00',
         discountPercentInput: '',
-        assignment: {
-          mode: 'equal',
-          personId: '',
-          personIds: [],
-        },
+        assignment: NOBODY,
       },
       {
         id: 'item-4',
         name: 'Invalid amount',
         amountInput: '',
         discountPercentInput: '',
-        assignment: {
-          mode: 'single',
-          personId: 'missing',
-          personIds: [],
-        },
+        assignment: equalShares(['missing']),
       },
     ];
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount: disabledCharge,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+      }),
       people,
-      items,
-      discount: disabledCharge,
-      serviceCharge: disabledCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
+    );
 
-    expect(split.unassignedItemCount).toBe(2);
-    expect(split.subtotalCents).toBe(500);
-    expect(split.grandTotalCents).toBe(500);
-    expect(split.subtotalByPersonCents.p1).toBe(500);
-    expect(split.lineItemsByPerson.p1).toHaveLength(1);
+    expect(split.totals.subtotalCents).toBe(500);
+    expect(split.totals.totalCents).toBe(500);
+    expect(split.byPerson.p1.subtotalCents).toBe(500);
+    expect(split.byPerson.p1.lines).toHaveLength(1);
   });
 
   it('handles all-zero weight distribution by falling back to equal weights', () => {
@@ -402,37 +377,30 @@ describe('computeSplit', () => {
         name: 'Free item',
         amountInput: '0',
         discountPercentInput: '',
-        assignment: {
-          mode: 'equal',
-          personId: '',
-          personIds: ['p1', 'p2'],
-        },
+        assignment: equalShares(['p1', 'p2']),
       },
       {
         id: 'item-2',
         name: 'Paid item',
         amountInput: '10.00',
         discountPercentInput: '',
-        assignment: {
-          mode: 'single',
-          personId: 'p1',
-          personIds: ['p1'],
-        },
+        assignment: equalShares(['p1']),
       },
     ];
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount: { ...disabledCharge, enabled: true, mode: 'amount', amountInput: '0.00' },
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+      }),
       people,
-      items,
-      discount: { ...disabledCharge, enabled: true, mode: 'amount', amountInput: '0.00' },
-      serviceCharge: disabledCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
+    );
 
-    expect(split.grandTotalCents).toBe(1000);
-    expect(split.totalByPersonCents.p1).toBe(1000);
-    expect(split.totalByPersonCents.p2).toBe(0);
+    expect(split.totals.totalCents).toBe(1000);
+    expect(split.byPerson.p1.totalCents).toBe(1000);
+    expect(split.byPerson.p2.totalCents).toBe(0);
   });
 
   it('distributes fractional remainders correctly across unequal shares', () => {
@@ -448,26 +416,23 @@ describe('computeSplit', () => {
         name: 'Expensive',
         amountInput: '100.01',
         discountPercentInput: '',
-        assignment: {
-          mode: 'equal',
-          personId: '',
-          personIds: ['p1', 'p2', 'p3'],
-        },
+        assignment: equalShares(['p1', 'p2', 'p3']),
       },
     ];
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount: disabledCharge,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+      }),
       people,
-      items,
-      discount: disabledCharge,
-      serviceCharge: disabledCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
+    );
 
     const total =
-      split.totalByPersonCents.p1 + split.totalByPersonCents.p2 + split.totalByPersonCents.p3;
-    expect(total).toBe(split.grandTotalCents);
+      split.byPerson.p1.totalCents + split.byPerson.p2.totalCents + split.byPerson.p3.totalCents;
+    expect(total).toBe(split.totals.totalCents);
   });
 
   it('distributes charges equally when all subtotals are zero', () => {
@@ -487,20 +452,50 @@ describe('computeSplit', () => {
       detectedSource: null,
     };
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount: disabledCharge,
+        serviceCharge,
+        gst: disabledCharge,
+      }),
       people,
-      items,
-      discount: disabledCharge,
-      serviceCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
+    );
 
-    expect(split.subtotalCents).toBe(0);
-    expect(split.serviceChargeCents).toBe(1000);
-    expect(split.totalByPersonCents.p1).toBe(500);
-    expect(split.totalByPersonCents.p2).toBe(500);
-    expect(split.grandTotalCents).toBe(1000);
+    expect(split.totals.subtotalCents).toBe(0);
+    expect(split.totals.chargeCents.service).toBe(1000);
+    expect(split.byPerson.p1.totalCents).toBe(500);
+    expect(split.byPerson.p2.totalCents).toBe(500);
+    expect(split.totals.totalCents).toBe(1000);
+  });
+
+  it('keeps a fixed charge on the people with items when a discount takes the whole subtotal', () => {
+    const people: Person[] = [
+      { id: 'p1', name: 'Alice' },
+      { id: 'p2', name: 'Ben' },
+      { id: 'p3', name: 'Cara' },
+    ];
+    const items: EditableItem[] = [
+      {
+        id: 'meal',
+        name: 'Meal',
+        amountInput: '20.00',
+        discountPercentInput: '',
+        assignment: equalShares(['p1', 'p2']),
+      },
+    ];
+
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount: { ...disabledCharge, enabled: true, mode: 'percent', percentInput: '100' },
+        serviceCharge: { ...disabledCharge, enabled: true, mode: 'amount', amountInput: '3.00' },
+        gst: disabledCharge,
+      }),
+      people,
+    );
+
+    expect(centsByPerson(split, 'total')).toEqual({ p1: 150, p2: 150, p3: 0 });
   });
 
   it('splits a $30 item 2:1 between two people', () => {
@@ -514,29 +509,25 @@ describe('computeSplit', () => {
         name: 'Wine bottle',
         amountInput: '30.00',
         discountPercentInput: '',
-        assignment: {
-          mode: 'equal',
-          personId: '',
-          personIds: ['alice', 'bob'],
-          weights: { alice: 2, bob: 1 },
-        },
+        assignment: makeAssignment({ alice: 2, bob: 1 }),
       },
     ];
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount: disabledCharge,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+      }),
       people,
-      items,
-      discount: disabledCharge,
-      serviceCharge: disabledCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
+    );
 
-    expect(split.subtotalCents).toBe(3000);
-    expect(split.subtotalByPersonCents.alice).toBe(2000);
-    expect(split.subtotalByPersonCents.bob).toBe(1000);
-    expect(split.lineItemsByPerson.alice[0]?.assignedAmountCents).toBe(2000);
-    expect(split.lineItemsByPerson.bob[0]?.assignedAmountCents).toBe(1000);
+    expect(split.totals.subtotalCents).toBe(3000);
+    expect(split.byPerson.alice.subtotalCents).toBe(2000);
+    expect(split.byPerson.bob.subtotalCents).toBe(1000);
+    expect(split.byPerson.alice.lines[0]?.amountCents).toBe(2000);
+    expect(split.byPerson.bob.lines[0]?.amountCents).toBe(1000);
   });
 
   it('splits equally when weights are all 1 (same as no weights)', () => {
@@ -550,26 +541,22 @@ describe('computeSplit', () => {
         name: 'Shared dish',
         amountInput: '20.00',
         discountPercentInput: '',
-        assignment: {
-          mode: 'equal',
-          personId: '',
-          personIds: ['alice', 'bob'],
-          weights: { alice: 1, bob: 1 },
-        },
+        assignment: makeAssignment({ alice: 1, bob: 1 }),
       },
     ];
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount: disabledCharge,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+      }),
       people,
-      items,
-      discount: disabledCharge,
-      serviceCharge: disabledCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
+    );
 
-    expect(split.subtotalByPersonCents.alice).toBe(1000);
-    expect(split.subtotalByPersonCents.bob).toBe(1000);
+    expect(split.byPerson.alice.subtotalCents).toBe(1000);
+    expect(split.byPerson.bob.subtotalCents).toBe(1000);
   });
 
   it('handles remainder correctly in a 2:1 split of an indivisible amount', () => {
@@ -583,111 +570,92 @@ describe('computeSplit', () => {
         name: 'Odd amount',
         amountInput: '10.00',
         discountPercentInput: '',
-        assignment: {
-          mode: 'equal',
-          personId: '',
-          personIds: ['alice', 'bob'],
-          weights: { alice: 2, bob: 1 },
-        },
+        assignment: makeAssignment({ alice: 2, bob: 1 }),
       },
     ];
 
-    const split = computeSplit({
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount: disabledCharge,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+      }),
       people,
-      items,
-      discount: disabledCharge,
-      serviceCharge: disabledCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
+    );
 
     // $10 split 2:1 → alice $6.67, bob $3.33 (remainder to alice via largest-remainder)
-    expect(split.subtotalByPersonCents.alice).toBe(667);
-    expect(split.subtotalByPersonCents.bob).toBe(333);
-    expect(split.subtotalByPersonCents.alice + split.subtotalByPersonCents.bob).toBe(1000);
-  });
-});
-
-describe('computeSplit tip and treats', () => {
-  const people: Person[] = [
-    { id: 'alice', name: 'Alice' },
-    { id: 'bob', name: 'Bob' },
-  ];
-  const gst: ChargeState = { ...disabledCharge, enabled: true, percentInput: '9' };
-  const items: EditableItem[] = [
-    {
-      id: 'steak',
-      name: 'Steak',
-      amountInput: '30.00',
-      discountPercentInput: '',
-      assignment: { mode: 'equal', personId: '', personIds: ['alice'] },
-    },
-    {
-      id: 'salad',
-      name: 'Salad',
-      amountInput: '10.00',
-      discountPercentInput: '',
-      assignment: { mode: 'equal', personId: '', personIds: ['bob'] },
-    },
-  ];
-
-  it('splits the tip by what each person had and adds it after GST', () => {
-    const split = computeSplit({
-      people,
-      items,
-      discount: disabledCharge,
-      serviceCharge: disabledCharge,
-      gst,
-      tip: { ...disabledCharge, enabled: true, percentInput: '20' },
-    });
-
-    expect(split.tipCents).toBe(800);
-    expect(split.tipByPersonCents).toEqual({ alice: 600, bob: 200 });
-    expect(split.gstCents).toBe(360);
-    expect(split.totalByPersonCents).toEqual({ alice: 3000 + 270 + 600, bob: 1000 + 90 + 200 });
-    expect(split.grandTotalCents).toBe(4000 + 360 + 800);
+    expect(split.byPerson.alice.subtotalCents).toBe(667);
+    expect(split.byPerson.bob.subtotalCents).toBe(333);
+    expect(split.byPerson.alice.subtotalCents + split.byPerson.bob.subtotalCents).toBe(1000);
   });
 
-  it('keeps the tip as its own category when converting currency', () => {
-    const split = computeSplit({
-      people,
-      items,
-      discount: disabledCharge,
-      serviceCharge: disabledCharge,
-      gst,
-      tip: { ...disabledCharge, enabled: true, mode: 'amount', amountInput: '8.00' },
-    });
-    const converted = convertSplitResult(split, 'USD', 'SGD', { USD: 1.35, SGD: 1 });
-
-    expect(converted.tipCents).toBe(1080);
-    expect(converted.tipByPersonCents.alice + converted.tipByPersonCents.bob).toBe(1080);
-    expect(converted.grandTotalCents).toBe(
-      converted.subtotalCents -
-        converted.discountCents +
-        converted.serviceChargeCents +
-        converted.gstCents +
-        converted.tipCents,
-    );
-  });
-
-  it("charges a treated item to the treater and marks it on everyone's lines", () => {
-    const treated: EditableItem[] = [
+  it('adds rounding after tax, split evenly between everyone on the receipt', () => {
+    const people: Person[] = [
+      { id: 'alice', name: 'Alice' },
+      { id: 'bob', name: 'Bob' },
+      { id: 'cara', name: 'Cara' },
+    ];
+    const items: EditableItem[] = [
       {
-        ...items[0],
-        assignment: { mode: 'equal', personId: '', personIds: ['alice'], treatedBy: 'alice' },
+        id: 'steak',
+        name: 'Steak',
+        amountInput: '30.00',
+        discountPercentInput: '',
+        assignment: equalShares(['alice']),
+      },
+      {
+        id: 'salad',
+        name: 'Salad',
+        amountInput: '10.00',
+        discountPercentInput: '',
+        assignment: equalShares(['bob']),
       },
     ];
-    const split = computeSplit({
-      people,
-      items: treated,
-      discount: disabledCharge,
-      serviceCharge: disabledCharge,
-      gst: disabledCharge,
-      tip: defaultTipState,
-    });
 
-    expect(split.totalByPersonCents).toEqual({ alice: 3000, bob: 0 });
-    expect(split.lineItemsByPerson.alice[0]).toMatchObject({ involved: true, treatedBy: 'alice' });
-    expect(split.lineItemsByPerson.bob[0]).toMatchObject({ involved: false, treatedBy: 'alice' });
+    const split = computeSplit(
+      makeReceipt({
+        items,
+        discount: disabledCharge,
+        serviceCharge: disabledCharge,
+        gst: { ...disabledCharge, enabled: true, percentInput: '9' },
+        roundingInput: '0.41',
+      }),
+      people,
+    );
+
+    expect(split.totals.chargeCents.gst).toBe(360);
+    expect(split.totals.chargeCents.rounding).toBe(41);
+    expect(centsByPerson(split, 'rounding')).toEqual({ alice: 21, bob: 20, cara: 0 });
+    expect(split.totals.totalCents).toBe(4401);
+    expect(centsByPerson(split, 'total')).toEqual({ alice: 3291, bob: 1110, cara: 0 });
+  });
+
+  it('keeps rounding as its own line through currency conversion', () => {
+    const people: Person[] = [{ id: 'alice', name: 'Alice' }];
+    const split = computeSplit(
+      makeReceipt({
+        items: [
+          {
+            id: 'meal',
+            name: 'Meal',
+            amountInput: '10.00',
+            discountPercentInput: '',
+            assignment: equalShares(['alice']),
+          },
+        ],
+        discount: disabledCharge,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+        roundingInput: '1.00',
+      }),
+      people,
+    );
+
+    const converted = convertSplitResult(split, 'USD', 'SGD', { USD: 1.35 });
+
+    expect(converted.totals.chargeCents.rounding).toBe(135);
+    expect(converted.byPerson.alice.chargeCents.rounding).toBe(135);
+    expect(converted.totals.totalCents).toBe(1485);
   });
 });

@@ -1,14 +1,15 @@
+// Muted hues of about one lightness, so no person shouts over another. White reads on each at 5:1.
 const PERSON_COLORS = [
-  '#0f766e',
-  '#c2410c',
-  '#2563eb',
-  '#be185d',
-  '#4d7c0f',
-  '#7c3aed',
-  '#b45309',
-  '#0e7490',
-  '#b91c1c',
-  '#4338ca',
+  '#3a775e',
+  '#a55a40',
+  '#426da5',
+  '#a1516c',
+  '#5e713c',
+  '#715ea2',
+  '#8d662c',
+  '#237486',
+  '#9a4447',
+  '#4b5592',
 ] as const;
 
 /** Avatar fill for the person at `index`; initials on it are always white. */

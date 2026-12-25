@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_GEMINI_MODEL, GEMINI_MODELS } from '@features/receipt-scanner/constants';
@@ -6,28 +6,26 @@ import { LOCAL_STORAGE_OCR_SETTINGS_KEY } from '@features/split-workspace/consta
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 
-const { generateReceiptSplitImageLightMock } = vi.hoisted(() => ({
-  generateReceiptSplitImageLightMock: vi.fn(),
+const { generatePersonBreakdownImageMock } = vi.hoisted(() => ({
+  generatePersonBreakdownImageMock: vi.fn(),
 }));
 
-vi.mock('../features/sharing/logic/receiptSplitImageLight', () => ({
-  generateReceiptSplitImageLight: generateReceiptSplitImageLightMock,
+vi.mock('@features/split-workspace/summary/breakdown/personBreakdownImage', () => ({
+  generatePersonBreakdownImage: generatePersonBreakdownImageMock,
 }));
 
 import { ReceiptSplitterPage } from '@pages/ReceiptSplitterPage';
+import { NOBODY, equalShares, makeAssignment } from '@features/split-workspace/logic/assignment';
+import { reloadWorkspace } from '../tests/integration/testHelpers';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
 function resetStore() {
-  useReceiptStore.setState({
-    peopleInput: '',
-    initialized: false,
-  });
+  useReceiptStore.getState().resetSplit();
   useGeminiStore.setState({
     geminiApiKeyInput: 'test-key',
-    rememberGeminiApiKey: false,
     geminiModel: DEFAULT_GEMINI_MODEL,
     showApiKeyModal: false,
   });
@@ -52,7 +50,7 @@ function makeReceipt(overrides: { id: string; items?: object[]; receiptTotalInpu
         name: 'Chicken Rice',
         amountInput: '10.00',
         discountPercentInput: '',
-        assignment: { mode: 'equal', personId: '', personIds: ['p1', 'p2'] },
+        assignment: equalShares(['p1', 'p2']),
       },
     ],
     discount: disabledChargeState,
@@ -62,7 +60,7 @@ function makeReceipt(overrides: { id: string; items?: object[]; receiptTotalInpu
   };
 }
 
-function seedV2Draft(overrides: {
+function seedDraft(overrides: {
   people?: object[];
   receipts?: object[];
   activeReceiptId?: string;
@@ -75,13 +73,14 @@ function seedV2Draft(overrides: {
   window.localStorage.setItem(
     'split:receipt-draft:v1',
     JSON.stringify({
-      version: 2,
+      version: 3,
       people,
       receipts,
       activeReceiptId: overrides.activeReceiptId ?? (receipts[0] as { id: string }).id,
       savedAt: '2026-03-21T00:00:00.000Z',
     }),
   );
+  reloadWorkspace();
 }
 
 function addPeople(names: string) {
@@ -114,8 +113,8 @@ beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
   resetStore();
-  generateReceiptSplitImageLightMock.mockReset();
-  generateReceiptSplitImageLightMock.mockResolvedValue(new Blob(['image'], { type: 'image/png' }));
+  generatePersonBreakdownImageMock.mockReset();
+  generatePersonBreakdownImageMock.mockResolvedValue(new Blob(['image'], { type: 'image/png' }));
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
   Object.defineProperty(URL, 'createObjectURL', {
@@ -145,8 +144,9 @@ describe('ReceiptSplitterPage integration', () => {
     it('renders the people step as the initial step with continue disabled', () => {
       render(<ReceiptSplitterPage />);
       expect(screen.getByTestId('workspace')).toBeInTheDocument();
-      expect(screen.getByTestId('people-empty-state')).toBeInTheDocument();
+      expect(screen.queryByTestId('people-list')).not.toBeInTheDocument();
       expect(screen.getByTestId('wizard-continue-btn')).toBeDisabled();
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     });
 
     it('does not show a back button on the first step', () => {
@@ -158,7 +158,6 @@ describe('ReceiptSplitterPage integration', () => {
       render(<ReceiptSplitterPage />);
       addPeople('Alice, Bob');
       expect(screen.getByTestId('people-list')).toBeInTheDocument();
-      expect(screen.queryByTestId('people-empty-state')).not.toBeInTheDocument();
       expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled();
     });
 
@@ -170,7 +169,7 @@ describe('ReceiptSplitterPage integration', () => {
       expect(chips).toHaveLength(3);
     });
 
-    it('removes a person when their chip is clicked', () => {
+    it('removes a person with the button beside their name', () => {
       render(<ReceiptSplitterPage />);
       addPeople('Alice, Bob');
       expect(screen.getByTestId('people-list').querySelectorAll('button')).toHaveLength(2);
@@ -178,12 +177,11 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.getByTestId('people-list').querySelectorAll('button')).toHaveLength(1);
     });
 
-    it('removing all people shows the empty state and disables continue', () => {
+    it('removing the last person takes the list away and disables continue', () => {
       render(<ReceiptSplitterPage />);
       addPeople('Alice');
-      expect(screen.queryByTestId('people-empty-state')).not.toBeInTheDocument();
       fireEvent.click(screen.getByTestId('people-list').querySelector('button')!);
-      expect(screen.getByTestId('people-empty-state')).toBeInTheDocument();
+      expect(screen.queryByTestId('people-list')).not.toBeInTheDocument();
       expect(screen.getByTestId('wizard-continue-btn')).toBeDisabled();
     });
 
@@ -192,27 +190,40 @@ describe('ReceiptSplitterPage integration', () => {
       addPeople('Alice');
       expect(screen.getByTestId('people-input')).toHaveValue('');
     });
+
+    it('counts the people in the bottom bar once someone is added', () => {
+      render(<ReceiptSplitterPage />);
+      expect(screen.getByTestId('wizard-status')).not.toHaveTextContent(/people|person/);
+      addPeople('Alice');
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent('1 person');
+      addPeople('Bob, Carol');
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent('3 people');
+    });
   });
 
   describe('Navigation', () => {
-    it('progresses through all 4 steps with valid seeded data', async () => {
-      seedV2Draft({});
+    it('progresses through all 4 steps with one page heading on each', async () => {
+      seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
+      const expectStep = (step: number) => {
+        expectActiveStepNav((['people', 'receipt', 'items', 'final'] as const)[step - 1]);
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      };
 
-      expect(screen.getByTestId('wizard-step-context')).toHaveTextContent(/Step 1/i);
+      expectStep(1);
       clickContinue();
-      expect(screen.getByTestId('wizard-step-context')).toHaveTextContent(/Step 2/i);
+      expectStep(2);
       clickContinue();
-      expect(screen.getByTestId('wizard-step-context')).toHaveTextContent(/Step 3/i);
+      expectStep(3);
       clickContinue(); // Alice → Bob
       clickContinue(); // Bob → final
       expect(screen.queryByTestId('wizard-continue-btn')).not.toBeInTheDocument();
-      expect(screen.getByTestId('wizard-step-context')).toHaveTextContent(/Step 4/i);
+      expectStep(4);
     });
 
     it('keeps the credit footer below the wizard nav so it closes the page', async () => {
-      seedV2Draft({});
+      seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
@@ -225,7 +236,7 @@ describe('ReceiptSplitterPage integration', () => {
     });
 
     it('supports back navigation through all steps', async () => {
-      seedV2Draft({});
+      seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
@@ -237,16 +248,33 @@ describe('ReceiptSplitterPage integration', () => {
       clickBack(); // final → claim, still on Bob
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What did Bob have?');
 
+      clickBack(); // Bob → Alice
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What did Alice have?');
+
       clickBack(); // claim → receipt
-      expect(screen.getByTestId('wizard-step-context')).toHaveTextContent(/Step 2/i);
+      expectActiveStepNav('receipt');
 
       clickBack(); // receipt → people
-      expect(screen.getByTestId('wizard-step-context')).toHaveTextContent(/Step 1/i);
+      expectActiveStepNav('people');
       expect(screen.queryByTestId('wizard-back-btn')).not.toBeInTheDocument();
     });
 
+    it('slides each step in from the side it was reached from', async () => {
+      seedDraft({});
+      render(<ReceiptSplitterPage />);
+      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
+      const panelDirection = () =>
+        screen.getByTestId('wizard-step-panel').getAttribute('data-direction');
+
+      expect(panelDirection()).toBe('none');
+      clickContinue(); // → receipt
+      expect(panelDirection()).toBe('forward');
+      clickBack(); // → people
+      expect(panelDirection()).toBe('back');
+    });
+
     it('jumps from summary directly back to people through the top nav', async () => {
-      seedV2Draft({});
+      seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
@@ -263,7 +291,7 @@ describe('ReceiptSplitterPage integration', () => {
     });
 
     it('jumps from summary directly back to receipt through the top nav', async () => {
-      seedV2Draft({});
+      seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
@@ -280,7 +308,7 @@ describe('ReceiptSplitterPage integration', () => {
     });
 
     it('jumps from receipt directly to assign when receipt data is valid', async () => {
-      seedV2Draft({});
+      seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
@@ -293,8 +321,44 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What did Alice have?');
     });
 
+    it('shows Items totals in the foreign currency when the only other receipt is blank', async () => {
+      seedDraft({
+        people: [{ id: 'p1', name: 'Alice' }],
+        receipts: [
+          { ...makeReceipt({ id: 'r1', items: [] }), currency: 'SGD' },
+          {
+            ...makeReceipt({
+              id: 'r2',
+              items: [
+                {
+                  id: 'r2-i1',
+                  name: 'Nasi Lemak',
+                  amountInput: '16.00',
+                  discountPercentInput: '',
+                  assignment: equalShares(['p1']),
+                },
+              ],
+            }),
+            currency: 'MYR',
+          },
+        ],
+        activeReceiptId: 'r2',
+      });
+      render(<ReceiptSplitterPage />);
+      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
+
+      clickContinue();
+      clickStepNav('items');
+
+      expectActiveStepNav('items');
+      expect(screen.getAllByTestId('claim-person-p1')[0]).toHaveTextContent('RM16.00');
+      await waitFor(() =>
+        expect(screen.getByTestId('wizard-status')).toHaveTextContent('Alice owesRM16.00'),
+      );
+    });
+
     it('jumps from receipt directly to summary when assignments are complete', async () => {
-      seedV2Draft({});
+      seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
@@ -328,7 +392,7 @@ describe('ReceiptSplitterPage integration', () => {
     });
 
     it('blocks continue on receipt step until valid items exist', async () => {
-      seedV2Draft({
+      seedDraft({
         receipts: [{ ...makeReceipt({ id: 'r1' }), items: [] }],
       });
       render(<ReceiptSplitterPage />);
@@ -337,12 +401,24 @@ describe('ReceiptSplitterPage integration', () => {
       clickContinue();
       expect(screen.getByTestId('wizard-continue-btn')).toBeDisabled();
 
-      fireEvent.click(screen.getByTestId('load-mock-receipt-btn-0'));
+      act(() =>
+        useReceiptStore.getState().patchReceipt('r1', {
+          items: [
+            {
+              id: 'r1-i1',
+              name: 'Chicken Rice',
+              amountInput: '8.50',
+              discountPercentInput: '',
+              assignment: NOBODY,
+            },
+          ],
+        }),
+      );
       expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled();
     });
 
     it('keeps the summary out of reach while an item is unclaimed', async () => {
-      seedV2Draft({});
+      seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
@@ -356,9 +432,124 @@ describe('ReceiptSplitterPage integration', () => {
     });
   });
 
+  describe('Even split', () => {
+    it('starts everyone on every item, then opens Items so exceptions can be unticked', async () => {
+      seedDraft({
+        receipts: [
+          makeReceipt({
+            id: 'r1',
+            items: [
+              {
+                id: 'r1-i1',
+                name: 'Dinner',
+                amountInput: '90.00',
+                discountPercentInput: '',
+                assignment: NOBODY,
+              },
+            ],
+          }),
+        ],
+      });
+      render(<ReceiptSplitterPage />);
+      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
+
+      clickContinue(); // → receipt
+      clickContinue(); // → items
+      fireEvent.click(screen.getByRole('button', { name: 'Split all evenly' }));
+      const dialog = screen.getByRole('alertdialog');
+      expect(dialog).not.toHaveTextContent(/replaces/i);
+      expect(useReceiptStore.getState().receipts[0].items[0].assignment).toEqual(NOBODY);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Split evenly' }));
+
+      expectActiveStepNav('items');
+      expect(
+        Object.keys(useReceiptStore.getState().receipts[0].items[0].assignment.shares),
+      ).toEqual(['p1', 'p2']);
+    });
+
+    it('shares only the active untouched receipt and preserves claims on other receipts', async () => {
+      seedDraft({
+        receipts: [
+          makeReceipt({
+            id: 'r1',
+            items: [
+              {
+                id: 'r1-i1',
+                name: 'Tea',
+                amountInput: '12',
+                discountPercentInput: '',
+                assignment: makeAssignment({ p1: 2, p2: 1 }),
+              },
+            ],
+          }),
+          makeReceipt({
+            id: 'r2',
+            items: [
+              {
+                id: 'r2-i1',
+                name: 'Dinner',
+                amountInput: '90',
+                discountPercentInput: '',
+                assignment: NOBODY,
+              },
+            ],
+          }),
+        ],
+        activeReceiptId: 'r2',
+      });
+      render(<ReceiptSplitterPage />);
+      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
+      clickContinue();
+      clickContinue();
+
+      fireEvent.click(
+        within(screen.getByTestId('claim-section-r2')).getByRole('button', {
+          name: 'Split all evenly',
+        }),
+      );
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Split evenly' }),
+      );
+
+      expectActiveStepNav('items');
+      expect(useReceiptStore.getState().receipts[0].items[0].assignment).toEqual(
+        makeAssignment({ p1: 2, p2: 1 }),
+      );
+      expect(useReceiptStore.getState().receipts[1].items[0].assignment).toEqual(
+        equalShares(['p1', 'p2']),
+      );
+    });
+
+    it('confirms replacement, preserves selections on cancel, and disables after sharing', async () => {
+      seedDraft({});
+      render(<ReceiptSplitterPage />);
+      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
+      clickContinue();
+      expect(screen.queryByRole('button', { name: 'Split all evenly' })).not.toBeInTheDocument();
+      clickContinue();
+      expect(screen.getByRole('button', { name: 'Split all evenly' })).toBeDisabled();
+      fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i1'));
+      const original = useReceiptStore.getState().receipts;
+      fireEvent.click(screen.getByRole('button', { name: 'Split all evenly' }));
+      expect(screen.getByRole('alertdialog')).toHaveTextContent(/replaces/i);
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }),
+      );
+      expect(useReceiptStore.getState().receipts).toEqual(original);
+      fireEvent.click(screen.getByRole('button', { name: 'Split all evenly' }));
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Split evenly' }),
+      );
+      expect(screen.getByRole('button', { name: 'Split all evenly' })).toBeDisabled();
+      fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i1'));
+      expect(screen.getByRole('button', { name: 'Split all evenly' })).toBeEnabled();
+      vi.restoreAllMocks();
+    });
+  });
+
   describe('Receipt step', () => {
     it('shows empty state when all items are removed', async () => {
-      seedV2Draft({});
+      seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
@@ -366,46 +557,21 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.queryByTestId('receipt-empty-state')).not.toBeInTheDocument();
 
       // Remove all items via the store to trigger empty state
-      useReceiptStore.setState((state) => ({
-        receipts: state.receipts.map((r) =>
-          r.id === state.activeReceiptId ? { ...r, items: [] } : r,
-        ),
-      }));
+      const { activeReceiptId, patchReceipt } = useReceiptStore.getState();
+      act(() => patchReceipt(activeReceiptId, { items: [] }));
       await waitFor(() => expect(screen.getByTestId('receipt-empty-state')).toBeInTheDocument());
-    });
-
-    it('loads a mock receipt and populates items, hiding the empty state', async () => {
-      seedV2Draft({});
-      render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-
-      clickContinue();
-
-      // Clear items to trigger empty state, then load mock to hide it
-      useReceiptStore.setState((state) => ({
-        receipts: state.receipts.map((r) =>
-          r.id === state.activeReceiptId ? { ...r, items: [] } : r,
-        ),
-      }));
-      await waitFor(() => expect(screen.getByTestId('receipt-empty-state')).toBeInTheDocument());
-
-      fireEvent.click(screen.getByTestId('load-mock-receipt-btn-0'));
-      expect(screen.queryByTestId('receipt-empty-state')).not.toBeInTheDocument();
     });
 
     it('adds an item to the store when the empty state add button is clicked', async () => {
-      seedV2Draft({});
+      seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
       clickContinue();
 
       // Clear items to trigger empty state
-      useReceiptStore.setState((state) => ({
-        receipts: state.receipts.map((r) =>
-          r.id === state.activeReceiptId ? { ...r, items: [] } : r,
-        ),
-      }));
+      const { activeReceiptId, patchReceipt } = useReceiptStore.getState();
+      act(() => patchReceipt(activeReceiptId, { items: [] }));
       await waitFor(() => expect(screen.getByTestId('receipt-empty-state')).toBeInTheDocument());
 
       fireEvent.click(screen.getByTestId('receipt-add-item-btn'));
@@ -415,7 +581,7 @@ describe('ReceiptSplitterPage integration', () => {
 
   describe('Claim step', () => {
     async function navigateToClaim(receipts?: object[]) {
-      seedV2Draft(receipts ? { receipts } : {});
+      seedDraft(receipts ? { receipts } : {});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
       clickContinue(); // → receipt
@@ -427,16 +593,62 @@ describe('ReceiptSplitterPage integration', () => {
       name: 'Teh Peng',
       amountInput: '2.00',
       discountPercentInput: '',
-      assignment: { mode: 'equal', personId: '', personIds: [] },
+      assignment: NOBODY,
     };
+
+    it('shows completion inside the bottom status then restores the owes label', async () => {
+      await navigateToClaim([makeReceipt({ id: 'r1', items: [unclaimedItem] })]);
+      vi.useFakeTimers();
+      try {
+        fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i2'));
+        const message = screen.getByTestId('claim-all-assigned');
+        expect(screen.getByTestId('wizard-status')).toContainElement(message);
+        expect(screen.getByTestId('claim-owes-panel')).toHaveAttribute('aria-hidden', 'true');
+        expect(screen.getByRole('status')).toHaveTextContent('All assigned');
+        expect(screen.getByTestId('wizard-step-panel')).not.toContainElement(message);
+        expect(screen.getByTestId('wizard-status')).toHaveTextContent('$2.00');
+        act(() => vi.advanceTimersByTime(1600));
+        expect(screen.queryByTestId('claim-all-assigned')).not.toBeInTheDocument();
+        expect(screen.getByTestId('wizard-status')).toHaveTextContent('Alice owes$2.00');
+        expect(screen.getByTestId('claim-owes-panel')).toHaveAttribute('aria-hidden', 'false');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('returns from completion to the currently selected person and amount', async () => {
+      await navigateToClaim([makeReceipt({ id: 'r1', items: [unclaimedItem] })]);
+      vi.useFakeTimers();
+      try {
+        fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i2'));
+        fireEvent.click(screen.getAllByTestId('claim-person-p2')[0]);
+        expect(screen.getByRole('status')).toHaveTextContent('All assigned');
+        act(() => vi.advanceTimersByTime(1600));
+        expect(screen.queryByTestId('claim-all-assigned')).not.toBeInTheDocument();
+        expect(screen.getByTestId('wizard-status')).toHaveTextContent('Bob owes$0.00');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('clears completion immediately if an item becomes unassigned again', async () => {
+      await navigateToClaim([makeReceipt({ id: 'r1', items: [unclaimedItem] })]);
+      fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i2'));
+      expect(screen.getByTestId('wizard-status')).toContainElement(
+        screen.getByTestId('claim-all-assigned'),
+      );
+      fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i2'));
+      expect(screen.queryByTestId('claim-all-assigned')).not.toBeInTheDocument();
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent('Alice owes$0.00');
+    });
 
     it('starts with the first person and shows who owes what in the bottom bar', async () => {
       await navigateToClaim();
 
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What did Alice have?');
-      expect(screen.getByTestId('wizard-status')).toHaveTextContent('Alice owes$5.00');
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent(/^AAlice owes\$5\.00$/);
       expect(screen.getByTestId('wizard-continue-btn')).toHaveTextContent('Next: Bob');
-      expect(screen.getByTestId('claim-item-toggle-r1-i1')).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByTestId('claim-item-toggle-r1-i1')).toHaveAttribute('aria-checked', 'true');
     });
 
     it('toggles the active person off an item and updates their total', async () => {
@@ -445,10 +657,10 @@ describe('ReceiptSplitterPage integration', () => {
       fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i1'));
 
       expect(screen.getByTestId('claim-item-toggle-r1-i1')).toHaveAttribute(
-        'aria-pressed',
+        'aria-checked',
         'false',
       );
-      expect(screen.getByTestId('claim-item-claimants-r1-i1')).toHaveTextContent('Bob');
+      expect(screen.getByTestId('claim-item-claimants-r1-i1')).toHaveAccessibleName('Bob');
       expect(screen.getByTestId('wizard-status')).toHaveTextContent('Alice owes$0.00');
     });
 
@@ -473,7 +685,7 @@ describe('ReceiptSplitterPage integration', () => {
               name: 'Chicken Rice',
               amountInput: '10.00',
               discountPercentInput: '',
-              assignment: { mode: 'equal', personId: '', personIds: ['p1'] },
+              assignment: equalShares(['p1']),
             },
             unclaimedItem,
           ],
@@ -484,14 +696,20 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.getByTestId('wizard-continue-btn')).toHaveTextContent('Split 1 left evenly');
       clickContinue();
 
+      const dialog = screen.getByRole('alertdialog');
+      expect(within(dialog).getByTestId('split-leftovers-list')).toHaveTextContent(
+        unclaimedItem.name,
+      );
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Split evenly' }));
+
       expect(screen.getByTestId('export-save-image-btn')).toBeInTheDocument();
       const items = useReceiptStore.getState().receipts[0].items;
-      expect(items[1].assignment.personIds).toEqual(['p1', 'p2']);
-      expect(items[0].assignment.personIds).toEqual(['p1']);
+      expect(items[1].assignment).toEqual(equalShares(['p1', 'p2']));
+      expect(items[0].assignment).toEqual(equalShares(['p1']));
     });
 
     it('shows the full receipt total on the receipt step before anything is claimed', async () => {
-      seedV2Draft({ receipts: [makeReceipt({ id: 'r1', items: [unclaimedItem] })] });
+      seedDraft({ receipts: [makeReceipt({ id: 'r1', items: [unclaimedItem] })] });
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
@@ -510,7 +728,7 @@ describe('ReceiptSplitterPage integration', () => {
               name: 'Garlic bread',
               amountInput: '6.00',
               discountPercentInput: '',
-              assignment: { mode: 'equal', personId: '', personIds: ['p1'] },
+              assignment: equalShares(['p1']),
             },
           ],
         }),
@@ -521,19 +739,23 @@ describe('ReceiptSplitterPage integration', () => {
       fireEvent.change(input, { target: { value: '50%' } });
       fireEvent.blur(input);
       expect(screen.getByTestId('wizard-status')).toHaveTextContent('Alice owes$3.00');
-      expect(screen.getByTestId('claim-left-filter')).toHaveTextContent('1 item left');
 
       clickContinue(); // → Bob
-      expect(screen.getByTestId('claim-item-claimants-r1-i1')).toHaveTextContent(
-        'Alice · 1/2 left',
+      expect(screen.getByTestId('claim-item-claimants-r1-i1')).toHaveAccessibleName(
+        'Alice, 1/2 left',
       );
       expect(screen.getByTestId('wizard-continue-btn')).toHaveTextContent('Split 1 left evenly');
       clickContinue();
 
+      const dialog = screen.getByRole('alertdialog');
+      expect(within(dialog).getByTestId('split-leftovers-list')).toHaveTextContent(
+        'Only the 1/2 left',
+      );
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Split evenly' }));
+
       expect(screen.getByTestId('export-save-image-btn')).toBeInTheDocument();
       const [item] = useReceiptStore.getState().receipts[0].items;
-      expect(item.assignment.unassignedWeight).toBeUndefined();
-      expect(item.assignment.weights).toEqual({ p1: 3, p2: 1 });
+      expect(item.assignment).toEqual({ shares: { p1: 3, p2: 1 }, unassignedShare: 0 });
     });
 
     it('shows every receipt on one page and counts what is left across them', async () => {
@@ -542,21 +764,49 @@ describe('ReceiptSplitterPage integration', () => {
         makeReceipt({ id: 'r2', items: [{ ...unclaimedItem, id: 'r2-i1' }] }),
       ]);
 
-      expect(screen.getByTestId('claim-left-filter')).toHaveTextContent('1 item left');
       expect(screen.getByTestId('claim-item-r1-i1')).toBeInTheDocument();
       expect(screen.getByTestId('claim-item-r2-i1')).toBeInTheDocument();
 
       fireEvent.click(screen.getByTestId('claim-item-toggle-r2-i1'));
 
       const [, r2] = useReceiptStore.getState().receipts;
-      expect(r2.items[0].assignment.personIds).toEqual(['p1']);
-      expect(screen.queryByTestId('claim-left-filter')).not.toBeInTheDocument();
+      expect(r2.items[0].assignment).toEqual(equalShares(['p1']));
+    });
+
+    it('assigns by item with a count of what is assigned, and keeps that mode after a reload', async () => {
+      const receipts = [
+        makeReceipt({ id: 'r1', items: [{ ...unclaimedItem, id: 'r1-i1' }, unclaimedItem] }),
+      ];
+      await navigateToClaim(receipts);
+
+      fireEvent.click(screen.getByRole('radio', { name: 'By item' }));
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent('Assigned0 of 2');
+      expect(screen.getByTestId('wizard-continue-btn')).toHaveTextContent('Split 2 left evenly');
+
+      fireEvent.click(screen.getByTestId('item-claim-chip-r1-i1-p2'));
+      expect(useReceiptStore.getState().receipts[0].items[0].assignment).toEqual(
+        equalShares(['p2']),
+      );
+      expect(screen.getAllByTestId('claim-person-p2')[0]).toHaveTextContent('$2.00');
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent('Assigned1 of 2');
+
+      cleanup();
+      reloadWorkspace();
+      render(<ReceiptSplitterPage />);
+
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Who had each item?');
+      expect(screen.getByTestId('item-claim-toggle-r1-i2')).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      clickBack();
+      expectActiveStepNav('receipt');
     });
   });
 
   describe('Summary step', () => {
     async function navigateToFinal() {
-      seedV2Draft({});
+      seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
       clickContinue(); // → receipt
@@ -565,21 +815,17 @@ describe('ReceiptSplitterPage integration', () => {
       clickContinue(); // → final
     }
 
-    it('shows export buttons on the final step', async () => {
+    it('puts Save image in the bottom bar beside Back', async () => {
       await navigateToFinal();
-      expect(screen.getByTestId('export-save-image-btn')).toBeInTheDocument();
-      expect(screen.getByTestId('export-copy-text-btn')).toBeInTheDocument();
-    });
-
-    it('does not show a continue button on the final step', async () => {
-      await navigateToFinal();
+      const bar = screen.getByTestId('wizard-back-btn').closest('footer');
       expect(screen.queryByTestId('wizard-continue-btn')).not.toBeInTheDocument();
+      expect(bar).toContainElement(screen.getByTestId('export-save-image-btn'));
     });
 
     it('triggers image generation when save image is clicked', async () => {
       await navigateToFinal();
       fireEvent.click(screen.getByTestId('export-save-image-btn'));
-      await waitFor(() => expect(generateReceiptSplitImageLightMock).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(generatePersonBreakdownImageMock).toHaveBeenCalledTimes(1));
     });
 
     it('triggers clipboard write when copy text is clicked', async () => {
@@ -588,36 +834,16 @@ describe('ReceiptSplitterPage integration', () => {
       await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1));
     });
 
-    it('does not show receipt tabs with a single receipt', async () => {
-      await navigateToFinal();
-      expect(screen.queryByTestId('summary-tab-total')).not.toBeInTheDocument();
-    });
-
-    it('shows receipt tabs when multiple receipts exist', async () => {
-      seedV2Draft({
-        receipts: [makeReceipt({ id: 'r1' }), makeReceipt({ id: 'r2' })],
-      });
-      render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
-      clickContinue();
-      clickContinue();
-      clickContinue();
-      expect(screen.getByTestId('summary-tab-total')).toBeInTheDocument();
-      expect(screen.getByTestId('summary-tab-receipt-0')).toBeInTheDocument();
-      expect(screen.getByTestId('summary-tab-receipt-1')).toBeInTheDocument();
-    });
-
     it('navigates back to receipt step when add new receipt is clicked', async () => {
       await navigateToFinal();
       fireEvent.click(screen.getByTestId('summary-add-receipt-btn'));
-      expect(screen.getByTestId('wizard-step-context')).toHaveTextContent(/Step 2/i);
+      expectActiveStepNav('receipt');
     });
   });
 
   describe('Reconciliation', () => {
     it('shows the apply discount button when computed total exceeds the receipt total', async () => {
-      seedV2Draft({
+      seedDraft({
         receipts: [
           makeReceipt({
             id: 'r1',
@@ -627,7 +853,7 @@ describe('ReceiptSplitterPage integration', () => {
                 name: 'Pizza',
                 amountInput: '10.00',
                 discountPercentInput: '',
-                assignment: { mode: 'equal', personId: '', personIds: ['p1'] },
+                assignment: equalShares(['p1']),
               },
             ],
             receiptTotalInput: '8.00',
@@ -641,7 +867,7 @@ describe('ReceiptSplitterPage integration', () => {
     });
 
     it('does not show the button when totals match', async () => {
-      seedV2Draft({
+      seedDraft({
         receipts: [
           makeReceipt({
             id: 'r1',
@@ -651,7 +877,7 @@ describe('ReceiptSplitterPage integration', () => {
                 name: 'Pizza',
                 amountInput: '10.00',
                 discountPercentInput: '',
-                assignment: { mode: 'equal', personId: '', personIds: ['p1'] },
+                assignment: equalShares(['p1']),
               },
             ],
             receiptTotalInput: '10.00',
@@ -665,7 +891,7 @@ describe('ReceiptSplitterPage integration', () => {
     });
 
     it('does not show the button when no receipt total is set', async () => {
-      seedV2Draft({
+      seedDraft({
         receipts: [
           makeReceipt({
             id: 'r1',
@@ -675,7 +901,7 @@ describe('ReceiptSplitterPage integration', () => {
                 name: 'Pizza',
                 amountInput: '10.00',
                 discountPercentInput: '',
-                assignment: { mode: 'equal', personId: '', personIds: ['p1'] },
+                assignment: equalShares(['p1']),
               },
             ],
             receiptTotalInput: '',
@@ -689,7 +915,7 @@ describe('ReceiptSplitterPage integration', () => {
     });
 
     it('applying the discount resolves the discrepancy and hides the button', async () => {
-      seedV2Draft({
+      seedDraft({
         receipts: [
           makeReceipt({
             id: 'r1',
@@ -699,7 +925,7 @@ describe('ReceiptSplitterPage integration', () => {
                 name: 'Pizza',
                 amountInput: '10.00',
                 discountPercentInput: '',
-                assignment: { mode: 'equal', personId: '', personIds: ['p1'] },
+                assignment: equalShares(['p1']),
               },
             ],
             receiptTotalInput: '8.00',
@@ -714,51 +940,121 @@ describe('ReceiptSplitterPage integration', () => {
     });
   });
 
+  describe('Amounts in the bottom bar', () => {
+    it('switches straight to the next person’s amount, without counting from the last one’s', async () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      try {
+        seedDraft({
+          receipts: [
+            makeReceipt({
+              id: 'r1',
+              items: [
+                {
+                  id: 'i1',
+                  name: 'Laksa',
+                  amountInput: '10.00',
+                  discountPercentInput: '',
+                  assignment: equalShares(['p1']),
+                },
+              ],
+            }),
+          ],
+        });
+        render(<ReceiptSplitterPage />);
+        await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
+        clickContinue();
+        clickContinue();
+        const status = screen.getByTestId('wizard-status');
+        expect(status).toHaveTextContent('Alice owes');
+
+        clickContinue();
+
+        expect(status).toHaveTextContent('Bob owes$0.00');
+        expect(status.querySelector('[data-counting]')).toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
+  describe('Printed total in the bottom bar', () => {
+    it('shows how far off the items are until they match', async () => {
+      seedDraft({
+        receipts: [makeReceipt({ id: 'r1', receiptTotalInput: '10.40' })],
+      });
+      render(<ReceiptSplitterPage />);
+      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
+      clickContinue();
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent('Mismatch$0.40');
+      expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled();
+
+      fireEvent.click(screen.getByTestId('add-rounding-reconcile-btn'));
+
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent('Receipt total$10.40');
+    });
+
+    it('leaves the tip out of the receipt total', async () => {
+      seedDraft({
+        receipts: [makeReceipt({ id: 'r1', receiptTotalInput: '10.00' })],
+      });
+      render(<ReceiptSplitterPage />);
+      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
+      clickContinue();
+
+      fireEvent.click(screen.getByRole('switch', { name: 'Tip' }));
+
+      expect(screen.getByText('$11.80')).toBeInTheDocument();
+      expect(screen.getByTestId('wizard-status')).toHaveTextContent('Receipt total$10.00');
+    });
+  });
+
   describe('GeminiApiKeyModal', () => {
     beforeEach(() => {
       useGeminiStore.setState({ geminiApiKeyInput: '' });
     });
 
-    it('shows the modal when navigating from people to receipt without an API key', async () => {
-      seedV2Draft({});
+    // A receipt with nothing on it yet, so the scan card is at full size and offers the key.
+    async function openKeyDialog() {
+      seedDraft({ receipts: [makeReceipt({ id: 'r1', items: [] })] });
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
       clickContinue();
-      expect(screen.getByLabelText(/API Key/i)).toBeInTheDocument();
+      expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Add key' }));
+    }
+
+    it('opens from the scan card, and never by itself', async () => {
+      await openKeyDialog();
+      expect(screen.getByLabelText('API key')).toBeInTheDocument();
     });
 
-    it('skip closes the modal without saving a key', async () => {
-      seedV2Draft({});
-      render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
-      fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-      expect(screen.queryByLabelText(/API Key/i)).not.toBeInTheDocument();
+    it('Not now closes the modal without saving a key', async () => {
+      await openKeyDialog();
+      fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+      expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
       expect(useGeminiStore.getState().geminiApiKeyInput).toBe('');
     });
 
     it('saving a key closes the modal and persists the value in the store', async () => {
-      seedV2Draft({});
-      render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
-      fireEvent.change(screen.getByLabelText(/API Key/i), { target: { value: 'my-gemini-key' } });
+      await openKeyDialog();
+      fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'my-gemini-key' } });
       fireEvent.click(screen.getByRole('button', { name: /Save/i }));
-      expect(screen.queryByLabelText(/API Key/i)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
       expect(useGeminiStore.getState().geminiApiKeyInput).toBe('my-gemini-key');
     });
 
     it('shows the current Gemini model and saves model selection changes', async () => {
       useGeminiStore.setState({ geminiApiKeyInput: '', geminiModel: GEMINI_MODELS[1] });
-      seedV2Draft({});
-      render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
+      await openKeyDialog();
 
-      expect(screen.getByLabelText(/Model/i)).toHaveValue(GEMINI_MODELS[1]);
+      expect(screen.getByRole('combobox', { name: 'Model', hidden: true })).toHaveValue(
+        GEMINI_MODELS[1],
+      );
 
-      fireEvent.change(screen.getByLabelText(/Model/i), { target: { value: GEMINI_MODELS[3] } });
-      fireEvent.change(screen.getByLabelText(/API Key/i), { target: { value: 'my-gemini-key' } });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Model', hidden: true }), {
+        target: { value: GEMINI_MODELS[3] },
+      });
+      fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'my-gemini-key' } });
       fireEvent.click(screen.getByRole('button', { name: /Save/i }));
 
       expect(useGeminiStore.getState().geminiModel).toBe(GEMINI_MODELS[3]);
@@ -766,20 +1062,11 @@ describe('ReceiptSplitterPage integration', () => {
         GEMINI_MODELS[3],
       );
     });
-
-    it('does not show the modal when an API key is already set', async () => {
-      useGeminiStore.setState({ geminiApiKeyInput: 'existing-key' });
-      seedV2Draft({});
-      render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-      clickContinue();
-      expect(screen.queryByLabelText(/API Key/i)).not.toBeInTheDocument();
-    });
   });
 
   describe('Edge cases', () => {
     it('falls back to people step and blocks continue when all people are removed', async () => {
-      seedV2Draft({});
+      seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
@@ -788,19 +1075,20 @@ describe('ReceiptSplitterPage integration', () => {
       clickContinue(); // → Bob
       clickContinue(); // → final
 
-      clickBack(); // → claim
+      clickBack(); // → claim, Bob
+      clickBack(); // → Alice
       clickBack(); // → receipt
       clickBack(); // → people
 
-      fireEvent.click(screen.getByTestId('person-chip-p1'));
-      fireEvent.click(screen.getByTestId('person-chip-p2'));
+      fireEvent.click(screen.getByTestId('remove-person-p1'));
+      fireEvent.click(screen.getByTestId('remove-person-p2'));
 
-      expect(screen.getByTestId('people-empty-state')).toBeInTheDocument();
+      expect(screen.queryByTestId('people-list')).not.toBeInTheDocument();
       expect(screen.getByTestId('wizard-continue-btn')).toBeDisabled();
     });
 
     it('falls back from final to the claim step when assignments become incomplete', async () => {
-      seedV2Draft({});
+      seedDraft({});
       render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
@@ -811,22 +1099,76 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.queryByTestId('wizard-continue-btn')).not.toBeInTheDocument();
 
       act(() =>
-        useReceiptStore.getState().updateItem('r1-i1', (item) => ({
+        useReceiptStore.getState().updateItem('r1', 'r1-i1', (item) => ({
           ...item,
-          assignment: { ...item.assignment, personIds: [] },
+          assignment: NOBODY,
         })),
       );
 
       await waitFor(() => {
         expect(screen.queryByTestId('export-save-image-btn')).not.toBeInTheDocument();
       });
-      expect(screen.getByTestId('claim-left-filter')).toHaveTextContent('1 item left');
+    });
+  });
+
+  describe('Header menu', () => {
+    it('loads a test split on an empty workspace straight into Items', () => {
+      render(<ReceiptSplitterPage />);
+
+      fireEvent.keyDown(screen.getByTestId('workspace-menu-btn'), { key: 'Enter' });
+      fireEvent.click(screen.getByTestId('workspace-preset-dinner-for-twelve'));
+
+      expectActiveStepNav('items');
+      expect(useReceiptStore.getState().people).toHaveLength(12);
+      expect(screen.getByTestId('wizard-step-nav-final')).not.toBeDisabled();
+    });
+
+    it('resets the split from Items, keeping it on cancel and landing on People once confirmed', () => {
+      seedDraft({});
+      render(<ReceiptSplitterPage />);
+      clickContinue(); // → receipt
+      clickContinue(); // → claim
+      expectActiveStepNav('items');
+
+      const openResetDialog = () => {
+        fireEvent.keyDown(screen.getByTestId('workspace-menu-btn'), { key: 'Enter' });
+        fireEvent.click(screen.getByTestId('workspace-reset-btn'));
+        return within(screen.getByRole('alertdialog', { name: 'Reset this split?' }));
+      };
+
+      fireEvent.click(openResetDialog().getByRole('button', { name: 'Cancel' }));
+      expectActiveStepNav('items');
+      expect(useReceiptStore.getState().people.map((person) => person.name)).toEqual([
+        'Alice',
+        'Bob',
+      ]);
+      expect(useReceiptStore.getState().receipts[0].items[0].name).toBe('Chicken Rice');
+
+      fireEvent.click(openResetDialog().getByRole('button', { name: 'Reset split' }));
+      expectActiveStepNav('people');
+      const { people, receipts } = useReceiptStore.getState();
+      expect(people).toEqual([]);
+      expect(receipts).toHaveLength(1);
+      expect(receipts[0].items.map((item) => item.name)).not.toContain('Chicken Rice');
+    });
+
+    it('exports the workspace as a dated JSON file', () => {
+      seedDraft({});
+      render(<ReceiptSplitterPage />);
+
+      fireEvent.keyDown(screen.getByTestId('workspace-menu-btn'), { key: 'Enter' });
+      fireEvent.click(screen.getByTestId('workspace-export-btn'));
+
+      const blob = vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob;
+      expect(blob.type).toBe('application/json');
+      expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     });
   });
 
   describe('Persistence', () => {
     it('does not overwrite localStorage with empty state during StrictMode double-invocation', async () => {
-      seedV2Draft({});
+      seedDraft({});
       render(
         <StrictMode>
           <ReceiptSplitterPage />
@@ -844,12 +1186,12 @@ describe('ReceiptSplitterPage integration', () => {
     });
 
     it('restores the wizard step after unmount and remount', async () => {
-      seedV2Draft({});
+      seedDraft({});
       const { unmount } = render(<ReceiptSplitterPage />);
 
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
       clickContinue(); // → receipt
-      expect(screen.getByTestId('wizard-step-context')).toHaveTextContent(/Step 2/i);
+      expectActiveStepNav('receipt');
 
       await waitFor(() => {
         const saved = window.localStorage.getItem('split:simple-wizard-state:v1');
@@ -857,15 +1199,16 @@ describe('ReceiptSplitterPage integration', () => {
       });
 
       unmount();
+      reloadWorkspace();
       render(<ReceiptSplitterPage />);
 
       await waitFor(() => {
-        expect(screen.getByTestId('wizard-step-context')).toHaveTextContent(/Step 2/i);
+        expectActiveStepNav('receipt');
       });
     });
 
     it('restores item assignments after unmount and remount', async () => {
-      seedV2Draft({});
+      seedDraft({});
       const { unmount } = render(<ReceiptSplitterPage />);
       await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
 
@@ -874,7 +1217,7 @@ describe('ReceiptSplitterPage integration', () => {
       clickContinue(); // → Bob
       fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i1'));
       expect(screen.getByTestId('claim-item-toggle-r1-i1')).toHaveAttribute(
-        'aria-pressed',
+        'aria-checked',
         'false',
       );
 
@@ -882,18 +1225,35 @@ describe('ReceiptSplitterPage integration', () => {
       await waitFor(() => {
         const draft = window.localStorage.getItem('split:receipt-draft:v1');
         const wizard = window.localStorage.getItem('split:simple-wizard-state:v1');
-        expect(draft).toContain('"personIds":["p1"]');
+        expect(draft).toContain('"shares":{"p1":1}');
         expect(wizard).toContain('items');
       });
 
       unmount();
+      reloadWorkspace();
       render(<ReceiptSplitterPage />);
 
       // Restores to Bob on the claim step from localStorage — no navigation needed
       await waitFor(() => {
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What did Bob have?');
-        expect(screen.getByTestId('claim-item-claimants-r1-i1')).toHaveTextContent('Alice');
+        expect(screen.getByTestId('claim-item-claimants-r1-i1')).toHaveAccessibleName('Alice');
       });
     });
   });
+});
+
+it('completes a person removal when navigating away before the exit finishes', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  try {
+    render(<ReceiptSplitterPage />);
+    addPeople('Alice, Bob');
+    const alice = useReceiptStore.getState().people.find((person) => person.name === 'Alice');
+    if (!alice) throw new Error('Alice was not added');
+    fireEvent.click(screen.getByTestId(`remove-person-${alice.id}`));
+    clickContinue();
+    clickBack();
+    expect(useReceiptStore.getState().people.map((person) => person.name)).toEqual(['Bob']);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

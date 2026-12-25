@@ -1,13 +1,25 @@
+import { useState, type CSSProperties } from 'react';
 import { ReceiptImportActions } from './ReceiptImportActions';
+import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
+import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
 import { LineItemCard } from '@features/split-workspace/components/shared/LineItemCard';
 import { GlobalChargesPanel } from '@features/split-workspace/components/shared/GlobalChargesPanel';
-import { ReceiptTabs } from '@features/split-workspace/components/shared/ReceiptTabs';
-import { ReceiptNameField } from '@features/split-workspace/components/shared/ReceiptNameField';
+import {
+  AddReceiptButton,
+  ReceiptTab,
+  ReceiptTabs,
+} from '@features/split-workspace/components/shared/ReceiptTabs';
 import { CurrencySelector } from '@features/split-workspace/components/shared/CurrencySelector';
 import { ExchangeRateDisplay } from '@features/split-workspace/components/shared/ExchangeRateDisplay';
 import { useReceiptImport } from './useReceiptImport';
-import { useReceiptStepModel } from './useReceiptStepModel';
+import { useShallow } from 'zustand/shallow';
+import {
+  selectActiveReceipt,
+  useReceiptStore,
+} from '@features/split-workspace/stores/receiptStore';
+import { getDetectedItemsCount } from '@features/split-workspace/logic/wizardValidation';
 import { BASE_CURRENCY } from '@shared/constants';
+import { cn } from '@shared/utils/cn';
 
 type Props = {
   onAddReceipt: () => void;
@@ -16,189 +28,174 @@ type Props = {
 export function ReceiptStep({ onAddReceipt }: Props) {
   const {
     receipts,
-    activeReceiptId,
-    activeReceipt,
-    items,
-    discount,
-    serviceCharge,
-    gst,
-    tip,
-    receiptTotalInput,
-    activeCurrency,
-    hasItems,
-    activeSplit,
-    reconciliation,
     addItem,
     removeItem,
     updateItem,
-    setDiscount,
-    setServiceCharge,
-    setGst,
-    setTip,
-    setReceiptTotalInput,
     setActiveReceiptId,
     removeReceipt,
     renameReceipt,
     setReceiptCurrency,
-  } = useReceiptStepModel();
-  const { handleReceiptFileChange, handleScanReceipt, mockReceipts } = useReceiptImport({
-    activeReceiptId,
+  } = useReceiptStore(
+    useShallow((state) => ({
+      receipts: state.receipts,
+      addItem: state.addItem,
+      removeItem: state.removeItem,
+      updateItem: state.updateItem,
+      setActiveReceiptId: state.setActiveReceiptId,
+      removeReceipt: state.removeReceipt,
+      renameReceipt: state.renameReceipt,
+      setReceiptCurrency: state.setReceiptCurrency,
+    })),
+  );
+  const receipt = useReceiptStore(selectActiveReceipt);
+  const { handleReceiptFileChange, handleScanReceipt } = useReceiptImport({
+    activeReceiptId: receipt.id,
   });
-
-  if (!activeReceipt || !discount || !serviceCharge || !gst || !tip) {
-    return null;
-  }
+  const [removingReceiptId, setRemovingReceiptId] = useState<string | null>(null);
+  // Set by a scan that finishes while the receipt is open, so only that one prints.
+  const [printingReceiptId, setPrintingReceiptId] = useState<string | null>(null);
+  const removingReceipt = receipts.find((candidate) => candidate.id === removingReceiptId);
+  const { items, currency } = receipt;
+  const hasItems = items.length > 0;
+  const pricedCount = getDetectedItemsCount(items);
 
   return (
     <div>
-      <div className="mb-6 hidden md:block">
-        <h1 className="mb-2 font-headline text-4xl font-extrabold tracking-tight text-on-surface md:text-5xl">
-          Add Receipts
-        </h1>
-        <p className="text-lg text-on-surface-variant">
-          Verify scanned items and add missing charges.
-        </p>
-      </div>
-
-      <div className="mb-4 md:hidden">
-        <h1 className="font-headline text-xl font-extrabold tracking-tight text-on-surface">
-          Add Receipts
-        </h1>
-        <p className="mt-0.5 text-xs text-on-surface-variant">
-          Verify scanned items and add missing charges.
-        </p>
-      </div>
+      <StepHeader title="Add receipts" className="mb-4 md:mb-6" />
 
       <ReceiptTabs
-        receipts={receipts}
-        activeReceiptId={activeReceiptId}
-        onSelect={setActiveReceiptId}
-        onRemove={removeReceipt}
-        onRename={renameReceipt}
-        appendTab={{
-          icon: 'add',
-          label: 'Add Receipt',
-          isActive: false,
-          onClick: onAddReceipt,
-        }}
-      />
+        value={receipt.id}
+        onValueChange={setActiveReceiptId}
+        className="mb-6"
+        action={<AddReceiptButton data-testid="receipt-add-receipt-btn" onClick={onAddReceipt} />}
+      >
+        {receipts.map((tab) => (
+          <ReceiptTab
+            key={tab.id}
+            value={tab.id}
+            label={tab.name}
+            onRename={(name) => renameReceipt(tab.id, name)}
+            onRemove={receipts.length > 1 ? () => setRemovingReceiptId(tab.id) : undefined}
+          />
+        ))}
+      </ReceiptTabs>
+      {removingReceipt && (
+        <ConfirmDialog
+          title={`Remove ${removingReceipt.name}?`}
+          confirmLabel="Remove receipt"
+          tone="danger"
+          onCancel={() => setRemovingReceiptId(null)}
+          onConfirm={() => {
+            removeReceipt(removingReceipt.id);
+            setRemovingReceiptId(null);
+          }}
+        >
+          This removes the receipt, its items and who had each one, and can&apos;t be undone.
+        </ConfirmDialog>
+      )}
 
-      <div className="mb-6">
-        <ReceiptImportActions
-          onReceiptFileSelected={handleReceiptFileChange}
-          onScanReceipt={handleScanReceipt}
-          mockReceipts={mockReceipts}
-        />
-      </div>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:gap-8">
+        <div className="space-y-6 xl:col-span-8">
+          <ReceiptImportActions
+            key={receipt.id}
+            onReceiptFileSelected={handleReceiptFileChange}
+            onScanReceipt={async () => {
+              if (await handleScanReceipt()) setPrintingReceiptId(receipt.id);
+            }}
+          />
 
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-8">
-          <div className="flex items-center gap-4 rounded-2xl bg-surface-container-lowest px-5 py-4">
-            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-surface-container">
-              <span className="material-symbols-outlined text-2xl text-outline">receipt_long</span>
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <ReceiptNameField
-                  key={activeReceiptId}
-                  name={activeReceipt.name}
-                  onRename={(name) => renameReceipt(activeReceiptId, name)}
-                />
-                <CurrencySelector
-                  value={activeCurrency}
-                  onChange={(currency) => setReceiptCurrency(activeReceiptId, currency)}
+          <section
+            aria-labelledby="receipt-items-heading"
+            onAnimationEnd={(event) => {
+              if (event.target === event.currentTarget) setPrintingReceiptId(null);
+            }}
+            className={cn(
+              'slip mb-2 slip-raised xl:mb-8',
+              printingReceiptId === receipt.id && 'motion-safe:print-out',
+            )}
+            style={{ '--lines': items.length + 2 } as CSSProperties}
+          >
+            <header className="flex items-center justify-between gap-3 border-b border-surface-container-high px-4 py-3 md:px-5">
+              <h2
+                id="receipt-items-heading"
+                className="font-headline text-lg leading-tight font-bold text-on-surface"
+              >
+                Items{' '}
+                {pricedCount > 0 && (
+                  <span className="ml-2 font-body text-sm font-medium text-on-surface-variant tabular-nums">
+                    {pricedCount}
+                  </span>
+                )}
+              </h2>
+              <CurrencySelector
+                value={currency}
+                onChange={(next) => setReceiptCurrency(receipt.id, next)}
+              />
+            </header>
+
+            {currency !== BASE_CURRENCY && (
+              <div className="border-b border-surface-container-high bg-surface-container-low px-4 py-2.5 md:px-5">
+                <ExchangeRateDisplay
+                  receiptId={receipt.id}
+                  currency={currency}
+                  exchangeRateOverride={receipt.exchangeRateOverride}
                 />
               </div>
-              {activeCurrency !== BASE_CURRENCY ? (
-                <div className="mt-1">
-                  <ExchangeRateDisplay
-                    receiptId={activeReceiptId}
-                    currency={activeCurrency}
-                    exchangeRateOverride={activeReceipt.exchangeRateOverride}
-                  />
-                </div>
-              ) : (
-                <p className="text-xs text-on-surface-variant">
-                  Upload or scan to extract line items
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold tracking-widest text-on-surface-variant uppercase">
-                Line Items
-              </h3>
-              {hasItems && (
-                <span className="text-sm font-medium text-outline">
-                  {items.length} item{items.length !== 1 ? 's' : ''}
-                </span>
-              )}
-            </div>
+            )}
 
             {hasItems ? (
-              <div className="space-y-3">
-                {items.map((item) => (
-                  <LineItemCard
-                    key={item.id}
-                    item={item}
-                    discount={discount}
-                    currency={activeCurrency}
-                    onUpdate={(updater) => updateItem(item.id, updater)}
-                    onRemove={() => removeItem(item.id)}
-                  />
-                ))}
-
+              <>
+                <ul className="divide-y divide-surface-container-high">
+                  {items.map((item) => (
+                    <LineItemCard
+                      key={item.id}
+                      item={item}
+                      discount={receipt.discount}
+                      currency={currency}
+                      onUpdate={(update) => updateItem(receipt.id, item.id, update)}
+                      onRemove={() => removeItem(receipt.id, item.id)}
+                    />
+                  ))}
+                </ul>
                 <button
                   type="button"
                   data-testid="receipt-add-item-btn"
-                  onClick={addItem}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-outline-variant p-4 text-on-surface-variant transition-all hover:bg-surface-container-low hover:text-primary"
+                  onClick={() => addItem(receipt.id)}
+                  className="flex w-full items-center gap-2 border-t border-surface-container-high px-4 py-3.5 text-sm font-semibold text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface md:px-5"
                 >
-                  <span className="material-symbols-outlined">add_circle</span>
-                  <span className="text-sm font-bold tracking-widest uppercase">Add New Item</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-xl">
+                    add
+                  </span>
+                  Add item
                 </button>
-              </div>
+              </>
             ) : (
               <div
                 data-testid="receipt-empty-state"
-                className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-outline-variant/30 bg-surface-bright py-12 text-center"
+                className="flex flex-col items-center justify-center gap-1 px-6 py-10 text-center"
               >
-                <span className="material-symbols-outlined text-3xl text-outline">receipt</span>
-                <p className="text-sm font-semibold text-on-surface-variant">No items yet</p>
-                <p className="text-sm text-outline">Scan a receipt or add items manually below.</p>
+                <p className="text-sm font-semibold text-on-surface">No items yet</p>
+                <p className="text-sm text-on-surface-variant">
+                  Scan a receipt above, or add the items yourself.
+                </p>
                 <button
                   type="button"
                   data-testid="receipt-add-item-btn"
-                  onClick={addItem}
-                  className="mt-2 flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary transition-transform active:scale-95"
+                  onClick={() => addItem(receipt.id)}
+                  className="mt-3 flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container"
                 >
-                  <span className="material-symbols-outlined text-sm">add</span>
-                  Add Item
+                  <span aria-hidden="true" className="material-symbols-outlined text-lg">
+                    add
+                  </span>
+                  Add item
                 </button>
               </div>
             )}
-          </div>
+          </section>
         </div>
 
-        <div className="lg:col-span-4">
-          <GlobalChargesPanel
-            split={activeSplit}
-            discount={discount}
-            serviceCharge={serviceCharge}
-            gst={gst}
-            tip={tip}
-            reconciliationCents={reconciliation.cents}
-            receiptTotalInput={receiptTotalInput}
-            onApplyDiscount={reconciliation.applyCorrectiveDiscount}
-            onDiscountChange={setDiscount}
-            onServiceChargeChange={setServiceCharge}
-            onGstChange={setGst}
-            onTipChange={setTip}
-            onReceiptTotalInputChange={setReceiptTotalInput}
-            currency={activeCurrency}
-          />
+        <div className="xl:col-span-4">
+          <GlobalChargesPanel receipt={receipt} />
         </div>
       </div>
     </div>

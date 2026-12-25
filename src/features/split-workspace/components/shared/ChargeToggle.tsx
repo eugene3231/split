@@ -1,40 +1,45 @@
+import { Switch, ToggleGroup } from 'radix-ui';
 import { cn } from '@shared/utils/cn';
+import {
+  formatMoneyAmount,
+  formatMoneyInput,
+  formatPercentInput,
+  getCurrencySymbol,
+} from '@shared/logic/core/money';
+import { FormattedNumberInput } from '@features/split-workspace/components/shared/FormattedNumberInput';
 import type { ChargeMode, ChargeState } from '@shared/types';
+import type { CurrencyCode } from '@shared/constants';
+
+const MODE_ITEM_CLASS =
+  'flex h-9 min-w-8 items-center justify-center rounded-lg px-1.5 text-xs font-bold sm:h-8 text-on-surface-variant transition-colors hover:text-on-surface data-[state=on]:bg-surface-container-lowest data-[state=on]:text-on-surface data-[state=on]:shadow-sm';
 
 interface Props {
   label: string;
   value: ChargeState;
   onChange: (next: ChargeState) => void;
+  currency: CurrencyCode;
 }
 
-export function ChargeToggle({ label, value, onChange }: Props) {
+export function ChargeToggle({ label, value, onChange, currency }: Props) {
   const isEnabled = value.enabled;
+  const isAmount = value.mode === 'amount';
+  const currencySymbol = getCurrencySymbol(currency);
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          {/* Toggle switch */}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isEnabled}
-            onClick={() => onChange({ ...value, enabled: !isEnabled })}
-            className={cn(
-              'relative h-6 w-10 flex-shrink-0 cursor-pointer rounded-full p-1 transition-colors',
-              isEnabled ? 'bg-primary' : 'bg-surface-container-highest',
-            )}
+    <div>
+      <div className="flex min-h-12 items-center gap-2 sm:gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+          <Switch.Root
+            aria-label={label}
+            checked={isEnabled}
+            onCheckedChange={(enabled) => onChange({ ...value, enabled })}
+            className="relative h-6 w-10 flex-shrink-0 cursor-pointer rounded-full bg-surface-container-highest p-1 transition-colors focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none data-[state=checked]:bg-primary"
           >
-            <div
-              className={cn(
-                'h-4 w-4 rounded-full bg-on-primary shadow-sm transition-transform',
-                isEnabled ? 'translate-x-4' : 'translate-x-0',
-              )}
-            />
-          </button>
+            <Switch.Thumb className="block h-4 w-4 rounded-full bg-on-primary shadow-sm transition-transform data-[state=checked]:translate-x-4" />
+          </Switch.Root>
           <span
             className={cn(
-              'text-sm font-bold',
+              'min-w-0 flex-1 text-sm leading-tight font-semibold',
               isEnabled ? 'text-on-surface' : 'text-on-surface-variant',
             )}
           >
@@ -42,64 +47,52 @@ export function ChargeToggle({ label, value, onChange }: Props) {
           </span>
         </div>
 
-        {/* $/% mode toggle */}
-        <div
-          className={cn(
-            'flex items-center rounded-lg bg-surface-container-low p-1',
-            !isEnabled && 'opacity-50',
-          )}
-        >
-          <button
-            type="button"
-            onClick={() => isEnabled && onChange({ ...value, mode: 'amount' as ChargeMode })}
-            className={cn(
-              'rounded-md px-2 py-0.5 text-[10px] font-extrabold transition-all',
-              value.mode === 'amount'
-                ? 'bg-surface-container-lowest text-primary shadow-sm'
-                : 'text-on-surface-variant',
-            )}
-          >
-            $
-          </button>
-          <button
-            type="button"
-            onClick={() => isEnabled && onChange({ ...value, mode: 'percent' as ChargeMode })}
-            className={cn(
-              'rounded-md px-2 py-0.5 text-[10px] font-extrabold transition-all',
-              value.mode === 'percent'
-                ? 'bg-surface-container-lowest text-primary shadow-sm'
-                : 'text-on-surface-variant',
-            )}
-          >
-            %
-          </button>
-        </div>
+        {isEnabled && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex h-10 w-13 items-center gap-1 field px-2 sm:w-20 sm:px-3">
+              <FormattedNumberInput
+                aria-label={isAmount ? `${label} amount` : `${label} percent`}
+                value={isAmount ? value.amountInput : value.percentInput}
+                format={
+                  isAmount ? (input) => formatMoneyInput(input, currency) : formatPercentInput
+                }
+                onValueChange={(input) =>
+                  onChange(
+                    isAmount ? { ...value, amountInput: input } : { ...value, percentInput: input },
+                  )
+                }
+                placeholder={isAmount ? formatMoneyAmount(0, currency) : '0'}
+                className="w-full min-w-0 flex-1 border-none bg-transparent p-0 text-right text-sm font-semibold text-on-surface tabular-nums outline-none placeholder:text-outline"
+              />
+            </div>
+            <ToggleGroup.Root
+              type="single"
+              aria-label={`How ${label} is entered`}
+              value={value.mode}
+              onValueChange={(mode: ChargeMode | '') => mode && onChange({ ...value, mode })}
+              className="flex shrink-0 items-center rounded-xl bg-surface-container p-0.5 sm:p-1"
+            >
+              <ToggleGroup.Item
+                value="amount"
+                aria-label={`${label} as an amount`}
+                className={MODE_ITEM_CLASS}
+              >
+                {currencySymbol}
+              </ToggleGroup.Item>
+              <ToggleGroup.Item
+                value="percent"
+                aria-label={`${label} as a percent`}
+                className={MODE_ITEM_CLASS}
+              >
+                %
+              </ToggleGroup.Item>
+            </ToggleGroup.Root>
+          </div>
+        )}
       </div>
 
-      {isEnabled && (
-        <div className="relative">
-          <span className="absolute top-1/2 left-3 -translate-y-1/2 text-xs font-bold text-primary">
-            {value.mode === 'amount' ? '$' : '%'}
-          </span>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={value.mode === 'amount' ? value.amountInput : value.percentInput}
-            onChange={(e) =>
-              onChange(
-                value.mode === 'amount'
-                  ? { ...value, amountInput: e.target.value }
-                  : { ...value, percentInput: e.target.value },
-              )
-            }
-            placeholder={value.mode === 'amount' ? '0.00' : '0'}
-            className="w-full rounded-xl border-none bg-surface-container-low py-3 pr-3 pl-7 text-sm font-bold text-primary outline-none focus:ring-1 focus:ring-primary/20"
-          />
-        </div>
-      )}
-
       {value.detectedSource && (
-        <p className="text-[10px] text-on-surface-variant/70">
+        <p className="mt-1 pl-13 text-xs text-on-surface-variant">
           Detected via {value.detectedSource}
           {value.detectedConfidence !== null
             ? ` (${Math.round(value.detectedConfidence * 100)}% confidence)`

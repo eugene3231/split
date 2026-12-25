@@ -1,4 +1,5 @@
-export type AssignmentMode = 'single' | 'equal';
+import type { CurrencyCode } from '@shared/constants';
+
 export type ChargeMode = 'amount' | 'percent';
 
 export type Person = {
@@ -6,15 +7,11 @@ export type Person = {
   name: string;
 };
 
+/** Share weights for the people on an item. A person missing from `shares` is not on it. */
 export type ItemAssignment = {
-  mode: AssignmentMode;
-  personId: string;
-  personIds: string[];
-  weights?: Record<string, number>;
-  /** Share weight nobody has taken yet, on the same scale as `weights`. */
-  unassignedWeight?: number;
-  /** The person covering the whole item for everyone; locks it to them. */
-  treatedBy?: string;
+  shares: Record<string, number>;
+  /** Share weight nobody has taken yet, on the same scale as `shares`. */
+  unassignedShare: number;
 };
 
 export type EditableItem = {
@@ -53,36 +50,36 @@ export type OcrResponse = {
   warnings: string[];
 };
 
-export type SplitResult = {
-  lineItemsByPerson: Record<string, PersonReceiptLineItem[]>;
-  involvedCountByPerson: Record<string, number>;
-  subtotalByPersonCents: Record<string, number>;
-  discountByPersonCents: Record<string, number>;
-  serviceByPersonCents: Record<string, number>;
-  gstByPersonCents: Record<string, number>;
-  tipByPersonCents: Record<string, number>;
-  totalByPersonCents: Record<string, number>;
-  subtotalCents: number;
-  discountCents: number;
-  serviceChargeCents: number;
-  gstCents: number;
-  tipCents: number;
-  grandTotalCents: number;
-  unassignedItemCount: number;
-};
+export const CHARGE_KINDS = ['discount', 'service', 'gst', 'rounding', 'tip'] as const;
 
-export type PersonReceiptLineItem = {
+/** What changes a subtotal into a total, in the order it is applied. The tip comes after the printed total. */
+export type ChargeKind = (typeof CHARGE_KINDS)[number];
+
+/** What a receipt, or one person's part of it, comes to. */
+export interface Amounts {
+  subtotalCents: number;
+  /** The discount comes off the subtotal; the other charges are added to it. */
+  chargeCents: Record<ChargeKind, number>;
+  totalCents: number;
+}
+
+export interface SplitLine {
   itemId: string;
   name: string;
-  grossAmountCents: number;
-  discountPercent: number;
-  discountAmountCents: number;
-  netAmountCents: number;
-  assignedAmountCents: number;
-  splitCount: number;
-  involved: boolean;
-  treatedBy?: string;
-};
+  /** The person's share of the item after its own discount. Null when they had none of it. */
+  amountCents: number | null;
+}
+
+export interface PersonSplit extends Amounts {
+  /** Every item on the receipt that somebody has, in receipt order. */
+  lines: SplitLine[];
+}
+
+export interface SplitResult {
+  /** The sum of everyone's amounts. */
+  totals: Amounts;
+  byPerson: Record<string, PersonSplit>;
+}
 
 export type Receipt = {
   id: string;
@@ -91,10 +88,18 @@ export type Receipt = {
   discount: ChargeState;
   serviceCharge: ChargeState;
   gst: ChargeState;
-  /** Added after GST and never taxed, so it stays off the printed receipt total. */
+  /** Added on top of the printed total, as a percent of the subtotal before tax. */
   tip: ChargeState;
   receiptTotalInput: string;
+  /** A fixed amount the store added to reach its printed total, split evenly and never taxed. */
+  roundingInput: string;
   receiptFile?: File | null;
-  currency: string;
+  currency: CurrencyCode;
   exchangeRateOverride: number | null;
 };
+
+/** A receipt with its split, so the two never have to be matched up by position. */
+export interface ReceiptSplit {
+  receipt: Receipt;
+  split: SplitResult;
+}

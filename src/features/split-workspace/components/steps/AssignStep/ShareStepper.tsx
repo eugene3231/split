@@ -9,7 +9,7 @@ interface Props {
 /** Fixed width so the steppers and prices line up down the list, whatever the label. */
 export function ShareStepper({ share, onStep, testId }: Props) {
   return (
-    <span className="flex w-23 shrink-0 items-center rounded-full border border-outline-variant">
+    <span className="flex h-8 w-22 shrink-0 items-center rounded-full bg-surface-container-low px-0.5 pointer-coarse:h-10 pointer-coarse:w-29">
       <StepButton
         icon="remove"
         label="Take a smaller share"
@@ -17,7 +17,11 @@ export function ShareStepper({ share, onStep, testId }: Props) {
         onClick={() => onStep('decrease')}
         testId={`${testId}-decrease`}
       />
-      <span data-testid={testId} className="flex-1 text-center text-sm font-bold tabular-nums">
+      <span
+        data-testid={testId}
+        className="flex-1 px-1 text-center text-sm font-semibold tabular-nums"
+      >
+        <span className="sr-only">Your share: </span>
         {share.label}
       </span>
       <StepButton
@@ -47,9 +51,9 @@ function StepButton({ icon, label, disabled, onClick, testId }: StepButtonProps)
       data-testid={testId}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-8 w-7 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:text-on-surface disabled:opacity-30"
+      className="flex h-8 w-7 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:text-on-surface disabled:opacity-30 pointer-coarse:h-10 pointer-coarse:w-10"
     >
-      <span className="material-symbols-outlined text-lg">{icon}</span>
+      <span className="material-symbols-outlined text-base">{icon}</span>
     </button>
   );
 }
