@@ -3,13 +3,14 @@ import type { RegisterSWOptions } from 'vite-plugin-pwa/types';
 import { holdAppUpdate } from '@shared/logic/appUpdateHold';
 import { registerServiceWorker } from './serviceWorker';
 
-const updateServiceWorker = vi.fn<(reloadPage?: boolean) => Promise<void>>();
+const letUpdateIn = vi.fn<(reloadPage?: boolean) => Promise<void>>();
+const reload = vi.fn();
 let options: RegisterSWOptions = {};
 
 vi.mock('virtual:pwa-register', () => ({
   registerSW: (registerOptions: RegisterSWOptions) => {
     options = registerOptions;
-    return updateServiceWorker;
+    return letUpdateIn;
   },
 }));
 
@@ -18,26 +19,35 @@ function setVisibility(state: DocumentVisibilityState) {
   document.dispatchEvent(new Event('visibilitychange'));
 }
 
+function registered(registration: { waiting?: object; update?: () => Promise<void> }) {
+  const update = () => Promise.resolve();
+  options.onRegisteredSW?.('/sw.js', {
+    update,
+    ...registration,
+  } as unknown as ServiceWorkerRegistration);
+}
+
 describe('registerServiceWorker', () => {
   beforeEach(() => {
     setVisibility('visible');
-    registerServiceWorker();
+    registerServiceWorker(reload);
   });
 
   afterEach(() => {
-    updateServiceWorker.mockReset();
+    letUpdateIn.mockReset();
+    reload.mockReset();
   });
 
   it('waits for the app to be hidden before reloading into a new version', () => {
     options.onNeedRefresh?.();
-    expect(updateServiceWorker).not.toHaveBeenCalled();
+    expect(letUpdateIn).not.toHaveBeenCalled();
 
     setVisibility('hidden');
-    expect(updateServiceWorker).toHaveBeenCalledExactlyOnceWith(true);
+    expect(letUpdateIn).toHaveBeenCalledOnce();
 
     setVisibility('visible');
     setVisibility('hidden');
-    expect(updateServiceWorker).toHaveBeenCalledOnce();
+    expect(letUpdateIn).toHaveBeenCalledOnce();
   });
 
   it('waits while a form is open, so what is typed there is not lost to the reload', () => {
@@ -45,27 +55,53 @@ describe('registerServiceWorker', () => {
     options.onNeedRefresh?.();
 
     setVisibility('hidden');
-    expect(updateServiceWorker).not.toHaveBeenCalled();
+    expect(letUpdateIn).not.toHaveBeenCalled();
 
     release();
     setVisibility('visible');
     setVisibility('hidden');
-    expect(updateServiceWorker).toHaveBeenCalledExactlyOnceWith(true);
+    expect(letUpdateIn).toHaveBeenCalledOnce();
   });
 
   it('reloads into a new version at once when the app is already hidden', () => {
     setVisibility('hidden');
     options.onNeedRefresh?.();
-    expect(updateServiceWorker).toHaveBeenCalledExactlyOnceWith(true);
+    expect(letUpdateIn).toHaveBeenCalledOnce();
   });
 
   it('checks for a new version each time the app comes back into view', () => {
     const registration = { update: vi.fn(() => Promise.resolve()) };
-    options.onRegisteredSW?.('/sw.js', registration as unknown as ServiceWorkerRegistration);
+    registered(registration);
 
     setVisibility('hidden');
     expect(registration.update).not.toHaveBeenCalled();
     setVisibility('visible');
     expect(registration.update).toHaveBeenCalledOnce();
+  });
+
+  it('goes straight to a version that was already waiting when the app opened', () => {
+    const release = holdAppUpdate();
+    options.onNeedRefresh?.();
+    registered({ waiting: {} });
+    expect(letUpdateIn).toHaveBeenCalledOnce();
+
+    options.onNeedReload?.();
+    expect(reload).toHaveBeenCalledOnce();
+    release();
+  });
+
+  it('keeps unsaved work on screen when another tab lets the update in', () => {
+    const release = holdAppUpdate();
+    registered({});
+    options.onNeedRefresh?.();
+    options.onNeedReload?.();
+    setVisibility('hidden');
+    expect(reload).not.toHaveBeenCalled();
+
+    release();
+    setVisibility('visible');
+    expect(reload).not.toHaveBeenCalled();
+    setVisibility('hidden');
+    expect(reload).toHaveBeenCalledOnce();
   });
 });

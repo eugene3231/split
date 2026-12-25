@@ -4,20 +4,12 @@ import {
   tabProfile,
 } from '@features/group-ledger/backend/fakeBackend';
 import { createLocalStorageServer } from '@features/group-ledger/backend/fakeServer';
+import { supabaseConfig } from '@features/group-ledger/config';
 import type { LedgerBackend, Result } from '@features/group-ledger/backend/port';
 
-interface BackendEnv {
-  VITE_SUPABASE_URL?: string;
-  VITE_SUPABASE_ANON_KEY?: string;
-}
+type BackendEnv = Parameters<typeof supabaseConfig>[0];
 
-export function supabaseConfig(env: BackendEnv = import.meta.env) {
-  const url = env.VITE_SUPABASE_URL;
-  const anonKey = env.VITE_SUPABASE_ANON_KEY;
-  return url && anonKey ? { url, anonKey } : null;
-}
-
-export function deviceProfile(env: BackendEnv = import.meta.env): string {
+export function deviceProfile(env?: BackendEnv): string {
   return supabaseConfig(env) === null ? tabProfile() : 'main';
 }
 
@@ -61,7 +53,7 @@ export function lazyBackend(load: () => Promise<LedgerBackend>): LedgerBackend {
   };
 }
 
-export function createBackend(env: BackendEnv = import.meta.env): LedgerBackend {
+export function createBackend(env?: BackendEnv): LedgerBackend {
   const config = supabaseConfig(env);
   if (config === null) {
     return createFakeBackend({

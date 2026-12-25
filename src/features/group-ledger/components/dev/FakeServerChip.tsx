@@ -4,7 +4,7 @@ import {
   setFakeOffline,
   tabProfile,
 } from '@features/group-ledger/backend/fakeBackend';
-import { supabaseConfig } from '@features/group-ledger/backend/createBackend';
+import { supabaseConfig } from '@features/group-ledger/config';
 import { cn } from '@shared/utils/cn';
 
 /** The fake server's phone name and online switch, shown only while no Supabase project is set. */

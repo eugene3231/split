@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FAKE_EMAIL_CODE } from '@features/group-ledger/backend/fakeBackend';
-import { supabaseConfig } from '@features/group-ledger/backend/createBackend';
+import { supabaseConfig } from '@features/group-ledger/config';
 import type { BackendFailure } from '@features/group-ledger/backend/port';
 import { useAccount } from '@features/group-ledger/hooks/useAccount';
 import { Button } from '@features/group-ledger/components/ui/Button';

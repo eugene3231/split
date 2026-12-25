@@ -16,6 +16,7 @@ vi.mock('@features/split-workspace/summary/breakdown/personBreakdownImage', () =
 
 import { ReceiptSplitterPage } from '@pages/ReceiptSplitterPage';
 import { NOBODY, equalShares, makeAssignment } from '@features/split-workspace/logic/assignment';
+import { appUpdateHeld } from '@shared/logic/appUpdateHold';
 import { reloadWorkspace } from '../tests/integration/testHelpers';
 
 // ---------------------------------------------------------------------------
@@ -1242,4 +1243,26 @@ it('completes a person removal when navigating away before the exit finishes', (
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+describe('app updates', () => {
+  it('waits on the receipt step and while a photo is loaded, which a reload would lose', () => {
+    seedDraft({});
+    render(<ReceiptSplitterPage />);
+    const onPeople = appUpdateHeld();
+    fireEvent.click(screen.getByTestId('wizard-continue-btn'));
+    const onReceipt = appUpdateHeld();
+    fireEvent.click(screen.getByTestId('wizard-continue-btn'));
+    const onItems = appUpdateHeld();
+    act(() =>
+      quickSplitStore.getState().patchReceipt('r1', { receiptFile: new File(['x'], 'r.jpg') }),
+    );
+
+    expect({ onPeople, onReceipt, onItems }).toEqual({
+      onPeople: false,
+      onReceipt: true,
+      onItems: false,
+    });
+    expect(appUpdateHeld()).toBe(true);
+  });
 });

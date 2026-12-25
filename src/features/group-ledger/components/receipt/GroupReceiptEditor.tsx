@@ -16,6 +16,7 @@ import { actionBarButtonClass } from '@features/group-ledger/components/ui/class
 import { Icon } from '@features/group-ledger/components/ui/IconButton';
 import { PillSelect } from '@features/group-ledger/components/ui/PillSelect';
 import { ReceiptEditor, useCurrencyStore, type SavedReceipt } from '@features/split-workspace';
+import { useHoldAppUpdate } from '@shared/hooks/useHoldAppUpdate';
 import { navigate } from '@shared/routing';
 import { discardGroupReceiptDraft, receiptDraftBase } from './receiptDraftBase';
 
@@ -29,6 +30,8 @@ interface GroupReceiptEditorProps {
 
 export function GroupReceiptEditor({ group, editing }: GroupReceiptEditorProps) {
   const { ledger } = group;
+  // Who paid is kept only in this component.
+  useHoldAppUpdate();
   // Fixed when the editor opens, as its people are: a member archived on another phone meanwhile
   // stays in the split rather than dropping out of it at save, leaving the others their share.
   const [members] = useState(() => {

@@ -1,12 +1,23 @@
 import { registerSW } from 'virtual:pwa-register';
 import { appUpdateHeld } from '@shared/logic/appUpdateHold';
 
-export function registerServiceWorker(): void {
-  const updateServiceWorker = registerSW({
+export function registerServiceWorker(reload = () => window.location.reload()): void {
+  let openedOnOldVersion = false;
+  const letUpdateIn = registerSW({
     onNeedRefresh() {
-      whenHiddenAndFree(() => void updateServiceWorker(true));
+      whenHiddenAndFree(() => void letUpdateIn());
+    },
+    // Runs in every open tab once one of them lets the update in, a tab with unsaved work included.
+    onNeedReload() {
+      if (openedOnOldVersion) reload();
+      else whenHiddenAndFree(reload);
     },
     onRegisteredSW(_url, registration) {
+      // A reload alone never lets a waiting version in. Nothing is unsaved yet this early.
+      if (registration?.waiting) {
+        openedOnOldVersion = true;
+        void letUpdateIn();
+      }
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') void registration?.update();
       });

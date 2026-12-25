@@ -1,4 +1,3 @@
-import { useHoldAppUpdate } from '@shared/hooks/useHoldAppUpdate';
 import { useState } from 'react';
 import type { OpId, TransferEntry } from '@features/group-ledger/domain/types';
 import type { MyGroup } from '@features/group-ledger/hooks/useGroup';
@@ -11,6 +10,7 @@ import { actionBarButtonClass } from '@features/group-ledger/components/ui/class
 import { Icon, IconButton } from '@features/group-ledger/components/ui/IconButton';
 import { MemberAvatar } from '@features/group-ledger/components/ui/MemberAvatar';
 import { ScreenHeader, ScreenTitle } from '@features/group-ledger/components/ui/ScreenHeader';
+import { useHoldAppUpdate } from '@shared/hooks/useHoldAppUpdate';
 import { parseCurrencyToCents } from '@shared/logic/core/money';
 import { amountInput } from '@features/group-ledger/logic/expenseForm';
 import { navigate } from '@shared/routing';

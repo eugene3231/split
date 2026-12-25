@@ -47,8 +47,6 @@ export function WizardLayout({
   children,
   footer,
 }: WizardLayoutProps) {
-  // A picked receipt photo and a scan on its way live only in memory, so a reload loses them.
-  useHoldAppUpdate();
   useTapOrigin();
   const { people, receipts } = useReceiptStore(
     useShallow((state) => ({ people: state.people, receipts: state.receipts })),
@@ -56,6 +54,8 @@ export function WizardLayout({
   const activeReceipt = useReceiptStore(selectActiveReceipt);
   const { totals } = useSplits();
   const { steps, activeStep, activePersonId, assignMode, leftoversToSplit } = wizard;
+  // A photo lives only in memory, and taking one hides the page. The rest of the draft is stored.
+  useHoldAppUpdate(activeStep === 'receipt' || receipts.some((receipt) => receipt.receiptFile));
 
   const activePersonIndex = people.findIndex((person) => person.id === activePersonId);
   const activePerson = activePersonIndex < 0 ? undefined : people[activePersonIndex];

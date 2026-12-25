@@ -29,7 +29,7 @@ import { quickSplitStore } from '@features/split-workspace/stores/receiptStore';
 import { savePersistedDraft } from '@features/split-workspace/logic/draftStorage';
 import { appUpdateHeld } from '@shared/logic/appUpdateHold';
 import { navigate } from '@shared/routing';
-import App from '../App';
+import GroupsApp from '../GroupsApp';
 import { makeItem, makeReceipt } from '../tests/integration/testHelpers';
 
 function go(path: string) {
@@ -86,7 +86,7 @@ afterEach(() => {
 
 describe('home', () => {
   it('sells groups when there are none, and makes one that lands with its invite open', async () => {
-    render(<App />);
+    render(<GroupsApp />);
     expect(screen.getByText('Keep a running tab with friends.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Start' })).toBeInTheDocument();
 
@@ -118,7 +118,7 @@ describe('home', () => {
   });
 
   it('splits friend names typed but not yet entered on commas when the group is made', async () => {
-    render(<App />);
+    render(<GroupsApp />);
     click('New group');
     type('Group name', 'Lunch');
     type('Your name', 'Ana');
@@ -136,7 +136,7 @@ describe('home', () => {
 
   it('offers to continue a quick split that has work in it', () => {
     quickSplitStore.getState().addPeople(['Alice']);
-    render(<App />);
+    render(<GroupsApp />);
 
     fireEvent.click(screen.getByRole('link', { name: 'Continue' }));
 
@@ -144,7 +144,7 @@ describe('home', () => {
   });
 
   it('keeps the groups with an email and a code, then signs out', async () => {
-    render(<App />);
+    render(<GroupsApp />);
     click('Keep your groups');
     type('Email', 'ana@example.com');
     click('Send me a code');
@@ -173,7 +173,7 @@ describe('home', () => {
     const groupId = makeGroup(['Ben']);
     const ana = ledgerOf(groupId).members.find((member) => member.name === 'Ana')?.id;
     await act(() => groupSyncFor(groupId)?.syncNow());
-    render(<App />);
+    render(<GroupsApp />);
 
     click('Keep your groups');
     type('Email', 'ana@example.com');
@@ -212,7 +212,7 @@ describe('home', () => {
         change: { kind: 'member.claimed', memberId: ben },
       },
     ]);
-    render(<App />);
+    render(<GroupsApp />);
 
     click('Keep your groups');
     type('Email', 'ana@example.com');
@@ -230,7 +230,7 @@ describe('home', () => {
 describe('a group', () => {
   it('adds an expense, shows who owes what, then edits, deletes and undoes it', async () => {
     const groupId = makeGroup();
-    render(<App />);
+    render(<GroupsApp />);
     go(`/g/${groupId}/new`);
 
     expect(screen.getByRole('button', { name: /^Add/ })).toBeDisabled();
@@ -261,7 +261,7 @@ describe('a group', () => {
 
   it('splits by typed amounts and by several payers, saying what is left', async () => {
     const groupId = makeGroup(['Ben']);
-    render(<App />);
+    render(<GroupsApp />);
     go(`/g/${groupId}/new`);
     type('Amount', '50');
     type('What was it for?', 'Groceries');
@@ -291,7 +291,7 @@ describe('a group', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const groupId = makeGroup();
-    render(<App />);
+    render(<GroupsApp />);
     await addQuickExpense(groupId, '90', 'Dinner');
 
     fireEvent.click(screen.getByRole('link', { name: 'Settle up' }));
@@ -318,7 +318,7 @@ describe('a group', () => {
 
   it('opens a payment marked paid to change its amount or delete it', async () => {
     const groupId = makeGroup(['Ben']);
-    render(<App />);
+    render(<GroupsApp />);
     await addQuickExpense(groupId, '20', 'Lunch');
     go(`/g/${groupId}/settle`);
     click('Mark paid');
@@ -337,7 +337,7 @@ describe('a group', () => {
 
   it('shows a PayNow code for someone with a number in an SGD group', async () => {
     const groupId = makeGroup(['Ben']);
-    render(<App />);
+    render(<GroupsApp />);
     await addQuickExpense(groupId, '20', 'Lunch');
 
     click('People');
@@ -356,7 +356,7 @@ describe('a group', () => {
 
   it('adds a friend, offers to merge a likely duplicate, and archives', async () => {
     const groupId = makeGroup(['Ben']);
-    render(<App />);
+    render(<GroupsApp />);
     go(`/g/${groupId}`);
 
     click('People');
@@ -374,7 +374,7 @@ describe('a group', () => {
 
   it('lists activity with undo, and offers the version a conflict replaced', async () => {
     const groupId = makeGroup(['Ben']);
-    render(<App />);
+    render(<GroupsApp />);
     await addQuickExpense(groupId, '20', 'Lunch');
     const [posted] = ledgerOf(groupId).entries;
     const lunch = posted.entry;
@@ -439,7 +439,7 @@ describe('a group', () => {
     const groupId = makeGroup(['Ben']);
     const [, ben] = ledgerOf(groupId).members.map((member) => member.id);
     const entry = postSharedReceipt(groupId, '30.00', 'Dinner');
-    render(<App />);
+    render(<GroupsApp />);
     go(`/g/${groupId}/e/${entry.id}`);
 
     toSaveStep();
@@ -463,7 +463,7 @@ describe('a group', () => {
     const entry = postSharedReceipt(groupId, '10.01', 'Snacks');
     groupSyncFor(groupId)?.submit({ kind: 'member.merged', from: first, into: second });
     const before = ledgerOf(groupId).entries[0].entry;
-    render(<App />);
+    render(<GroupsApp />);
     go(`/g/${groupId}/e/${entry.id}`);
 
     toSaveStep();
@@ -500,7 +500,7 @@ describe('a group', () => {
     groupSyncFor(groupId)?.submit({ kind: 'entry.put', entry: snack, base: null });
     groupSyncFor(groupId)?.submit({ kind: 'member.merged', from: first, into: second });
     const before = ledgerOf(groupId).entries[0].effect[third] ?? 0;
-    render(<App />);
+    render(<GroupsApp />);
     go(`/g/${groupId}/e/${snack.id}`);
 
     type('What was it for?', 'Onigiri and tea');
@@ -537,7 +537,7 @@ describe('a group', () => {
     engine?.submit({ kind: 'entry.put', entry: { ...snack, title: 'Rice balls' }, base: put });
     engine?.submit({ kind: 'member.merged', from: first, into: second });
     const before = ledgerOf(groupId).entries[0].effect[third] ?? 0;
-    render(<App />);
+    render(<GroupsApp />);
     go(`/g/${groupId}/activity`);
 
     click('Restore the other version');
@@ -566,7 +566,7 @@ describe('a group', () => {
       payerMobile: '',
       savedAt: '2026-11-20T00:00:00.000Z',
     });
-    render(<App />);
+    render(<GroupsApp />);
     go(`/g/${groupId}/receipt`);
 
     act(() => {
@@ -614,7 +614,7 @@ describe('a group', () => {
     );
     if (!entry) throw new Error('receipt did not post');
     groupSyncFor(groupId)?.submit({ kind: 'entry.put', entry, base: null });
-    render(<App />);
+    render(<GroupsApp />);
     go(`/g/${groupId}/e/${entry.id}`);
 
     while (!screen.queryByTestId('save-receipt-to-group')) {
@@ -657,7 +657,7 @@ describe('a group', () => {
     engine?.submit({ kind: 'entry.put', entry: dinner, base: null });
     engine?.submit({ kind: 'entry.put', entry: snacks, base: null });
     engine?.submit({ kind: 'member.merged', from: benny, into: ben });
-    render(<App />);
+    render(<GroupsApp />);
 
     go(`/g/${groupId}/e/${dinner.id}`);
     expect(
@@ -683,7 +683,7 @@ describe('a group', () => {
 
   it('keeps what is typed when someone else changes the entry meanwhile', async () => {
     const groupId = makeGroup(['Ben']);
-    render(<App />);
+    render(<GroupsApp />);
     await addQuickExpense(groupId, '20', 'Lunch');
     const [posted] = ledgerOf(groupId).entries;
     if (posted.entry.kind !== 'expense') throw new Error('expected an expense');
@@ -704,7 +704,7 @@ describe('a group', () => {
 
   it('keeps the editor and what is typed when someone else deletes the entry meanwhile', async () => {
     const groupId = makeGroup(['Ben']);
-    render(<App />);
+    render(<GroupsApp />);
     await addQuickExpense(groupId, '20', 'Lunch');
     const [posted] = ledgerOf(groupId).entries;
     fireEvent.click(screen.getByRole('link', { name: /Lunch/ }));
@@ -721,24 +721,21 @@ describe('a group', () => {
     expect(screen.getByLabelText('What was it for?')).toHaveValue('Team lunch');
   });
 
-  it('holds an app update while a receipt wizard is open, since a picked photo or a scan lives only in memory', () => {
+  it('holds an app update at every step of a group receipt, where who paid lives only in memory', () => {
     const groupId = makeGroup(['Ben']);
-    render(<App />);
+    render(<GroupsApp />);
 
-    go('/split');
-    const quickSplit = appUpdateHeld();
     go(`/g/${groupId}/receipt`);
-    const groupReceipt = appUpdateHeld();
-    go('/');
+    const editing = appUpdateHeld();
+    go(`/g/${groupId}`);
 
-    expect(quickSplit).toBe(true);
-    expect(groupReceipt).toBe(true);
+    expect(editing).toBe(true);
     expect(appUpdateHeld()).toBe(false);
   });
 
   it('cancels a new receipt back to the group', () => {
     const groupId = makeGroup(['Ben']);
-    render(<App />);
+    render(<GroupsApp />);
     go(`/g/${groupId}/receipt`);
 
     fireEvent.click(screen.getByTestId('receipt-editor-cancel-btn'));
@@ -748,7 +745,7 @@ describe('a group', () => {
 
   it('says so when an entry or the group itself is not there', async () => {
     const groupId = makeGroup(['Ben']);
-    render(<App />);
+    render(<GroupsApp />);
 
     go(`/g/${groupId}/e/nothing`);
     expect(await screen.findByRole('heading', { name: 'This entry is gone' })).toBeInTheDocument();
@@ -776,7 +773,7 @@ describe('a group', () => {
     );
     if (!lunch) throw new Error('lunch did not post');
     setFakeOffline(true);
-    render(<App />);
+    render(<GroupsApp />);
     go(`/g/${groupId}/e/${lunch.id}`);
     expect(screen.queryByRole('heading', { name: 'This entry is gone' })).not.toBeInTheDocument();
 
@@ -788,7 +785,7 @@ describe('a group', () => {
   it('keeps working offline and says what is waiting', async () => {
     setFakeOffline(true);
     const groupId = makeGroup(['Ben']);
-    render(<App />);
+    render(<GroupsApp />);
     await addQuickExpense(groupId, '20', 'Lunch');
 
     expect(await screen.findByText(/Saved on this phone · \d+ waiting/)).toBeInTheDocument();
@@ -823,7 +820,7 @@ describe('joining by link', () => {
 
   it('joins, asks who you are with taken names marked, and remembers the answer', async () => {
     const group = await groupFromAnotherPhone();
-    render(<App />);
+    render(<GroupsApp />);
     go(`/join#${group.inviteCode}`);
 
     expect(
@@ -841,7 +838,7 @@ describe('joining by link', () => {
   });
 
   it('says a link that opens nothing is bad, and waits for a signal to join', async () => {
-    render(<App />);
+    render(<GroupsApp />);
     go(`/join#${newInviteCode()}`);
     expect(
       await screen.findByRole('heading', { name: "This link doesn't open a group" }),
@@ -864,7 +861,7 @@ describe('joining by link', () => {
     setFakeOffline(true);
     const group = { groupId: newGroupId(), inviteCode: newInviteCode() };
     useJoinedGroupsStore.getState().add({ ...group, createdHere: false, name: '' });
-    render(<App />);
+    render(<GroupsApp />);
     go(`/g/${group.groupId}`);
 
     return waitFor(() =>

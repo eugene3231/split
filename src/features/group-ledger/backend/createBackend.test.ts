@@ -4,7 +4,6 @@ import {
   createBackend,
   deviceProfile,
   lazyBackend,
-  supabaseConfig,
 } from '@features/group-ledger/backend/createBackend';
 import { createFakeBackend } from '@features/group-ledger/backend/fakeBackend';
 import { createMemoryServer } from '@features/group-ledger/backend/fakeServer';
@@ -22,13 +21,6 @@ beforeEach(() => {
 });
 
 describe('choosing a backend', () => {
-  it('uses Supabase only when both env vars are set', () => {
-    expect(supabaseConfig(supabaseEnv)).toEqual({ url: 'https://x.supabase.co', anonKey: 'key' });
-    expect(supabaseConfig({ VITE_SUPABASE_URL: 'https://x.supabase.co' })).toBeNull();
-    expect(supabaseConfig({ VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' })).toBeNull();
-    expect(supabaseConfig({})).toBeNull();
-  });
-
   it('treats the browser as one phone on Supabase and each tab as a phone on the fake', () => {
     const tab = deviceProfile({});
 
