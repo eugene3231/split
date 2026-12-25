@@ -1,157 +1,146 @@
-import { useMemo } from 'react';
+import type { CSSProperties } from 'react';
 import { useShallow } from 'zustand/shallow';
-import {
-  applyAssignmentCommand,
-  resolveAssignmentInteraction,
-} from '@features/split-workspace/logic/assignmentInteraction';
+import { applyAssignmentCommand } from '@features/split-workspace/logic/assignmentInteraction';
 import type { AssignmentCommand } from '@features/split-workspace/logic/assignmentInteraction';
-import type { ItemsSubPhase } from '@features/split-workspace/types';
-import { ReceiptTabs } from '@features/split-workspace/components/shared/ReceiptTabs';
-import { ReceiptNameField } from '@features/split-workspace/components/shared/ReceiptNameField';
+import {
+  resolveClaimView,
+  resolveItemClaimView,
+  type ClaimView,
+  type ItemClaimView,
+} from '@features/split-workspace/logic/claim';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
-import { BASE_CURRENCY } from '@shared/constants';
-import { AssignPhase } from './AssignPhase';
-import { ReviewPhase } from './ReviewPhase';
+import { useSplits } from '@features/split-workspace/hooks/useSplits';
+import { centsByPerson } from '@features/split-workspace/logic/split/amounts';
+import { useSlideDirection } from '@features/split-workspace/hooks/useSlideDirection';
+import type { AssignMode } from '@features/split-workspace/types';
+import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
+import { SlideIn } from '@features/split-workspace/components/shared/SlideIn';
+import { SegmentedToggle } from '@features/split-workspace/components/shared/SegmentedToggle';
+import { personColor } from '@shared/utils/personColors';
+import { ClaimPeopleRail } from './ClaimPeopleRail';
+import { ItemClaimList } from './ItemClaimList';
+import { PersonClaimList } from './PersonClaimList';
 
-type Props = {
-  itemsSubPhase: ItemsSubPhase;
-  activeItemIndex: number;
-  onActiveItemIndexChange: (index: number) => void;
-  onItemsSubPhaseChange: (phase: ItemsSubPhase) => void;
-};
+const MODE_OPTIONS = [
+  { value: 'person', label: 'By person' },
+  { value: 'item', label: 'By item' },
+] as const;
 
-export function AssignStep({
-  itemsSubPhase,
-  activeItemIndex,
-  onActiveItemIndexChange,
-  onItemsSubPhaseChange,
-}: Props) {
-  const {
+function slidePosition(view: ClaimView | ItemClaimView): number {
+  if (view.mode === 'item') return view.people.length;
+  return view.people.findIndex((person) => person.isActive);
+}
+
+interface Props {
+  mode: AssignMode;
+  onModeChange: (mode: AssignMode) => void;
+  activePersonId: string;
+  onSelectPerson: (personId: string) => void;
+}
+
+export function AssignStep({ mode, onModeChange, activePersonId, onSelectPerson }: Props) {
+  const { receipts, people, updateItem } = useReceiptStore(
+    useShallow((state) => ({
+      receipts: state.receipts,
+      people: state.people,
+      updateItem: state.updateItem,
+    })),
+  );
+  const { totals } = useSplits();
+
+  const args = {
     receipts,
-    activeReceiptId,
-    items,
     people,
-    setActiveReceiptId,
-    renameReceipt,
-    updateItem,
-    splitUnassignedItemsEquallyForActiveReceipt,
-  } = useReceiptStore(
-    useShallow((state) => {
-      const activeReceipt =
-        state.receipts.find((receipt) => receipt.id === state.activeReceiptId) ?? state.receipts[0];
-      return {
-        receipts: state.receipts,
-        activeReceiptId: state.activeReceiptId,
-        items: activeReceipt?.items ?? [],
-        people: state.people,
-        setActiveReceiptId: state.setActiveReceiptId,
-        renameReceipt: state.renameReceipt,
-        updateItem: state.updateItem,
-        splitUnassignedItemsEquallyForActiveReceipt:
-          state.splitUnassignedItemsEquallyForActiveReceipt,
-      };
-    }),
-  );
-  const activeReceipt = receipts.find((r) => r.id === activeReceiptId);
-  const activeCurrency = activeReceipt?.currency ?? BASE_CURRENCY;
-  const interaction = useMemo(
-    () =>
-      resolveAssignmentInteraction({
-        items,
-        receipts,
-        people,
-        phase: itemsSubPhase,
-        activeItemIndex,
-        currency: activeCurrency,
-      }),
-    [activeCurrency, activeItemIndex, items, itemsSubPhase, people, receipts],
-  );
-
-  const applyCommand = (command: AssignmentCommand) => {
-    const result = applyAssignmentCommand({
-      command,
-      item: items[activeItemIndex] ?? null,
-      people,
-    });
-
-    if (result.type === 'item-updated') {
-      updateItem(result.itemId, () => result.item);
-    }
+    totalByPersonCents: centsByPerson(totals.split, 'total'),
+    totalsCurrency: totals.currency,
   };
+  const view =
+    mode === 'item' ? resolveItemClaimView(args) : resolveClaimView({ ...args, activePersonId });
+  const direction = useSlideDirection(slidePosition(view));
+
+  const applyCommand = (receiptId: string, itemId: string, command: AssignmentCommand) =>
+    updateItem(receiptId, itemId, (item) => applyAssignmentCommand(item, command));
+
+  const content =
+    view.mode === 'item'
+      ? {
+          key: 'item',
+          title: 'Who had each item?',
+          description: 'Tap an item, then everyone who had it.',
+          list: (
+            <ItemClaimList
+              sections={view.sections.filter((section) => section.items.length > 0)}
+              onCommand={applyCommand}
+            />
+          ),
+        }
+      : view.activePerson && {
+          key: view.activePerson.id,
+          title: `What did ${view.activePerson.shortName} have?`,
+          description: 'Tap every item they had, even shared ones.',
+          list: (
+            <PersonClaimList
+              sections={view.sections.filter((section) => section.items.length > 0)}
+              activePerson={view.activePerson}
+              people={view.people}
+              direction={direction}
+              onCommand={applyCommand}
+            />
+          ),
+        };
+  if (!content) {
+    return null;
+  }
 
   return (
-    <div>
-      {/* Header — desktop */}
-      <div className="mb-6 hidden md:block">
-        <h1 className="font-headline mb-2 text-4xl font-extrabold tracking-tight text-on-surface md:text-5xl">
-          Assign Items
-        </h1>
-        <p className="text-lg text-on-surface-variant">
-          Assign each item to the people who ordered it.
-        </p>
-      </div>
+    <>
+      {/* The header spans the page, so the People panel starts level with the first receipt. */}
+      <header className="mb-5 md:mb-8">
+        <SegmentedToggle
+          label="Assign items"
+          options={MODE_OPTIONS}
+          value={mode}
+          onValueChange={onModeChange}
+          className="mb-4 md:mb-6"
+        />
+        <ClaimPeopleRail
+          people={view.people}
+          onSelect={onSelectPerson}
+          layout="row"
+          currency={view.totalsCurrency}
+          className="-mx-6 fade-more-right overflow-x-auto px-6 py-1 md:-mx-8 md:px-8 xl:hidden"
+        />
+        <SlideIn key={content.key} direction={direction} className="mt-5 xl:mt-0">
+          <StepHeader title={content.title} description={content.description} />
+        </SlideIn>
+      </header>
 
-      {/* Header — mobile */}
-      <div className="mb-4 md:hidden">
-        <h1 className="font-headline text-xl font-extrabold tracking-tight text-on-surface">
-          Assign Items
-        </h1>
-        <p className="mt-0.5 text-xs text-on-surface-variant">
-          Assign each item to the people who ordered it.
-        </p>
-      </div>
+      <div className="xl:grid xl:grid-cols-12 xl:gap-8">
+        {/* Ticks and tints on the receipts take the active person's colour. */}
+        <SlideIn
+          key={view.mode}
+          direction={direction}
+          className="min-w-0 space-y-7 pb-2 xl:col-span-8"
+          style={
+            view.mode === 'person' && view.activePerson
+              ? ({ '--color-primary': personColor(view.activePerson.colorIndex) } as CSSProperties)
+              : undefined
+          }
+        >
+          {content.list}
+        </SlideIn>
 
-      <ReceiptTabs
-        receipts={receipts}
-        activeReceiptId={itemsSubPhase === 'review' ? '' : activeReceiptId}
-        onSelect={(id) => {
-          setActiveReceiptId(id);
-          onItemsSubPhaseChange('assign');
-        }}
-        onRename={renameReceipt}
-        appendTab={{
-          icon: 'assignment_turned_in',
-          label: 'Review All',
-          isActive: itemsSubPhase === 'review',
-          onClick: () => onItemsSubPhaseChange('review'),
-        }}
-      />
-
-      {itemsSubPhase === 'assign' && activeReceipt && (
-        <div className="mt-3 mb-1 flex items-center gap-2 px-1">
-          <span className="material-symbols-outlined text-sm text-outline">receipt_long</span>
-          <ReceiptNameField
-            key={activeReceiptId}
-            name={activeReceipt.name}
-            onRename={(name) => renameReceipt(activeReceiptId, name)}
+        <aside className="hidden surface-card p-2 xl:sticky xl:top-[calc(var(--app-bar-height)+1.5rem)] xl:col-span-4 xl:block xl:self-start">
+          <h2 className="px-2 pt-2 pb-3 text-[15px] font-semibold text-on-surface">People</h2>
+          <ClaimPeopleRail
+            people={view.people}
+            onSelect={onSelectPerson}
+            layout="column"
+            currency={view.totalsCurrency}
+            className="max-h-[calc(100dvh-var(--app-bar-height)-7rem)] overflow-y-auto mask-b-from-[calc(100%-1rem)] pb-3"
           />
-        </div>
-      )}
-
-      {itemsSubPhase === 'assign' ? (
-        <AssignPhase
-          model={interaction.assign}
-          activeItemIndex={activeItemIndex}
-          itemCount={items.length}
-          currency={activeCurrency}
-          onActiveItemIndexChange={onActiveItemIndexChange}
-          onItemsSubPhaseChange={onItemsSubPhaseChange}
-          onCommand={applyCommand}
-          onSplitUnassignedItemsEqually={splitUnassignedItemsEquallyForActiveReceipt}
-        />
-      ) : (
-        <ReviewPhase
-          rows={interaction.review.rows}
-          itemCount={interaction.review.itemCount}
-          onEditItem={(row) => {
-            const receipt = receipts.find((r) => r.id === row.receiptId);
-            const localIndex = receipt?.items.findIndex((item) => item.id === row.itemId) ?? -1;
-            if (receipt) setActiveReceiptId(receipt.id);
-            onActiveItemIndexChange(Math.max(0, localIndex));
-            onItemsSubPhaseChange('assign');
-          }}
-        />
-      )}
-    </div>
+        </aside>
+      </div>
+    </>
   );
 }

@@ -12,6 +12,8 @@ vi.mock('@features/split-workspace/stores/receiptStore', () => ({
   useReceiptStore: vi.fn((selector: (state: Record<string, unknown>) => unknown) =>
     selector(storeMock),
   ),
+  selectActiveReceipt: (state: { receipts: { id: string }[]; activeReceiptId: string }) =>
+    state.receipts.find((receipt) => receipt.id === state.activeReceiptId),
 }));
 
 vi.mock('@features/receipt-scanner/stores/scanStore', () => ({
@@ -35,7 +37,6 @@ vi.mock('zustand/shallow', () => ({
 
 const defaultScanStateMock = {
   isScanning: false,
-  scanStatus: '',
   scanError: null,
   scanWarnings: [],
   loadingMessage: '',
@@ -51,6 +52,7 @@ function setStoreReceiptFile(file: File | null) {
       {
         id: 'r1',
         name: 'Receipt 1',
+        items: [],
         receiptFile: file,
       },
     ],
@@ -66,7 +68,6 @@ function makeProps(overrides: Partial<React.ComponentProps<typeof ReceiptImportA
   return {
     onReceiptFileSelected: vi.fn(),
     onScanReceipt: vi.fn(),
-    mockReceipts: [],
     ...overrides,
   };
 }
@@ -151,7 +152,7 @@ describe('ReceiptImportActions – Object URL lifecycle (F003)', () => {
     setStoreReceiptFile(file);
 
     const { unmount } = render(<ReceiptImportActions {...makeProps()} />);
-    expect(URL.createObjectURL).toHaveBeenCalled();
+    expect(URL.createObjectURL).toHaveBeenCalledWith(file);
 
     unmount();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:unmount-test');
@@ -175,7 +176,7 @@ describe('ReceiptImportActions – Object URL lifecycle (F003)', () => {
     setStoreReceiptFile(file);
 
     const { rerender } = render(<ReceiptImportActions {...makeProps()} />);
-    expect(URL.createObjectURL).toHaveBeenCalled();
+    expect(URL.createObjectURL).toHaveBeenCalledWith(file);
 
     setStoreReceiptFile(null);
     rerender(<ReceiptImportActions {...makeProps()} />);
@@ -306,9 +307,8 @@ describe('ReceiptImportActions – Fullscreen modal (F002)', () => {
     const thumbnailButton = screen.getByAltText('Receipt preview').closest('button')!;
     fireEvent.click(thumbnailButton);
 
-    const backdrop = screen.getByAltText('Receipt fullscreen').parentElement!;
-    expect(backdrop).toHaveAttribute('role', 'dialog');
-    expect(backdrop).toHaveAttribute('aria-modal', 'true');
-    expect(backdrop).toHaveAttribute('aria-label', 'Receipt image preview');
+    expect(screen.getByRole('dialog', { name: 'Receipt image preview' })).toContainElement(
+      screen.getByAltText('Receipt fullscreen'),
+    );
   });
 });
