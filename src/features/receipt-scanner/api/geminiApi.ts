@@ -1,5 +1,6 @@
 import type { OcrResponse } from '@shared/types';
 import { GEMINI_RECEIPT_RESPONSE_SCHEMA } from '@features/receipt-scanner/logic/gemini-schema';
+import { scanMimeType } from '@features/receipt-scanner/logic/scanMimeType';
 import { RECEIPT_SCAN_PROMPT } from '@features/receipt-scanner/logic/scanPrompt';
 import { parseGeminiReceiptResponse } from '@features/receipt-scanner/logic/receiptParser';
 
@@ -30,7 +31,7 @@ export async function analyzeReceiptWithGemini(
   }
 
   const contentBase64 = await fileToBase64(file);
-  const mimeType = file.type || 'image/jpeg';
+  const mimeType = scanMimeType(file);
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
   const response = await fetch(url, {

@@ -8,6 +8,7 @@ export function GeminiApiKeyModal() {
   const isOpen = useGeminiStore((state) => state.showApiKeyModal);
   const geminiApiKeyInput = useGeminiStore((state) => state.geminiApiKeyInput);
   const geminiModel = useGeminiStore((state) => state.geminiModel);
+  const request = useGeminiStore((state) => state.apiKeyRequest);
   const setGeminiApiKeyInput = useGeminiStore((state) => state.setGeminiApiKeyInput);
   const setGeminiModel = useGeminiStore((state) => state.setGeminiModel);
   const setShowApiKeyModal = useGeminiStore((state) => state.setShowApiKeyModal);
@@ -18,9 +19,11 @@ export function GeminiApiKeyModal() {
     <GeminiApiKeyModalContent
       initialKey={geminiApiKeyInput}
       initialModel={geminiModel}
-      onSave={(key, model) => {
-        setGeminiApiKeyInput(key);
+      reason={request?.reason ?? null}
+      onSave={(apiKey, model) => {
+        setGeminiApiKeyInput(apiKey);
         setGeminiModel(model);
+        if (apiKey) request?.resolve({ apiKey, model });
         setShowApiKeyModal(false);
       }}
       onClose={() => setShowApiKeyModal(false)}
@@ -31,6 +34,7 @@ export function GeminiApiKeyModal() {
 interface GeminiApiKeyModalContentProps {
   initialKey: string;
   initialModel: string;
+  reason: string | null;
   onSave: (key: string, model: string) => void;
   onClose: () => void;
 }
@@ -38,6 +42,7 @@ interface GeminiApiKeyModalContentProps {
 function GeminiApiKeyModalContent({
   initialKey,
   initialModel,
+  reason,
   onSave,
   onClose,
 }: GeminiApiKeyModalContentProps) {
@@ -77,6 +82,14 @@ function GeminiApiKeyModalContent({
               Gemini reads the items, prices and charges from your receipt photo. You can also add
               items yourself.
             </Dialog.Description>
+            {reason && (
+              <p
+                role="status"
+                className="mt-3 rounded-xl bg-surface-container-low px-4 py-3 font-body text-sm font-medium text-on-surface"
+              >
+                {reason}
+              </p>
+            )}
           </div>
 
           <div className="space-y-5 px-6 pb-6 sm:px-7 sm:pb-7">

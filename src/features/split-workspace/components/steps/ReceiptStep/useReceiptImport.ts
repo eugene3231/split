@@ -1,6 +1,6 @@
 import { useShallow } from 'zustand/shallow';
 import { scanReceipt, useScanStore } from '@features/receipt-scanner';
-import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
+import { useGeminiStore, type SavedApiKey } from '@features/split-workspace/stores/geminiStore';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 
 interface UseReceiptImportArgs {
@@ -9,6 +9,7 @@ interface UseReceiptImportArgs {
 
 export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
   const patchReceipt = useReceiptStore((state) => state.patchReceipt);
+  const askForApiKey = useGeminiStore((state) => state.askForApiKey);
   const { geminiApiKeyInput, geminiModel } = useGeminiStore(
     useShallow((state) => ({
       geminiApiKeyInput: state.geminiApiKeyInput,
@@ -18,6 +19,7 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
 
   const handleReceiptFileChange = (file: File | null) => {
     patchReceipt(activeReceiptId, { receiptFile: file });
+    useScanStore.getState().finishScan(activeReceiptId);
     useScanStore.getState().clearScanFeedback(activeReceiptId);
     useScanStore.getState().setPhotoState(activeReceiptId, undefined);
   };
@@ -32,15 +34,24 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
     // A photo read once stays read, even if reading it again fails.
     if (!scanStateByReceipt[receipt.id]?.photo) setPhotoState(receipt.id, 'sent');
 
-    const payload = await scanReceipt({
-      receiptId: activeReceiptId,
-      receiptFile: scannedFile,
-      apiKeyInput: geminiApiKeyInput,
-      model: geminiModel,
-      isCurrent: () =>
-        useReceiptStore.getState().receipts.find((candidate) => candidate.id === activeReceiptId)
-          ?.receiptFile === scannedFile,
-    });
+    let keyRequest: Promise<SavedApiKey | null> = Promise.resolve(null);
+    const scanWith = (apiKeyInput: string, model: string) =>
+      scanReceipt({
+        receiptId: activeReceiptId,
+        receiptFile: scannedFile,
+        apiKeyInput,
+        model,
+        isCurrent: () =>
+          useReceiptStore.getState().receipts.find((candidate) => candidate.id === activeReceiptId)
+            ?.receiptFile === scannedFile,
+        onNeedsKey: (reason) => {
+          keyRequest = askForApiKey(reason);
+        },
+      });
+
+    let payload = await scanWith(geminiApiKeyInput, geminiModel);
+    const savedKey = await keyRequest;
+    if (savedKey) payload = await scanWith(savedKey.apiKey, savedKey.model);
 
     if (!payload) {
       return false;

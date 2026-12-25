@@ -8,6 +8,8 @@ import {
   selectActiveReceipt,
   useReceiptStore,
 } from '@features/split-workspace/stores/receiptStore';
+import { TurnstileCheck } from '@features/receipt-scanner/components/TurnstileCheck';
+import { resolveScanTransport } from '@features/receipt-scanner/logic/scanTransport';
 import { useScanStore, getScanState } from '@features/receipt-scanner/stores/scanStore';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import { prefersMotion } from '@features/split-workspace/components/shared/motion';
@@ -29,7 +31,8 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
   );
   const scanButtonRef = useRef<HTMLButtonElement>(null);
 
-  const hasApiKey = useGeminiStore((s) => s.geminiApiKeyInput.trim().length > 0);
+  const transport = useGeminiStore((s) => resolveScanTransport(s.geminiApiKeyInput).kind);
+  const canScan = transport !== 'none';
   // Not useShallow: a File has no keys of its own, so any two of them look equal to it.
   const receiptFile = useReceiptStore(
     (s) => s.receipts.find((r) => r.id === s.activeReceiptId)?.receiptFile ?? null,
@@ -76,7 +79,7 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
   };
 
   const handleScanClick = () => {
-    if (!hasApiKey) {
+    if (!canScan) {
       setShowApiKeyModal(true);
       return;
     }
@@ -158,7 +161,7 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
             {!isSmall && (
               <p className="mt-0.5 text-sm text-on-surface-variant">
                 Gemini reads the items and charges for you.
-                {!hasApiKey && !receiptFile && (
+                {!canScan && !receiptFile && (
                   <>
                     {' '}
                     It needs a free API key.{' '}
@@ -255,26 +258,29 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
               onClick={handleScanClick}
               isScanning={scan.isScanning}
               loadingMessage={scan.loadingMessage}
-              hasApiKey={hasApiKey}
+              canScan={canScan}
               isScanned={isScanned}
               className={isScanned && !scan.isScanning ? 'flex-1' : 'basis-full'}
             />
             {isScanned && pickers}
           </div>
+          <TurnstileCheck />
           {scan.scanError && (
             <p role="alert" className="text-xs font-medium text-error">
               {scan.scanError}
             </p>
           )}
-          {hasApiKey && (
+          {canScan && (
             <p className="text-xs text-on-surface-variant">
-              Gemini API key set.{' '}
+              {transport === 'direct'
+                ? 'Gemini API key set.'
+                : "Scanning with Split's shared scanner."}{' '}
               <button
                 type="button"
                 onClick={() => setShowApiKeyModal(true)}
                 className="cursor-pointer font-semibold underline underline-offset-2 hover:text-primary"
               >
-                Edit
+                {transport === 'direct' ? 'Edit' : 'Use your own key'}
               </button>
             </p>
           )}
