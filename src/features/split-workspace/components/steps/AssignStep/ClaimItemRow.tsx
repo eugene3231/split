@@ -12,6 +12,9 @@ import { TreatIcon } from './TreatIcon';
 interface Props {
   item: ClaimItem;
   personName: string;
+  /** One row at a time shows the share controls, so the rest of the list stays short. */
+  isAdjusting: boolean;
+  onAdjust: () => void;
   onToggle: () => void;
   onStepShare: (step: ShareStep) => void;
   onSetShare: (input: ShareInput) => void;
@@ -23,6 +26,8 @@ interface Props {
 export function ClaimItemRow({
   item,
   personName,
+  isAdjusting,
+  onAdjust,
   onToggle,
   onStepShare,
   onSetShare,
@@ -46,7 +51,7 @@ export function ClaimItemRow({
       data-taken={item.takenByOthers || undefined}
       data-left={item.isLeft || undefined}
       className={cn(
-        'group relative -mx-4 flex flex-wrap items-center gap-x-2 px-4 py-1.5 transition-colors duration-300 md:gap-x-3',
+        'relative -mx-4 flex flex-wrap items-center gap-x-2 px-4 py-1.5 transition-colors duration-300 md:gap-x-3',
         item.claimedByActive && 'bg-primary/5',
         item.isLeft &&
           'before:absolute before:inset-y-2.5 before:left-1 before:w-1 before:rounded-full before:bg-warning',
@@ -81,7 +86,7 @@ export function ClaimItemRow({
               {item.leftLabel ?? 'Nobody yet'}
             </span>
           )}
-          {item.isLocked && (
+          {item.treatLabel !== null && (
             <span className="block text-xs text-on-surface-variant">{item.treatLabel}</span>
           )}
         </span>
@@ -92,15 +97,15 @@ export function ClaimItemRow({
           <>
             <ShareAmountField
               label={share.amountLabel}
+              isAdjusting={isAdjusting}
+              onAdjust={onAdjust}
               onCommit={onSetShare}
-              treatPrompt={share.canTreat ? `${personName} treats` : null}
-              onTreat={onTreat}
               testId={`claim-item-amount-${item.id}`}
             />
             {share.amountLabel !== item.priceLabel && (
               <span
                 data-testid={`claim-item-full-price-${item.id}`}
-                className="-mt-1 text-xs text-on-surface-variant tabular-nums group-has-[input]:invisible"
+                className="-mt-1 text-xs text-on-surface-variant tabular-nums"
               >
                 of {item.priceLabel}
               </span>
@@ -110,15 +115,14 @@ export function ClaimItemRow({
           <span className="text-on-surface-variant tabular-nums">{item.priceLabel}</span>
         )}
       </div>
-      {share && item.treatLabel === null && (
+      {share && isAdjusting && (
         <div
           data-testid={`claim-item-actions-${item.id}`}
-          className="mb-1.5 flex min-w-0 basis-full items-center justify-between gap-2 sm:ml-9"
+          className="mb-1.5 flex min-w-0 basis-full flex-wrap items-center justify-between gap-2 motion-safe:animate-rise-in sm:ml-9"
         >
           <ShareStepper share={share} onStep={onStepShare} testId={`claim-item-share-${item.id}`} />
-          {/* A shortcut that is already in effect can't be pressed, so it reads as the selected side.
-              While the share is being typed, the offer to treat takes the shortcuts' place. */}
-          <div className="flex min-w-0 rounded-full bg-surface-container p-0.5 group-has-[input]:invisible motion-safe:animate-rise-in">
+          {/* A shortcut that is already in effect can't be pressed, so it reads as the selected side. */}
+          <div className="flex min-w-0 rounded-full bg-surface-container p-0.5">
             <ItemActionChip
               icon="groups"
               label="Everyone"
@@ -135,24 +139,16 @@ export function ClaimItemRow({
               testId={`claim-item-take-alone-${item.id}`}
               onClick={onTakeAlone}
             />
-          </div>
-        </div>
-      )}
-      {share && item.treatLabel !== null && (
-        <div className="mb-1.5 flex min-w-0 basis-full items-center justify-between gap-2 sm:ml-9">
-          <span className="flex min-w-0 items-center gap-1 text-sm font-semibold">
-            <TreatIcon />
-            <span className="truncate">{item.treatLabel}</span>
-          </span>
-          <div className="flex rounded-full bg-surface-container p-0.5 motion-safe:animate-rise-in">
-            <ItemActionChip
-              icon="undo"
-              label="Undo treat"
-              description="Undo treat"
-              disabled={false}
-              testId={`claim-item-undo-treat-${item.id}`}
-              onClick={onTakeAlone}
-            />
+            {(share.canTreat || item.treatLabel !== null) && (
+              <ItemActionChip
+                icon="redeem"
+                label="Treat"
+                description={`${personName} treats everyone to this`}
+                disabled={!share.canTreat}
+                testId={`claim-item-treat-${item.id}`}
+                onClick={onTreat}
+              />
+            )}
           </div>
         </div>
       )}

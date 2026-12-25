@@ -5,21 +5,20 @@ The People step is where a user lists everyone sharing the bill. They can add se
 ## Sub-features
 
 - `people-add` adds one or more people from a comma-separated entry. **Proven by `manual-split`.**
-- `people-remove` removes a person with the × beside their name, or everyone with `Remove all` after a confirm dialog. **`Remove all` proven by `confirm-destructive`, the × by `try-sample`.**
-- `people-try-sample` loads Lunch for 3 from a link shown only on a blank split with no saved groups. **Proven by `try-sample`.**
+- `people-remove` removes a person with the × beside their name, or everyone with `Remove all` after a confirm dialog. **`Remove all` proven by `confirm-destructive`, the × not yet driven.**
 - `people-group-save` saves the current people as a named group. **Not yet driven.**
 - `people-group-load` loads a saved group back in. **Not yet driven.**
 
 ## How to get to it (user POV)
 
-- Open the app. A new split starts on the People step, titled "Who's splitting the bill?".
-- From any later step, choose `Back` in the bottom bar, or `Step 1: People` in the step nav.
+- From a receipt with a priced item, choose `Add people` in the bottom bar. With people already listed, that button reads `Who had what` and goes straight to Items.
+- From Items, choose `Back` in the bottom bar. From any later step, choose `Step 2: People` in the step nav. The step is titled "Who's splitting the bill?".
 
 ## Driving it with verify.mjs
 
 Preconditions:
 
-- A fresh run with no people. `people-list` is not on the page.
+- A priced item is on the receipt and nobody is listed. `people-list` is not on the page.
 
 - **Add.** Type names and submit. Run `page.getByTestId('people-input').fill('Dana, Eli')` and `page.getByTestId('people-add-btn').click()`. `people-list` holds one row per name.
 - **Remove one.** Run `page.getByRole('button', { name: 'Remove Dana' }).click()`. The row closes up and is gone from `people-list`.

@@ -11,6 +11,7 @@ import {
   seedStore,
 } from '../../../tests/integration/testHelpers';
 import { equalShares } from '@features/split-workspace/logic/assignment';
+import type { Person } from '@shared/types';
 import type { Reconciliation } from '@features/split-workspace/logic/reconciliation';
 import { soleReceipt } from '@features/split-workspace/summary/summaryView';
 
@@ -251,6 +252,31 @@ describe('useSummaryModel', () => {
     );
     await act(async () => {});
     expect(result.current.payNowStatus).toBe('failed');
+  });
+
+  it('makes no PayNow code for the person who paid', async () => {
+    const [alice, bob] = [makePerson('Alice'), makePerson('Bob')];
+    const assignment = equalShares([alice.id, bob.id]);
+    seedStore(
+      [alice, bob],
+      [makeReceipt({ items: [makeItem({ amountInput: '10', assignment })] })],
+    );
+    useReceiptStore.getState().setPayer(alice.id);
+    useReceiptStore.getState().setPayerMobile('91234567');
+    generatePaynowQrDataUrls.mockImplementation(async (people: Person[]) =>
+      Object.fromEntries(people.map((person) => [person.id, `data:${person.name}`])),
+    );
+
+    const { result } = renderHook(() =>
+      useSummaryModel({ activeTab: 'total', showBaseCurrency: false }),
+    );
+    await act(async () => {});
+
+    expect(result.current.payNowStatus).toBe('ready');
+    expect(
+      result.current.summaryBreakdown.personBreakdowns.map((person) => person.qrDataUrl),
+    ).toEqual([undefined, 'data:Bob']);
+    expect(result.current.summaryOverview.payer).toEqual(alice);
   });
 
   it('reports generation failure when QR generation rejects', async () => {

@@ -190,6 +190,7 @@ export function drawTitle(
   title: string,
   x: number,
   baseline: number,
+  note?: string,
 ): void {
   ctx.fillStyle = INK;
   ctx.font = `700 52px ${HEADLINE_FONT}`;
@@ -197,5 +198,6 @@ export function drawTitle(
 
   ctx.fillStyle = MUTED;
   ctx.font = `400 20px ${FONT}`;
-  ctx.fillText(`Generated ${formatGeneratedAt(new Date())}`, x, baseline + 36);
+  const generated = `Generated ${formatGeneratedAt(new Date())}`;
+  ctx.fillText(note ? `${note} · ${generated}` : generated, x, baseline + 36);
 }

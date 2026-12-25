@@ -13,6 +13,7 @@ import type {
 
 export interface ResolveSummaryOverviewInput {
   people: Person[];
+  payer?: Person;
   view: SummaryView;
 }
 
@@ -22,6 +23,7 @@ export interface ResolveSummaryOverviewInput {
  */
 export function resolveSummaryOverview({
   people,
+  payer,
   view,
 }: ResolveSummaryOverviewInput): SummaryOverview {
   // A receipt is headed and totalled only when there is another to tell it from.
@@ -29,6 +31,7 @@ export function resolveSummaryOverview({
 
   return {
     people,
+    payer,
     sections: view.receipts.map((entry) => ({
       id: entry.receipt.id,
       rows: [

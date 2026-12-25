@@ -4,7 +4,6 @@ import type {
   BreakdownItemRow,
   BreakdownRow,
   PersonBreakdown,
-  ReceiptBreakdownTotal,
   SummaryBreakdown,
 } from '@features/split-workspace/summary/breakdown/types';
 import { loadImage } from '@shared/utils/loadImage';
@@ -63,6 +62,8 @@ const TITLE_H = 96;
 const BAND_H = 112;
 const BAND_AFTER_GAP = 40;
 const AVATAR_RADIUS = 24;
+/** A payer's long name must not squeeze out the name of the person paying. */
+const HEADER_LABEL_MAX_W = 260;
 
 // `PersonBreakdownCard.tsx` renders the same breakdown on screen. Where the two look
 // different on purpose, a comment at the spot says so and docs/EXPORT-PARITY.md lists it.
@@ -146,17 +147,12 @@ function drawGrandTotalBand(
     y + 90,
   );
 
-  // The same "Split across" line as the total card on screen.
+  // Image only: on screen this corner is where the payer is chosen.
   const right = PAD + width - CARD_PAD;
-  const peopleCount = summaryBreakdown.personBreakdowns.length;
   ctx.fillStyle = 'rgba(255,255,255,0.70)';
   ctx.font = `500 20px ${FONT}`;
   ctx.textAlign = 'right';
-  ctx.fillText(
-    `Split across ${peopleCount} ${peopleCount === 1 ? 'person' : 'people'}`,
-    right,
-    y + 90,
-  );
+  ctx.fillText(ellipsizeText(ctx, summaryBreakdown.note, width / 2 - CARD_PAD), right, y + 90);
 
   // Image only: the cards on screen each keep their rate, but side by side in one image
   // the same rate would repeat on every card, so it is said once here.
@@ -200,8 +196,9 @@ function drawPersonHeader(
   ctx.textAlign = 'right';
   ctx.fillStyle = MUTED;
   ctx.font = `500 18px ${FONT}`;
-  ctx.fillText(breakdown.headerLabel, right, y + 18);
-  const labelWidth = ctx.measureText(breakdown.headerLabel).width;
+  const label = ellipsizeText(ctx, breakdown.headerLabel, HEADER_LABEL_MAX_W);
+  ctx.fillText(label, right, y + 18);
+  const labelWidth = ctx.measureText(label).width;
 
   ctx.fillStyle = INK;
   ctx.font = `700 40px ${HEADLINE_FONT}`;
@@ -237,9 +234,6 @@ function drawPersonHeader(
 
 function drawBody(ctx: CanvasRenderingContext2D, body: BodyLayout, x: number, y: number): void {
   switch (body.kind) {
-    case 'receiptTotals':
-      for (const total of body.totals) drawReceiptTotal(ctx, total.item, x, y + total.y);
-      return;
     case 'sections':
       for (const section of body.sections) drawSection(ctx, section.item, x, y + section.y);
       return;
@@ -249,23 +243,6 @@ function drawBody(ctx: CanvasRenderingContext2D, body: BodyLayout, x: number, y:
     default:
       body satisfies never;
   }
-}
-
-function drawReceiptTotal(
-  ctx: CanvasRenderingContext2D,
-  total: ReceiptBreakdownTotal,
-  x: number,
-  y: number,
-): void {
-  drawAmountRow(ctx, {
-    x,
-    y: y + 28,
-    width: INNER_WIDTH,
-    label: total.label,
-    value: formatCurrencyFromCents(total.totalCents, total.currency),
-    font: `400 22px ${FONT}`,
-    valueFont: `500 22px ${FONT}`,
-  });
 }
 
 function drawSection(
@@ -331,24 +308,19 @@ function drawRow(
 
 function drawItemRow(ctx: CanvasRenderingContext2D, row: BreakdownItemRow, x: number, y: number) {
   const lines = itemLabelLines(ctx, row);
-  const involved = row.amountCents !== null;
-  const style = involved ? '' : 'italic ';
-  ctx.save();
-  if (!involved) ctx.globalAlpha = 0.4;
   ctx.fillStyle = INK;
-  ctx.font = `${style}400 22px ${FONT}`;
+  ctx.font = `400 22px ${FONT}`;
   lines.forEach((line, index) => ctx.fillText(line, x, y + 27 + index * ITEM_WRAP_H));
 
   ctx.textAlign = 'right';
   ctx.fillText(formatItemAmount(row), x + SECTION_INNER_WIDTH, y + 27);
+  ctx.textAlign = 'left';
 
   if (row.note) {
-    ctx.textAlign = 'left';
-    if (involved) ctx.fillStyle = MUTED;
-    ctx.font = `${style}400 18px ${FONT}`;
+    ctx.fillStyle = MUTED;
+    ctx.font = `400 18px ${FONT}`;
     ctx.fillText(row.note, x, y + 24 + lines.length * ITEM_WRAP_H);
   }
-  ctx.restore();
 }
 
 function drawChargeRow(

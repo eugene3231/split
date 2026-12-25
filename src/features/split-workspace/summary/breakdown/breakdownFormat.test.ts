@@ -25,10 +25,9 @@ describe('currency conversion copy', () => {
 });
 
 describe('breakdown amounts', () => {
-  it('writes a dash for an item the person had no share of', () => {
-    const row = { kind: 'item', id: 'tea', label: 'Tea', currency: 'SGD' } as const;
-    expect(formatItemAmount({ ...row, amountCents: 350 })).toBe('$3.50');
-    expect(formatItemAmount({ ...row, amountCents: null })).toBe('—');
+  it('writes an item in the currency it was billed in', () => {
+    const row = { kind: 'item', id: 'tea', label: 'Tea', amountCents: 350 } as const;
+    expect(formatItemAmount({ ...row, currency: 'MYR' })).toBe('RM3.50');
   });
 
   it('signs a charge by whether it adds to the total or comes off it', () => {

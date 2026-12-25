@@ -13,8 +13,8 @@ A positive whole-number share used to divide an assigned item unequally between 
 _Avoid_: Ratio, percentage
 
 **Treat**:
-An item one person pays for in full on everyone's behalf. Nobody else can join it until they undo it.
-_Avoid_: Gift, sponsored item
+An item one person takes on in full on everyone's behalf, so it is added to what they owe. Nobody else can join it until the treat is ended. It says nothing about who paid the bill, which is the payer.
+_Avoid_: Gift, sponsored item, paid by
 
 **Unassigned share**:
 The part of an item's share weights that nobody has taken yet, such as the other half of an item one person had half of.
@@ -31,3 +31,7 @@ _Avoid_: Gratuity, which on a receipt is a service charge
 **Unassigned item**:
 A receipt item that has no currently valid person selected for its assignment, or still has an unassigned share.
 _Avoid_: Orphan item, missing split
+
+**Payer**:
+The one person who paid the whole bill, so everyone else owes them. A split may not have one yet.
+_Avoid_: Host, owner, creditor

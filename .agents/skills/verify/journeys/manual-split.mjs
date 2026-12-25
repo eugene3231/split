@@ -10,18 +10,9 @@ export default async function manualSplit({ page, step, aria, storage, assert })
     await page.getByTestId('wizard-continue-btn').click();
   };
 
-  await step('add Dana and Eli from one comma-separated entry', async () => {
-    await page.getByTestId('people-input').waitFor();
-    assert.equal(await page.getByTestId('people-list').count(), 0, 'the split starts with nobody');
-    await page.getByTestId('people-input').fill('Dana, Eli');
-    await page.getByTestId('people-add-btn').click();
-    const rows = await page.getByTestId('people-list').getByRole('listitem').allInnerTexts();
-    assert.equal(rows.length, 2);
-    assert.ok(rows.some((row) => row.includes('Dana')) && rows.some((row) => row.includes('Eli')));
-  });
-
   await step('enter two items on the receipt', async () => {
-    await continueTo('');
+    await page.getByRole('heading', { name: "What's on the bill?" }).waitFor();
+    assert.equal(await page.getByRole('tab').count(), 0, 'no receipt tabs on a blank bill');
     assert.equal(
       await page.getByPlaceholder('Item name').count(),
       1,
@@ -38,8 +29,19 @@ export default async function manualSplit({ page, step, aria, storage, assert })
     await aria('receipt', page.getByTestId('wizard-step-panel'));
   });
 
+  await step('add Dana and Eli from one comma-separated entry', async () => {
+    await continueTo('Add people');
+    await page.getByTestId('people-input').waitFor();
+    assert.equal(await page.getByTestId('people-list').count(), 0, 'the split starts with nobody');
+    await page.getByTestId('people-input').fill('Dana, Eli');
+    await page.getByTestId('people-add-btn').click();
+    const rows = await page.getByTestId('people-list').getByRole('listitem').allInnerTexts();
+    assert.equal(rows.length, 2);
+    assert.ok(rows.some((row) => row.includes('Dana')) && rows.some((row) => row.includes('Eli')));
+  });
+
   await step('Dana takes the Laksa', async () => {
-    await continueTo('');
+    await continueTo('Who had what');
     await page
       .getByRole('group', { name: 'Whose items' })
       .getByRole('button', { name: /Dana/ })
@@ -53,10 +55,16 @@ export default async function manualSplit({ page, step, aria, storage, assert })
     await page.getByRole('checkbox', { name: 'Kopi', exact: true }).click();
     await continueTo('See summary');
     await page.getByTestId('grand-total-card').waitFor();
-    assert.match(await page.getByTestId('grand-total-card').innerText(), /17\.99/);
+    assert.match(await page.getByTestId('grand-total-card').innerText(), /15\.00/);
     const tree = await page.getByRole('main').last().ariaSnapshot();
-    assert.match(tree, /heading "Dana" \[level=3\]\n\s+- text: Total\n\s+- paragraph: \$14\.39/);
-    assert.match(tree, /heading "Eli" \[level=3\]\n\s+- text: Total\n\s+- paragraph: \$3\.60/);
+    assert.match(
+      tree,
+      /heading "Dana" \[level=3\]:\n\s+- button "Dana"\n\s+- text: Total\n\s+- paragraph: \$12\.00/,
+    );
+    assert.match(
+      tree,
+      /heading "Eli" \[level=3\]:\n\s+- button "Eli"\n\s+- text: Total\n\s+- paragraph: \$3\.00/,
+    );
   });
 
   await step('the draft is saved with both assignments', async () => {

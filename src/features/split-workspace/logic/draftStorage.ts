@@ -1,3 +1,4 @@
+import { isBlankReceipt } from '@features/split-workspace/logic/blankReceipt';
 import { z } from 'zod';
 import type { SessionDraft, WorkspaceState } from '@features/split-workspace/types';
 import { BASE_CURRENCY, CURRENCY_CODES } from '@shared/constants';
@@ -128,6 +129,7 @@ const draftSchema: z.ZodType<SessionDraft> = z
     people: lenientArray(personSchema),
     receipts: z.array(z.unknown()).catch([]),
     activeReceiptId: text,
+    payerId: z.string().nullable().catch(null),
     payerMobile: text,
     savedAt: z.string().catch(() => new Date().toISOString()),
   })
@@ -148,6 +150,7 @@ const draftSchema: z.ZodType<SessionDraft> = z
       activeReceiptId: receipts.some((receipt) => receipt.id === draft.activeReceiptId)
         ? draft.activeReceiptId
         : receipts[0].id,
+      payerId: draft.people.some((person) => person.id === draft.payerId) ? draft.payerId : null,
     };
   });
 
@@ -179,6 +182,7 @@ export function exportDraftToJson(state: WorkspaceState): string {
     // A picked receipt photo is a File, which JSON can't carry.
     receipts: mapNonEmpty(state.receipts, (receipt) => ({ ...receipt, receiptFile: undefined })),
     activeReceiptId: state.activeReceiptId,
+    payerId: state.payerId,
     payerMobile: state.payerMobile,
     savedAt: new Date().toISOString(),
   };
@@ -193,6 +197,18 @@ export function savePersistedDraft(draft: SessionDraft): void {
   draftStorage.save(draft);
 }
 
+/** Blank receipts used to be saved with service charge and GST both on, before anyone asked. */
+function switchOffUnaskedCharges(receipt: Receipt): Receipt {
+  const hasBothCharges = receipt.serviceCharge.enabled && receipt.gst.enabled;
+  if (!isBlankReceipt(receipt) || !hasBothCharges) return receipt;
+  return {
+    ...receipt,
+    serviceCharge: { ...receipt.serviceCharge, enabled: false },
+    gst: { ...receipt.gst, enabled: false },
+  };
+}
+
 export function loadPersistedDraft(): SessionDraft | null {
-  return draftStorage.load();
+  const draft = draftStorage.load();
+  return draft && { ...draft, receipts: mapNonEmpty(draft.receipts, switchOffUnaskedCharges) };
 }

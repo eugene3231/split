@@ -4,7 +4,6 @@ import type {
   PersonBreakdown,
   PersonBreakdownBody,
   ReceiptBreakdownSection,
-  ReceiptBreakdownTotal,
 } from '@features/split-workspace/summary/breakdown/types';
 import {
   formatConversionLines,
@@ -31,7 +30,6 @@ const ITEM_NOTE_H = 24;
 const RULE_H = 14;
 const CHARGE_H = 34;
 const EMPTY_H = 40;
-const RECEIPT_TOTAL_H = 40;
 
 const QR_GAP = 24;
 export const QR_SIZE = 240;
@@ -74,7 +72,6 @@ export interface SectionLayout {
 }
 
 export type BodyLayout =
-  | { kind: 'receiptTotals'; totals: Placed<ReceiptBreakdownTotal>[]; height: number }
   | { kind: 'sections'; sections: Placed<SectionLayout>[]; height: number }
   | { kind: 'empty'; message: string; height: number };
 
@@ -100,10 +97,6 @@ export function layoutCard(ctx: CanvasRenderingContext2D, breakdown: PersonBreak
 
 function layoutBody(ctx: CanvasRenderingContext2D, body: PersonBreakdownBody): BodyLayout {
   switch (body.kind) {
-    case 'receiptTotals': {
-      const totals = stack(body.totals, 0, () => RECEIPT_TOTAL_H);
-      return { kind: 'receiptTotals', totals: totals.placed, height: totals.bottom };
-    }
     case 'sections': {
       const layouts = body.sections.map((section) => layoutSection(ctx, section));
       const sections = stack(layouts, 0, (layout) => layout.height, SECTION_GAP);

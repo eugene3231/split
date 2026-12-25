@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { AssignmentCommand } from '@features/split-workspace/logic/assignmentInteraction';
 import type { ClaimPerson, ClaimSection } from '@features/split-workspace/logic/claim';
 import type { SlideDirection } from '@features/split-workspace/hooks/useSlideDirection';
@@ -15,6 +16,9 @@ interface Props {
 }
 
 export function PersonClaimList({ sections, activePerson, people, direction, onCommand }: Props) {
+  // Kept with the person it was opened for, so it closes when the turn moves on.
+  const [adjusting, setAdjusting] = useState<{ personId: string; itemId: string } | null>(null);
+
   return sections.map((section) => (
     <ReceiptClaimSection
       key={section.receiptId}
@@ -32,6 +36,7 @@ export function PersonClaimList({ sections, activePerson, people, direction, onC
       }
     >
       {section.items.map((item) => {
+        const adjust = () => setAdjusting({ personId: activePerson.id, itemId: item.id });
         const apply = (command: AssignmentCommand) =>
           onCommand(section.receiptId, item.id, command);
         return (
@@ -39,13 +44,16 @@ export function PersonClaimList({ sections, activePerson, people, direction, onC
             key={item.id}
             item={item}
             personName={activePerson.shortName}
-            onToggle={() =>
+            isAdjusting={adjusting?.personId === activePerson.id && adjusting.itemId === item.id}
+            onAdjust={adjust}
+            onToggle={() => {
+              adjust();
               apply({
                 type: 'toggle-person',
                 personId: activePerson.id,
                 checked: !item.claimedByActive,
-              })
-            }
+              });
+            }}
             onStepShare={(step) => apply({ type: 'step-share', personId: activePerson.id, step })}
             onSetShare={(input) => apply({ type: 'set-share', personId: activePerson.id, input })}
             onSplitEvenly={() =>

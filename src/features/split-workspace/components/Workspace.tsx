@@ -102,11 +102,14 @@ export function Workspace() {
 
       <main className="mx-auto w-full max-w-7xl flex-grow px-6 pt-4 pb-6 md:px-8 md:pt-10 md:pb-10">
         <SlideIn key={activeStep} direction={stepDirection} data-testid="wizard-step-panel">
-          {activeStep === 'people' && (
-            <PeopleStep onLoadWorkspace={withScrollToTop(handleLoadWorkspace)} />
+          {activeStep === 'receipt' && (
+            <ReceiptStep
+              onAddReceipt={handleAddReceipt}
+              onLoadWorkspace={withScrollToTop(handleLoadWorkspace)}
+            />
           )}
 
-          {activeStep === 'receipt' && <ReceiptStep onAddReceipt={handleAddReceipt} />}
+          {activeStep === 'people' && <PeopleStep />}
 
           {activeStep === 'items' && (
             <AssignStep
@@ -118,11 +121,7 @@ export function Workspace() {
           )}
 
           {activeStep === 'final' && (
-            <SummaryStep
-              actionSlot={finalActionSlot}
-              onAddReceipt={handleAddReceipt}
-              onResetSplit={withScrollToTop(handleResetSplit)}
-            />
+            <SummaryStep actionSlot={finalActionSlot} onAddReceipt={handleAddReceipt} />
           )}
         </SlideIn>
       </main>
@@ -258,6 +257,10 @@ function WorkspaceNavStatus({
         value={formatCurrencyFromCents(receiptTotalCents, receiptCurrency)}
       />
     );
+  }
+
+  if (activeStep === 'receipt') {
+    return <p className="truncate text-sm text-white/60">Add an item first</p>;
   }
 
   if (activeStep === 'people') {

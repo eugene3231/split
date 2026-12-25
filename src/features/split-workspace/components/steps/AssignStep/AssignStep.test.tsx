@@ -109,7 +109,8 @@ function setStoreMock(receipts: Receipt[]) {
   };
 }
 
-function renderStep(activePersonId = 'p1', initialMode: AssignMode = 'person') {
+function renderStep(initialPersonId = 'p1', initialMode: AssignMode = 'person') {
+  let activePersonId = initialPersonId;
   const onSelectPerson = vi.fn();
   let mode = initialMode;
   const step = () => (
@@ -125,7 +126,10 @@ function renderStep(activePersonId = 'p1', initialMode: AssignMode = 'person') {
   );
   const view = render(step());
   // The store mock is not reactive, so re-render after each action to read the new state.
-  const refresh = () => view.rerender(step());
+  const refresh = (personId = activePersonId) => {
+    activePersonId = personId;
+    view.rerender(step());
+  };
   return { onSelectPerson, refresh };
 }
 
@@ -235,6 +239,7 @@ describe('AssignStep', () => {
     setStoreMock([makeReceipt('r1', [makeItem('w', equalShares(['p1', 'p2', 'p3']))])]);
     storeMock.people.push({ id: 'p3', name: 'Cara' });
     const { refresh } = renderStep();
+    fireEvent.click(screen.getByTestId('claim-item-amount-w'));
     expect(screen.getByTestId('claim-item-share-w')).toHaveTextContent('1/3');
 
     fireEvent.click(screen.getByTestId('claim-item-share-w-increase'));
@@ -248,10 +253,28 @@ describe('AssignStep', () => {
     expect(screen.getByTestId('claim-item-share-w')).toHaveTextContent('1/3');
   });
 
+  it('shows share controls on one row at a time, and closes them for the next person', () => {
+    const { refresh } = renderStep('p1');
+    const adjusting = () =>
+      screen.queryAllByTestId(/^claim-item-actions-/).map((row) => row.dataset.testid);
+    expect(adjusting()).toEqual([]);
+
+    fireEvent.click(screen.getByTestId('claim-item-toggle-open'));
+    refresh();
+    expect(adjusting()).toEqual(['claim-item-actions-open']);
+
+    fireEvent.click(screen.getByTestId('claim-item-amount-shared'));
+    expect(adjusting()).toEqual(['claim-item-actions-shared']);
+
+    refresh('p2');
+    expect(adjusting()).toEqual([]);
+  });
+
   it('halves a solo item by typing 1/2 and shows the other half as left', () => {
     setStoreMock([makeReceipt('r1', [makeItem('bread', equalShares(['p1']))])]);
     const { refresh } = renderStep();
 
+    fireEvent.click(screen.getByTestId('claim-item-amount-bread'));
     fireEvent.click(screen.getByTestId('claim-item-amount-bread'));
     const input = screen.getByTestId('claim-item-amount-bread-input');
     fireEvent.change(input, { target: { value: '1/2' } });
@@ -267,6 +290,7 @@ describe('AssignStep', () => {
   it('takes a typed amount or percent from the price and splits the rest', () => {
     const { refresh } = renderStep();
 
+    fireEvent.click(screen.getByTestId('claim-item-amount-shared'));
     fireEvent.click(screen.getByTestId('claim-item-amount-shared'));
     const input = screen.getByTestId('claim-item-amount-shared-input');
     fireEvent.change(input, { target: { value: '9' } });
@@ -288,6 +312,7 @@ describe('AssignStep', () => {
     const { refresh } = renderStep();
 
     fireEvent.click(screen.getByTestId('claim-item-amount-shared'));
+    fireEvent.click(screen.getByTestId('claim-item-amount-shared'));
     const input = screen.getByTestId('claim-item-amount-shared-input');
     fireEvent.change(input, { target: { value: 'lots' } });
     fireEvent.blur(input);
@@ -307,6 +332,7 @@ describe('AssignStep', () => {
     const takeAlone = () => screen.getByTestId('claim-item-take-alone-weighted');
 
     expect(screen.queryByTestId('claim-item-split-evenly-open')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('claim-item-amount-weighted'));
     expect(takeAlone()).toHaveAccessibleName('Only Alice had this');
     expect(takeAlone()).toHaveTextContent('Only Alice');
 
@@ -323,32 +349,19 @@ describe('AssignStep', () => {
     expect(screen.getByTestId('claim-item-amount-weighted')).toHaveTextContent('$12.00');
   });
 
-  it('offers a treat while the share is open, and takes everyone else off the item', () => {
+  it('offers a treat with the other share controls, and takes everyone else off the item', () => {
     const { refresh } = renderStep('p1');
-    expect(screen.queryByRole('button', { name: 'Alice treats' })).not.toBeInTheDocument();
+    const treat = { name: 'Alice treats everyone to this' };
+    expect(screen.queryByRole('button', treat)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('claim-item-amount-shared'));
-    fireEvent.click(screen.getByRole('button', { name: 'Alice treats' }));
+    fireEvent.click(screen.getByRole('button', treat));
     refresh();
 
     expect(assignmentOf('shared')).toEqual(treatAssignment('p1'));
     expect(screen.getByTestId('claim-item-shared')).toHaveTextContent("Alice's treat");
     expect(screen.getByTestId('claim-item-amount-shared')).toHaveTextContent('$12.00');
-    expect(screen.queryByTestId('claim-item-share-shared')).not.toBeInTheDocument();
-  });
-
-  it('treats instead of saving an amount typed first', () => {
-    const { refresh } = renderStep('p1');
-
-    fireEvent.click(screen.getByTestId('claim-item-amount-shared'));
-    const input = screen.getByTestId('claim-item-amount-shared-input');
-    fireEvent.change(input, { target: { value: '9' } });
-    const treat = screen.getByRole('button', { name: 'Alice treats' });
-    fireEvent.blur(input, { relatedTarget: treat });
-    fireEvent.click(treat);
-    refresh();
-
-    expect(assignmentOf('shared')).toEqual(treatAssignment('p1'));
+    expect(screen.getByRole('button', treat)).toBeDisabled();
   });
 
   it("locks someone else's treat", () => {
@@ -357,18 +370,21 @@ describe('AssignStep', () => {
 
     expect(screen.getByTestId('claim-item-toggle-wine')).toBeDisabled();
     expect(screen.getByTestId('claim-item-wine')).toHaveTextContent("Alice's treat");
-    expect(screen.queryByRole('button', { name: 'Undo treat' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('claim-item-amount-wine')).not.toBeInTheDocument();
   });
 
-  it('undoes a treat and leaves the item with the person who was treating', () => {
+  it('ends a treat with Only, and leaves the item with the person who was treating', () => {
     setStoreMock([makeReceipt('r1', [makeItem('wine', treatAssignment('p1'))])]);
     const { refresh } = renderStep('p1');
+    expect(screen.getByTestId('claim-item-wine')).toHaveTextContent("Alice's treat");
 
-    fireEvent.click(screen.getByRole('button', { name: 'Undo treat' }));
+    fireEvent.click(screen.getByTestId('claim-item-amount-wine'));
+    fireEvent.click(screen.getByRole('button', { name: 'Only Alice had this' }));
     refresh();
 
     expect(assignmentOf('wine')).toEqual(equalShares(['p1']));
-    expect(screen.getByTestId('claim-item-share-wine')).toBeInTheDocument();
+    expect(screen.getByTestId('claim-item-wine')).not.toHaveTextContent("Alice's treat");
+    expect(screen.getByTestId('claim-item-treat-wine')).toBeEnabled();
   });
 
   it('selects and deselects every item on one receipt for the active person', () => {

@@ -30,7 +30,7 @@ export interface ClaimItemShare extends PersonShare {
   amountLabel: string;
   /** False once everyone already has an equal share. */
   canSplitEvenly: boolean;
-  /** False once the active person has the whole item alone. */
+  /** False once the active person has the whole item alone, unless it is their treat. */
   canTakeAlone: boolean;
   /** True when there is someone to treat and it is not already a treat. */
   canTreat: boolean;
@@ -250,13 +250,28 @@ export function resolveNextOpenItemId(
   return wrappedAfterFrom.find((item) => item.isLeft)?.id ?? null;
 }
 
+/** Everything has someone, and everyone has something or finds only treats they cannot join. */
+function isEveryoneDone(receipts: Receipt[], people: Person[], leftCount: number): boolean {
+  if (leftCount > 0) return false;
+  const priced = receipts
+    .flatMap((receipt) => receipt.items)
+    .filter((item) => resolveDiscountedAmountCents(item) !== null);
+  return (
+    priced.every((item) => item.assignment.treatedBy !== undefined) ||
+    people.every((person) =>
+      priced.some((item) => Object.hasOwn(item.assignment.shares, person.id)),
+    )
+  );
+}
+
 export function resolveClaimContinue(
   mode: AssignMode,
+  receipts: Receipt[],
   people: Person[],
   activePersonId: string,
-  leftCount: number,
 ): ClaimContinue {
-  if (mode === 'person') {
+  const leftCount = countItemsLeft(receipts, people);
+  if (mode === 'person' && !isEveryoneDone(receipts, people, leftCount)) {
     const index = people.findIndex((person) => person.id === activePersonId);
     const nextPerson = people[index + 1];
     if (nextPerson) {
@@ -341,7 +356,10 @@ function resolveClaimItem(
       ...share,
       amountLabel: formatCurrencyFromCents(share.amountCents, receipt.currency),
       canSplitEvenly: people.length > 1 && !isSplitEvenly,
-      canTakeAlone: base.claimants.length > 1 || item.assignment.unassignedShare > 0,
+      canTakeAlone:
+        base.claimants.length > 1 ||
+        item.assignment.unassignedShare > 0 ||
+        base.treatLabel !== null,
       canTreat: people.length > 1 && base.treatLabel === null,
     },
   };

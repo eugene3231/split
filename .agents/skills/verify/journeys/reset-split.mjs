@@ -74,15 +74,15 @@ export default async function resetSplit({ page, step, shot, aria, storage, asse
     assert.deepEqual(after.receipts, before.receipts);
   });
 
-  await step('confirming empties the split and lands on People', async () => {
+  await step('confirming empties the split and lands on the blank receipt', async () => {
     await openDialogFromMenu();
     await dialog.getByRole('button', { name: 'Reset split' }).click();
     await dialog.waitFor({ state: 'detached' });
     await assertFocusOnMenuButton();
-    await page.getByTestId('people-input').waitFor();
+    await page.getByTestId('try-sample-btn').waitFor();
     assert.ok(
       await page.getByTestId('wizard-continue-btn').isDisabled(),
-      'nobody to continue with',
+      'nothing on the bill to continue with',
     );
 
     const after = (await storage())[DRAFT_KEY];
@@ -97,7 +97,7 @@ export default async function resetSplit({ page, step, shot, aria, storage, asse
 
   await step('the reset survives a reload', async () => {
     await page.reload();
-    await page.getByTestId('people-input').waitFor();
+    await page.getByTestId('try-sample-btn').waitFor();
     assert.deepEqual((await storage())[DRAFT_KEY].people, []);
   });
 }
