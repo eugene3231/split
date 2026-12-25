@@ -91,6 +91,26 @@ describe('SummaryStep', () => {
     expect(screen.queryByText('Satay')).toBeNull();
   });
 
+  it('tells everyone who to pay once someone is chosen as the payer', () => {
+    const [alice, bob] = [makePerson('Alice'), makePerson('Bob')];
+    const assignment = equalShares([alice.id, bob.id]);
+    seedStore(
+      [alice, bob],
+      [makeReceipt({ items: [makeItem({ amountInput: '10', assignment })] })],
+    );
+    render(<SummaryStep onAddReceipt={vi.fn()} />);
+    expect(screen.queryByText('Pays Alice')).toBeNull();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Paid by' }), {
+      target: { value: alice.id },
+    });
+
+    expect(screen.getByText('Own share')).toBeInTheDocument();
+    expect(screen.getByText('Pays Alice')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'PayNow' }));
+    expect(screen.getByLabelText("Alice's PayNow number")).toBeInTheDocument();
+  });
+
   it('reports the successful native share as shared', async () => {
     seedDinner();
     vi.stubGlobal('navigator', { share: vi.fn().mockResolvedValue(undefined) });

@@ -15,6 +15,9 @@ export interface WorkspaceState {
   /** There is always at least one receipt. */
   receipts: NonEmptyArray<Receipt>;
   activeReceiptId: string;
+  /** Who paid the whole bill, or null while nobody has said. Always one of `people`. */
+  payerId: string | null;
+  /** The payer's PayNow number. */
   payerMobile: string;
 }
 

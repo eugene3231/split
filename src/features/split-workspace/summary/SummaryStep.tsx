@@ -52,7 +52,7 @@ export function SummaryStep({ actionSlot, onAddReceipt }: SummaryStepProps) {
   };
 
   const model = useSummaryModel({ activeTab, showBaseCurrency });
-  const { people, receipts, renameReceipt, view, summaryBreakdown, summaryOverview } = model;
+  const { payer, receipts, renameReceipt, view, summaryBreakdown, summaryOverview } = model;
   const patchReceipt = useReceiptStore((state) => state.patchReceipt);
   const setActiveReceiptId = useReceiptStore((state) => state.setActiveReceiptId);
   const { exportState, text, previewUrl, download, preview, share, closePreview } =
@@ -122,7 +122,7 @@ export function SummaryStep({ actionSlot, onAddReceipt }: SummaryStepProps) {
             grandTotal={view.total.split.totals.totalCents}
             displayCurrency={view.total.currency}
             currentReceipt={receiptForExport}
-            people={people}
+            payer={payer}
             showsPersonCards={!isOverview}
             onRenameReceipt={renameReceipt}
           />

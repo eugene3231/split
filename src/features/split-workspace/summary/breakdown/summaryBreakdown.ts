@@ -27,6 +27,7 @@ export interface ResolveSummaryBreakdownInput {
   people: Person[];
   view: SummaryView;
   qrDataUrls?: Record<string, string>;
+  payer?: Person;
 }
 
 /**
@@ -37,18 +38,22 @@ export function resolveSummaryBreakdown({
   people,
   view,
   qrDataUrls = {},
+  payer,
 }: ResolveSummaryBreakdownInput): SummaryBreakdown {
-  const allReceiptsLabel = `All ${view.receipts.length} receipts`;
+  const totalLabel = view.scope === 'all' ? `All ${view.receipts.length} receipts` : 'Total';
   const headerRate = resolveShownRate(view.total);
 
   return {
-    totalLabel: view.scope === 'all' ? allReceiptsLabel : 'Total',
+    totalLabel,
     totalCents: view.total.split.totals.totalCents,
     currency: view.total.currency,
+    note: payer
+      ? `Paid by ${payer.name}`
+      : `Split across ${people.length} ${people.length === 1 ? 'person' : 'people'}`,
     personBreakdowns: people.map((person, colorIndex) => ({
       person,
       colorIndex,
-      headerLabel: view.scope === 'all' ? allReceiptsLabel : 'Total',
+      headerLabel: payer ? describeDebt(person, payer) : totalLabel,
       totalCents: view.total.split.byPerson[person.id].totalCents,
       currency: view.total.currency,
       conversion: headerRate && {
@@ -62,6 +67,10 @@ export function resolveSummaryBreakdown({
     })),
     exchangeRate: headerRate,
   };
+}
+
+function describeDebt(person: Person, payer: Person): string {
+  return person.id === payer.id ? 'Own share' : `Pays ${payer.name}`;
 }
 
 function resolveBody(

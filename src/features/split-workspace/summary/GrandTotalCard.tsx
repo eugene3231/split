@@ -4,6 +4,7 @@ import { formatMoneyAmount, getCurrencySymbol } from '@shared/logic/core/money';
 import { ReceiptNameField } from '@features/split-workspace/components/shared/ReceiptNameField';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { cn } from '@shared/utils/cn';
+import { PayerSelect } from './PayerSelect';
 import { PayNowField } from './PayNowField';
 import { SlipTotal } from './SlipTotal';
 import type { PayNowStatus } from './useSummaryModel';
@@ -16,7 +17,7 @@ interface Props {
   grandTotal: number;
   displayCurrency: CurrencyCode;
   currentReceipt: Receipt | null;
-  people: Person[];
+  payer: Person | undefined;
   /** Overview has no person cards, so the PayNow note points back to By person. */
   showsPersonCards: boolean;
   onRenameReceipt: (id: string, name: string) => void;
@@ -28,7 +29,7 @@ export function GrandTotalCard({
   grandTotal,
   displayCurrency,
   currentReceipt,
-  people,
+  payer,
   showsPersonCards,
   onRenameReceipt,
 }: Props) {
@@ -80,21 +81,12 @@ export function GrandTotalCard({
             {formatMoneyAmount(grandTotal, displayCurrency)}
           </SlipTotal>
         </p>
-        <p className="flex items-center gap-1.5 text-sm text-white/70">
-          <span
-            aria-hidden="true"
-            className="material-symbols-outlined !text-base"
-            style={{ fontVariationSettings: "'FILL' 1" }}
-          >
-            group
-          </span>
-          Split across {people.length} {people.length === 1 ? 'person' : 'people'}
-        </p>
+        <PayerSelect />
       </div>
 
       {(showPayNow || statusMessage) && (
         <div className="mt-3 border-t border-white/10 pt-3">
-          {showPayNow && <PayNowField invalid={payNowStatus === 'invalid'} />}
+          {showPayNow && <PayNowField payer={payer} invalid={payNowStatus === 'invalid'} />}
           <p
             id="paynow-status"
             role={statusMessage ? 'status' : undefined}
@@ -111,7 +103,7 @@ export function GrandTotalCard({
           >
             <PayNowStatusIcon status={payNowStatus} />
             {statusMessage ??
-              "Enter the bill payer's number to add a PayNow QR code to each person's card."}
+              `Enter ${payer ? `${payer.name}'s` : "the bill payer's"} number to add a PayNow QR code to each person's card.`}
           </p>
         </div>
       )}

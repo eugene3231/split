@@ -62,7 +62,10 @@ export type PersonBreakdownBody =
 export interface PersonBreakdown {
   person: Person;
   colorIndex: number;
-  /** Which receipts the person's total covers: "All 3 receipts" or "Total". */
+  /**
+   * What the person's total is: "Pays Alice", or "Own share" for whoever paid. Until a payer is
+   * chosen it says which receipts it covers: "All 3 receipts" or "Total".
+   */
   headerLabel: string;
   totalCents: number;
   currency: CurrencyCode;
@@ -77,6 +80,8 @@ export interface SummaryBreakdown {
   totalLabel: string;
   totalCents: number;
   currency: CurrencyCode;
+  /** "Paid by Alice", or "Split across 3 people" until a payer is chosen. */
+  note: string;
   personBreakdowns: PersonBreakdown[];
   /** The one rate every person's header converts at, when there is one. */
   exchangeRate?: BreakdownExchangeRate;

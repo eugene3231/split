@@ -11,7 +11,7 @@ const props = {
   grandTotal: 1000,
   displayCurrency: 'SGD' as const,
   currentReceipt: null,
-  people: [],
+  payer: undefined,
   showsPersonCards: true,
   onRenameReceipt: vi.fn(),
 };

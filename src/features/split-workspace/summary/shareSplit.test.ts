@@ -57,6 +57,21 @@ describe('buildSplitShareText', () => {
       }),
     ).toBe('Split total: $37.50\n\nAlice: $12.50\nBen: $25.00');
   });
+
+  it('says who pays whom once a payer is chosen', () => {
+    const alice = { id: 'p1', name: 'Alice' };
+    expect(
+      buildSplitShareText({
+        people: [alice, { id: 'p2', name: 'Ben' }],
+        payer: alice,
+        receiptName: 'Dinner',
+        split: makeSplit({ p1: { subtotalCents: 1250 }, p2: { subtotalCents: 2500 } }),
+        currency: 'SGD',
+      }),
+    ).toBe(
+      "Dinner total: $37.50, paid by Alice\n\nAlice's own share: $12.50\nBen pays Alice $25.00",
+    );
+  });
 });
 
 describe('getShareSupport', () => {
