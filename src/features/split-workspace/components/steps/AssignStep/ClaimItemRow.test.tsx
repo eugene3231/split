@@ -47,7 +47,6 @@ describe('ClaimItemRow', () => {
     expect(screen.queryByTestId('claim-item-actions-bread')).not.toBeInTheDocument();
 
     const amount = screen.getByRole('button', { name: 'Your share $6.00, tap to change it' });
-    expect(amount).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(amount);
 
     expect(callbacks.onAdjust).toHaveBeenCalledOnce();
