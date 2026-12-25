@@ -4,14 +4,14 @@ import { ReconciliationNotice } from '@features/split-workspace/components/share
 import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
 import { formatCurrencyFromCents, formatExchangeRate } from '@shared/logic/core/money';
 import { BottomNavStatus } from '@features/split-workspace/components/BottomNav';
-import { getShareSupport } from '@features/split-workspace/summary/shareSplit';
+import { canShareImages } from '@features/split-workspace/summary/shareSplit';
 import { PersonBreakdownCard } from '@features/split-workspace/summary/breakdown/PersonBreakdownCard';
 import { BASE_CURRENCY } from '@shared/constants';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { SummaryTabs } from './SummaryTabs';
 import { CurrencyToggle } from './CurrencyToggle';
 import { GrandTotalCard } from './GrandTotalCard';
-import { ExportActions, SaveImageButton } from './ExportActions';
+import { ExportActions, PrimaryExportButton } from './ExportActions';
 import { AddReceiptButton } from '@features/split-workspace/components/shared/ReceiptTabs';
 import { ImagePreviewModal } from './ImagePreviewModal';
 import { soleReceipt } from '@features/split-workspace/summary/summaryView';
@@ -25,7 +25,7 @@ import { cn } from '@shared/utils/cn';
 import { tearApart } from './tearApart';
 
 export type SummaryStepProps = {
-  /** Where the bottom bar takes the step's primary action, Save image. */
+  /** Where the bottom bar takes the step's primary action, Share or Save image. */
   actionSlot?: HTMLDivElement | null;
   onAddReceipt: () => void;
 };
@@ -55,7 +55,7 @@ export function SummaryStep({ actionSlot, onAddReceipt }: SummaryStepProps) {
   const { payer, receipts, renameReceipt, view, summaryBreakdown, summaryOverview } = model;
   const patchReceipt = useReceiptStore((state) => state.patchReceipt);
   const setActiveReceiptId = useReceiptStore((state) => state.setActiveReceiptId);
-  const { exportState, text, previewUrl, download, preview, share, closePreview } =
+  const { exportState, text, previewUrl, download, preview, share, copy, closePreview } =
     useSummaryExport({ model, mode });
 
   const receiptForExport = soleReceipt(view);
@@ -68,7 +68,7 @@ export function SummaryStep({ actionSlot, onAddReceipt }: SummaryStepProps) {
     onAddReceipt();
   };
 
-  const nativeShareSupported = getShareSupport() === 'native';
+  const [canShareImage] = useState(canShareImages);
   const isOverview = mode === 'overview';
 
   return (
@@ -132,8 +132,8 @@ export function SummaryStep({ actionSlot, onAddReceipt }: SummaryStepProps) {
           <ExportActions
             exportState={exportState}
             text={text}
-            nativeShareSupported={nativeShareSupported}
-            onShare={share}
+            onDownload={canShareImage ? download : undefined}
+            onCopy={copy}
             onPreview={preview}
           />
         </div>
@@ -190,7 +190,12 @@ export function SummaryStep({ actionSlot, onAddReceipt }: SummaryStepProps) {
                 view.total.currency,
               )}
             />
-            <SaveImageButton exportState={exportState} onDownload={download} />
+            <PrimaryExportButton
+              exportState={exportState}
+              canShareImage={canShareImage}
+              onShare={share}
+              onDownload={download}
+            />
           </>,
           actionSlot,
         )}

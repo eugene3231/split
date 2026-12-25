@@ -2,64 +2,80 @@ import { useId, useRef } from 'react';
 import { cn } from '@shared/utils/cn';
 import type { SummaryExportState } from './useSummaryExport';
 
-interface SaveImageButtonProps {
+interface PrimaryExportButtonProps {
   exportState: SummaryExportState;
+  canShareImage: boolean;
+  onShare: () => void;
   onDownload: () => void;
 }
 
-/** The summary's primary action. It sits in the bottom bar, where other steps put Continue. */
-export function SaveImageButton({ exportState, onDownload }: SaveImageButtonProps) {
+/**
+ * The summary's primary action. It sits in the bottom bar, where other steps put Continue.
+ * It shares the image where the browser can, and saves it where it cannot.
+ */
+export function PrimaryExportButton({
+  exportState,
+  canShareImage,
+  onShare,
+  onDownload,
+}: PrimaryExportButtonProps) {
   const busy = exportState.kind === 'busy' ? exportState.action : null;
   return (
     <button
       type="button"
-      data-testid="export-save-image-btn"
-      onClick={onDownload}
+      data-testid={canShareImage ? 'export-share-image-btn' : 'export-save-image-btn'}
+      onClick={canShareImage ? onShare : onDownload}
       disabled={busy !== null}
+      aria-live="polite"
       className="flex shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-white px-5 py-3 text-sm font-semibold text-primary transition-all active:scale-95 disabled:opacity-60"
     >
       <span aria-hidden="true" className="material-symbols-outlined text-lg">
-        image
+        {canShareImage ? 'share' : 'image'}
       </span>
-      {busy === 'download' ? 'Generating…' : 'Save image'}
+      {canShareImage ? shareLabel(exportState) : saveLabel(busy)}
     </button>
   );
+}
+
+function shareLabel(exportState: SummaryExportState): string {
+  if (exportState.kind === 'share-ready') return 'Tap to share';
+  if (exportState.kind === 'busy' && exportState.action === 'share') return 'Preparing…';
+  return 'Share';
+}
+
+function saveLabel(busy: string | null): string {
+  return busy === 'download' ? 'Generating…' : 'Save image';
 }
 
 interface Props {
   exportState: SummaryExportState;
   text: string;
-  nativeShareSupported: boolean;
-  onShare: () => void;
+  /** Left out where saving is already the primary action. */
+  onDownload?: () => void;
+  onCopy: () => void;
   onPreview?: () => void;
   className?: string;
+}
+
+/** The button that failed is in the bottom bar, and on a phone this sits below every card. */
+function scrollIntoView(element: HTMLElement | null) {
+  element?.scrollIntoView?.({ block: 'center' });
 }
 
 export function ExportActions({
   exportState,
   text,
-  nativeShareSupported,
-  onShare,
+  onDownload,
+  onCopy,
   onPreview,
   className,
 }: Props) {
   const textId = useId();
   const textRef = useRef<HTMLTextAreaElement>(null);
   const busy = exportState.kind === 'busy' ? exportState.action : null;
-  const textSuccess = exportState.kind === 'text-success';
+  const isCopied = exportState.kind === 'copied';
   const error =
     exportState.kind === 'error' || exportState.kind === 'manual-copy' ? exportState.message : null;
-  const shareLabel = textSuccess
-    ? exportState.method === 'native'
-      ? 'Shared!'
-      : 'Copied!'
-    : busy === 'share'
-      ? nativeShareSupported
-        ? 'Sharing…'
-        : 'Copying…'
-      : nativeShareSupported
-        ? 'Share'
-        : 'Copy text';
 
   const secondaryClass =
     'flex min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-2.5 text-sm font-semibold text-on-surface transition-colors hover:border-outline hover:bg-surface-container-low disabled:opacity-60';
@@ -70,16 +86,30 @@ export function ExportActions({
         <button
           type="button"
           data-testid="export-copy-text-btn"
-          onClick={onShare}
+          onClick={onCopy}
           disabled={busy !== null}
           aria-live="polite"
           className={secondaryClass}
         >
           <span aria-hidden="true" className="material-symbols-outlined text-lg">
-            {textSuccess ? 'check' : nativeShareSupported ? 'share' : 'content_copy'}
+            {isCopied ? 'check' : 'content_copy'}
           </span>
-          {shareLabel}
+          {isCopied ? 'Copied!' : busy === 'copy' ? 'Copying…' : 'Copy text'}
         </button>
+        {onDownload && (
+          <button
+            type="button"
+            data-testid="export-save-image-btn"
+            onClick={onDownload}
+            disabled={busy !== null}
+            className={secondaryClass}
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-lg">
+              image
+            </span>
+            {saveLabel(busy)}
+          </button>
+        )}
         {import.meta.env.DEV && onPreview && (
           <button
             type="button"
@@ -95,7 +125,7 @@ export function ExportActions({
         )}
       </div>
       {error && (
-        <p id={`${textId}-error`} role="alert" className="text-sm text-error">
+        <p ref={scrollIntoView} id={`${textId}-error`} role="alert" className="text-sm text-error">
           {error}
         </p>
       )}

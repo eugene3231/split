@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SummaryStep } from './SummaryStep';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
@@ -111,17 +111,22 @@ describe('SummaryStep', () => {
     expect(screen.getByLabelText("Alice's PayNow number")).toBeInTheDocument();
   });
 
-  it('reports the successful native share as shared', async () => {
+  it('leads with Share where images can be shared, and keeps Save image beside Copy text', () => {
     seedDinner();
-    vi.stubGlobal('navigator', { share: vi.fn().mockResolvedValue(undefined) });
-    render(<SummaryStep onAddReceipt={vi.fn()} />);
+    const bar = document.body.appendChild(document.createElement('div'));
+    const renderStep = () => render(<SummaryStep actionSlot={bar} onAddReceipt={vi.fn()} />);
 
-    fireEvent.click(screen.getByTestId('export-copy-text-btn'));
+    vi.stubGlobal('navigator', { share: vi.fn(), canShare: () => true });
+    const { unmount } = renderStep();
+    expect(within(bar).getByRole('button', { name: 'Share' })).toBeInTheDocument();
+    expect(bar).not.toContainElement(screen.getByRole('button', { name: 'Save image' }));
+    unmount();
 
-    await waitFor(() =>
-      expect(screen.getByTestId('export-copy-text-btn')).toHaveTextContent('Shared!'),
-    );
-    expect(screen.queryByText('Copied!')).toBeNull();
+    vi.stubGlobal('navigator', {});
+    renderStep();
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Save image' }));
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
+    bar.remove();
   });
 
   it('shows selectable current split text when browser copy is unavailable', async () => {

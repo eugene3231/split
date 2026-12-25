@@ -6,6 +6,7 @@ The Summary step shows what everyone owes, as one card per person or as a table.
 
 - `summary-cards` shows each person's total By person. A tap on a card opens it to their items and PayNow code. **Proven by `test-split-summary`.**
 - `summary-copy-text` copies a text summary with every person and the total. **Proven by `test-split-summary`.**
+- `summary-share-image` hands the PNG to another app from the bottom bar, where the browser can share images. Elsewhere the bottom bar saves it. **Proven by `share-image`**, with a stand-in for the share sheet. A real phone's sheet is not driven.
 - `summary-save-image` downloads a PNG of the current view. **Proven by `test-split-summary`.**
 - `summary-billed-currency` totals a bill in the one currency its billed receipts share. A blank receipt keeps its tab and its place in `All N receipts`, but has no say in the currency. **Proven by `foreign-totals`** (one MYR receipt beside a blank SGD one). Receipts billed in different currencies still total in SGD, with a note saying why. That case is covered by unit tests only.
 - `summary-overview` switches to the who-had-what table. **Proven by `foreign-totals`**, which also saves its PNG.
@@ -25,6 +26,7 @@ Preconditions:
 
 - **Cards.** `grand-total-card` holds the total (`$61.15` for Lunch for 3). Each card is a level-3 heading with the person's name followed by `Total` and the amount, so assert on `page.getByRole('main').last().ariaSnapshot()`.
 - **Copy text.** Run `page.getByTestId('export-copy-text-btn').click()`, then read `navigator.clipboard.readText()` in the page. The run grants clipboard permissions.
+- **Share.** `export-share-image-btn` is there only when `navigator.canShare` accepts a PNG, which Chromium on Linux does not. Copy the stand-in from `share-image`.
 - **Save image.** Run `Promise.all([page.waitForEvent('download'), page.getByTestId('export-save-image-btn').click()])` and `download.saveAs(join(evidenceDir, ...))`. Read the saved PNG and compare it with the screen.
 - **Open a card.** Run `page.getByRole('button', { name: 'Bob', exact: true }).click()`. Cards start closed, so item names are not on the page before that. The PNG always lists them.
 - **Table.** Run `page.getByRole('radio', { name: 'Table' }).click()`. The table scrolls in `overview-table-scroll`, with the people row in `overview-pinned-people`.
