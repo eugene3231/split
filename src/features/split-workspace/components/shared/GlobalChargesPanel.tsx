@@ -1,7 +1,7 @@
 import type { Receipt } from '@shared/types';
 import { ChargeToggle } from '@features/split-workspace/components/shared/ChargeToggle';
 import { TipControl } from '@features/split-workspace/components/shared/TipControl';
-import { resolveTipGuidance } from '@features/split-workspace/logic/tipGuidance';
+import { describeUsualTip } from '@features/split-workspace/logic/tipGuidance';
 import { SummaryTotals } from '@features/split-workspace/components/shared/SummaryTotals';
 import { ReconciliationNotice } from '@features/split-workspace/components/shared/ReconciliationNotice';
 import { formatMoneyAmount, formatMoneyInput, getCurrencySymbol } from '@shared/logic/core/money';
@@ -57,7 +57,7 @@ export function GlobalChargesPanel({ receipt }: Props) {
         <TipControl
           tip={tip}
           onChange={(next) => patchReceipt(id, { tip: next })}
-          guidance={resolveTipGuidance({ partySize: people.length, serviceCharge })}
+          hint={describeUsualTip({ partySize: people.length, serviceCharge })}
           currency={currency}
         />
       </div>
