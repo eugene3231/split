@@ -11,7 +11,7 @@ Each summary view is drawn twice: in React on screen, and on a canvas for the ex
 
 - **Which rows appear, and in what order.** `resolveSummaryBreakdown` and `resolveSummaryOverview` return each card and each table section as a list of rows (`BreakdownRow`, `OverviewRow` in each folder's `types.ts`). Both renderers walk that list. Neither chooses whether a heading, a rule, a charge, an empty message or a PayNow code is there.
 - **Every kind of row is handled in both.** The renderers `switch` on `row.kind`. A new kind fails `pnpm typecheck` in the screen component, the canvas layout and the canvas drawing until each one handles it.
-- **The wording of amounts.** `breakdown/breakdownFormat.ts` formats the `—` for an item a person had none of, the sign on a charge, and the `≈` and rate lines. Both card renderers call it.
+- **The wording of amounts.** `breakdown/breakdownFormat.ts` formats an item's amount, the sign on a charge, and the `≈` and rate lines. Both card renderers call it.
 - **The image is drawn where it was measured.** `layoutCard` places everything in a card once. The image is sized from that layout and drawn from the same object.
 
 So a change to what a card or the table contains is made in `summaryBreakdown.ts` or `summaryOverview.ts`, with a test beside it, and both renderers follow.
@@ -24,17 +24,17 @@ When you change how one renderer looks, open the other and make the matching cha
 
 ## Differences that are meant
 
-| What                                | On screen                                                                | In the PNG                                                                 | Why                                                                 |
-| ----------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Exchange rate on a person's card    | Under each person's total                                                | Once, in the grand total band; a person's header gives only the `≈` amount | Side by side in one image, the same rate would repeat on every card |
-| A name too long for the card header | The total wraps under the name                                           | The name is cut with an ellipsis                                           | The image card is a fixed 760px wide                                |
-| A long item name on a card          | Wraps for as many lines as it needs                                      | Wraps to two lines, then an ellipsis                                       | A row in the image has a fixed height per line                      |
-| PayNow code                         | A button that downloads the code, pushed to the bottom of the card       | The code alone, lined up along the bottom of the row of cards              | A PNG cannot be clicked; cards in a row share one height            |
-| People row of the overview          | Pinned under the app bar while the page scrolls                          | Drawn once at the top                                                      | The image shows the whole table at once                             |
-| A long item name in the overview    | Clamped to two lines on a phone, unclamped above that                    | One line, cut with an ellipsis                                             | A row in the image has one fixed height                             |
-| Overview wider than a phone         | "Swipe for all N" beside the table's heading                             | Not drawn                                                                  | The image shows every column at once                                |
-| Arrival                             | The cards tear apart, and cards settle on scroll                         | Drawn at rest                                                              | A PNG does not move                                                 |
-| Who owes what list                  | Beside the By person cards from 1024px wide, each name jumps to its card | Not drawn                                                                  | The image shows every card at once                                  |
+| What                                | On screen                                                      | In the PNG                                                                 | Why                                                                 |
+| ----------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Items on a person's card            | Hidden until the card is tapped                                | Always listed                                                              | A PNG has nothing to tap, and whoever gets it wants to check it     |
+| Exchange rate on a person's card    | Under each person's total                                      | Once, in the grand total band; a person's header gives only the `≈` amount | Side by side in one image, the same rate would repeat on every card |
+| A name too long for the card header | The total wraps under the name                                 | The name is cut with an ellipsis                                           | The image card is a fixed 760px wide                                |
+| A long item name on a card          | Wraps for as many lines as it needs                            | Wraps to two lines, then an ellipsis                                       | A row in the image has a fixed height per line                      |
+| PayNow code                         | A button that downloads the code, at the end of an opened card | The code alone, lined up along the bottom of the row of cards              | A PNG cannot be clicked; cards in a row share one height            |
+| People row of the overview          | Pinned under the app bar while the page scrolls                | Drawn once at the top                                                      | The image shows the whole table at once                             |
+| A long item name in the overview    | Clamped to two lines on a phone, unclamped above that          | One line, cut with an ellipsis                                             | A row in the image has one fixed height                             |
+| Overview wider than a phone         | "Swipe for all N" beside the table's heading                   | Not drawn                                                                  | The image shows every column at once                                |
+| Arrival                             | The cards tear apart, and cards settle on scroll               | Drawn at rest                                                              | A PNG does not move                                                 |
 
 ## Overview columns
 

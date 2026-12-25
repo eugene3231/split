@@ -99,7 +99,7 @@ export default async function foreignTotals({ page, step, aria, save, assert, ev
   await step('save the By person image', () => saveImage('by-person'));
 
   await step('the overview totals in MYR and lists both receipts, and saves', async () => {
-    await page.getByRole('radio', { name: 'Overview' }).click();
+    await page.getByRole('radio', { name: 'Table' }).click();
     const table = await page.getByTestId('overview-table-scroll').innerText();
     assert.match(table, /Nasi Lemak/);
     assert.match(table, /Receipt 1 total\s*\$0\.00/, 'the blank receipt is still listed');

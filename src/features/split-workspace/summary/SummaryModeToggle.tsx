@@ -4,7 +4,7 @@ export type SummaryMode = 'by-person' | 'overview';
 
 const MODES = [
   { value: 'by-person', label: 'By person' },
-  { value: 'overview', label: 'Overview' },
+  { value: 'overview', label: 'Table' },
 ] as const;
 
 interface Props {

@@ -32,10 +32,17 @@ export default async function testSplitSummary({
       ['Charlie', '11.99'],
     ]) {
       const card = new RegExp(
-        `heading "${name}" \\[level=3\\]\\n\\s+- text: Total\\n\\s+- paragraph: \\$${total.replace('.', '\\.')}`,
+        `heading "${name}" \\[level=3\\]:\\n\\s+- button "${name}"\\n\\s+- text: Total\\n\\s+- paragraph: \\$${total.replace('.', '\\.')}`,
       );
       assert.match(tree, card, `${name}'s card total is $${total}`);
     }
+  });
+
+  await step('a card opens to list what that person had', async () => {
+    assert.equal(await page.getByText('Pasta Alfredo').count(), 0, 'cards start closed');
+    await page.getByRole('button', { name: 'Bob', exact: true }).click();
+    await page.getByText('Pasta Alfredo').waitFor();
+    assert.equal(await page.getByText('Avocado Toast').count(), 0, "Alice's card stays closed");
   });
 
   await step('copy text puts every person and the total on the clipboard', async () => {

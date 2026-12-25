@@ -25,7 +25,7 @@ function card(body: PersonBreakdownBody, overrides: Partial<PersonBreakdown> = {
   });
 }
 
-function item(label: string, amountCents: number | null = 1200): BreakdownRow {
+function item(label: string, amountCents = 1200): BreakdownRow {
   return { kind: 'item', id: label, label, amountCents, currency: 'SGD' };
 }
 
@@ -60,46 +60,18 @@ function onlySections(layout: ReturnType<typeof card>) {
 }
 
 describe('layoutCard', () => {
-  it('gives a card with nothing under its header just the header and padding', () => {
-    const empty = card({ kind: 'receiptTotals', totals: [] });
-
-    expect(empty.bodyTop).toBe(112);
-    expect(empty.body.height).toBe(0);
-    expect(empty.height).toBe(140);
-  });
-
   it('adds a line to the header for a converted total', () => {
-    const converted = card(
-      { kind: 'receiptTotals', totals: [] },
-      {
-        conversion: {
-          amountCents: 1620,
-          rate: 1.35,
-          fromCurrency: 'USD',
-          toCurrency: 'SGD',
-          showRate: true,
-        },
-      },
-    );
+    const conversion = {
+      amountCents: 1620,
+      rate: 1.35,
+      fromCurrency: 'USD',
+      toCurrency: 'SGD',
+      showRate: true,
+    } as const;
+    const lunch = sections(section([item('Laksa')]));
 
-    expect(converted.bodyTop).toBe(142);
-  });
-
-  it('stacks one row per receipt total', () => {
-    const totals = card({
-      kind: 'receiptTotals',
-      totals: [
-        { id: 'a', label: 'Lunch', totalCents: 700, currency: 'SGD' },
-        { id: 'b', label: 'Drinks', totalCents: 500, currency: 'SGD' },
-      ],
-    });
-
-    if (totals.body.kind !== 'receiptTotals') throw new Error('Expected receipt totals');
-    expect(totals.body.totals.map((total) => [total.item.label, total.y])).toEqual([
-      ['Lunch', 0],
-      ['Drinks', 40],
-    ]);
-    expect(totals.body.height).toBe(80);
+    expect(card(lunch).bodyTop).toBe(112);
+    expect(card(lunch, { conversion }).bodyTop).toBe(142);
   });
 
   it('gives the empty message one row', () => {

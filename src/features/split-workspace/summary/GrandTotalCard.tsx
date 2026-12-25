@@ -168,7 +168,7 @@ function getPayNowStatusMessage(status: PayNowStatus, showsPersonCards: boolean)
       return 'Generating PayNow QR codes…';
     case 'ready':
       return showsPersonCards
-        ? "PayNow QR codes are at the bottom of each person's card."
+        ? "Open a person's card for their PayNow QR code."
         : 'PayNow QR codes are in By person.';
     case 'unavailable':
       return 'No QR codes yet. No one has an amount to pay.';

@@ -57,8 +57,14 @@ export default async function manualSplit({ page, step, aria, storage, assert })
     await page.getByTestId('grand-total-card').waitFor();
     assert.match(await page.getByTestId('grand-total-card').innerText(), /15\.00/);
     const tree = await page.getByRole('main').last().ariaSnapshot();
-    assert.match(tree, /heading "Dana" \[level=3\]\n\s+- text: Total\n\s+- paragraph: \$12\.00/);
-    assert.match(tree, /heading "Eli" \[level=3\]\n\s+- text: Total\n\s+- paragraph: \$3\.00/);
+    assert.match(
+      tree,
+      /heading "Dana" \[level=3\]:\n\s+- button "Dana"\n\s+- text: Total\n\s+- paragraph: \$12\.00/,
+    );
+    assert.match(
+      tree,
+      /heading "Eli" \[level=3\]:\n\s+- button "Eli"\n\s+- text: Total\n\s+- paragraph: \$3\.00/,
+    );
   });
 
   await step('the draft is saved with both assignments', async () => {
