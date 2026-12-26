@@ -288,6 +288,7 @@ describe('AssignStep', () => {
     refresh();
     expect(assignmentOf('weighted')).toEqual(equalShares(['p1', 'p2']));
     expect(splitEvenly()).toBeDisabled();
+    expect(splitEvenly()).toHaveTextContent('Everyone');
 
     fireEvent.click(takeAlone());
     refresh();
