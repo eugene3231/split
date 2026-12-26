@@ -39,20 +39,6 @@ const makeReceipt = (id: string, name: string): Receipt =>
   }) as Receipt;
 
 describe('SummaryTabs', () => {
-  it('omits the total tab for a single receipt', () => {
-    render(
-      <SummaryTabs
-        receipts={[makeReceipt('r1', 'Dinner')]}
-        activeTab="r1"
-        onTabChange={vi.fn()}
-        onRenameReceipt={vi.fn()}
-      />,
-    );
-
-    expect(screen.queryByTestId('summary-tab-total')).toBeNull();
-    expect(screen.getByTestId('summary-tab-receipt-0')).toHaveTextContent('Dinner');
-  });
-
   it('calls onTabChange when the total tab is clicked', () => {
     const onTabChange = vi.fn();
     const receipts = [makeReceipt('r1', 'Dinner'), makeReceipt('r2', 'Lunch')];
@@ -62,6 +48,7 @@ describe('SummaryTabs', () => {
         activeTab="r1"
         onTabChange={onTabChange}
         onRenameReceipt={vi.fn()}
+        onAddReceipt={vi.fn()}
       />,
     );
 
@@ -80,6 +67,7 @@ describe('SummaryTabs', () => {
         activeTab="r1"
         onTabChange={onTabChange}
         onRenameReceipt={onRenameReceipt}
+        onAddReceipt={vi.fn()}
       />,
     );
 

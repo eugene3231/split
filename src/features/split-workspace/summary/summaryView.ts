@@ -24,7 +24,6 @@ export interface ViewAmounts {
 
 export interface ReceiptView extends ViewAmounts {
   receipt: Receipt;
-  /** The receipt's name, or "Receipt 2" for one that has none. */
   name: string;
 }
 
@@ -55,12 +54,12 @@ export function resolveSummaryView({
   activeTab,
   showBaseCurrency,
 }: ResolveSummaryViewInput): SummaryView {
-  const resolve = (receiptSplit: ReceiptSplit, index: number) =>
-    resolveReceiptView(receiptSplit, index, exchangeRates, showBaseCurrency);
+  const resolve = (receiptSplit: ReceiptSplit) =>
+    resolveReceiptView(receiptSplit, exchangeRates, showBaseCurrency);
 
-  const activeIndex = receiptSplits.findIndex(({ receipt }) => receipt.id === activeTab);
-  if (activeIndex !== -1) {
-    const only = resolve(receiptSplits[activeIndex], activeIndex);
+  const active = receiptSplits.find(({ receipt }) => receipt.id === activeTab);
+  if (active) {
+    const only = resolve(active);
     return {
       scope: 'one',
       receipts: [only],
@@ -102,7 +101,6 @@ export function soleReceipt(view: SummaryView): Receipt | null {
 
 function resolveReceiptView(
   { receipt, split }: ReceiptSplit,
-  index: number,
   exchangeRates: Record<string, number>,
   showBaseCurrency: boolean,
 ): ReceiptView {
@@ -115,7 +113,7 @@ function resolveReceiptView(
   );
   return {
     receipt,
-    name: receipt.name || `Receipt ${index + 1}`,
+    name: receipt.name,
     split: showBaseCurrency ? baseSplit : split,
     baseSplit,
     currency: showBaseCurrency ? BASE_CURRENCY : receipt.currency,

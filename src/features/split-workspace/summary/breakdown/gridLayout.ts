@@ -21,7 +21,7 @@ export function layoutGrid(heights: number[], columns: number, gap: number): Gri
     row.forEach((_, column) => placements.push({ column, y, height: rowHeight }));
     y += rowHeight + gap;
   }
-  return { columns, placements, height: Math.max(0, y - gap) };
+  return { columns, placements, height: y - gap };
 }
 
 const MIN_GAIN = 0.9;

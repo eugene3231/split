@@ -244,7 +244,7 @@ describe('SummaryStep', () => {
     seedStore(
       [alice],
       [
-        makeReceipt({ id: 'r1', name: '' }),
+        makeReceipt({ id: 'r1' }),
         makeReceipt({
           id: 'r2',
           name: 'KL',
@@ -419,11 +419,12 @@ describe('SummaryStep', () => {
     expect(screen.getAllByRole('button', { name: 'Reset split' })).toHaveLength(1);
   });
 
-  it('adds a receipt from the receipt tabs row', () => {
+  it('shows no receipt tabs for one receipt, only a button to add another', () => {
     seedDinner();
     const onAddReceipt = vi.fn();
     render(<SummaryStep onAddReceipt={onAddReceipt} onResetSplit={vi.fn()} />);
 
+    expect(screen.queryByRole('tablist')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Add receipt' }));
 
     expect(onAddReceipt).toHaveBeenCalledOnce();

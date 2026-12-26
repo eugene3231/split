@@ -256,17 +256,6 @@ describe('resolveSummaryView — one receipt', () => {
     // 500 cents * 1.5 = 750 SGD cents
     expect(view.total.baseSplit.byPerson.p1.totalCents).toBe(750);
   });
-
-  it('names an unnamed receipt by its position among all receipts, on either tab', () => {
-    const receiptSplits: ResolveSummaryViewInput['receiptSplits'] = [
-      { receipt: r1, split: sgdSplit },
-      { receipt: { ...r2, name: '' }, split: usdSplit },
-    ];
-    const combined = resolveSummaryView(makeInput({ receiptSplits }));
-    const alone = resolveSummaryView(makeInput({ receiptSplits, activeTab: 'r2' }));
-    expect(combined.receipts.map((entry) => entry.name)).toEqual(['Receipt r1', 'Receipt 2']);
-    expect(alone.receipts[0].name).toBe('Receipt 2');
-  });
 });
 
 describe('resolveSummaryView — a blank receipt beside billed ones', () => {
