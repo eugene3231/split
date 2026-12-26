@@ -42,7 +42,7 @@ Keep it quiet: white paper, ink text, and a person's colour only in small things
 
 ## Checking your work
 
-`pnpm check` runs typecheck, lint, format, the build and the tests your branch affects, all at once, and prints only what failed. Without `pnpm` on the PATH, run `node scripts/check.mjs`. The pre-push hook runs the same thing. CI runs the full test suite and every browser journey on each pull request, so locally run only the journeys for the screens you changed.
+`pnpm check` runs typecheck, lint, format, the build and the tests your branch affects, all at once, and prints only what failed. Without `pnpm` on the PATH, run `node scripts/check.mjs`. The pre-push hook runs it with `--all`, which runs every test. CI runs every browser journey on each pull request, so locally run only the journeys for the screens you changed.
 
 For a change to how the app looks, show phone and desktop screenshots of a rough version and get a yes before writing its tests and docs.
 
