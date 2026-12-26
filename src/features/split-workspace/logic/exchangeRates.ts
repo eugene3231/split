@@ -1,4 +1,4 @@
-import { CURRENCY_CODES, currencyInfo, type CurrencyCode } from '@shared/constants';
+import { currencyInfo, type CurrencyCode } from '@shared/constants';
 import { CHARGE_KINDS } from '@shared/types';
 import type { Amounts, ChargeKind, SplitLine, SplitResult } from '@shared/types';
 import { allocate, allocateCents } from '@features/split-workspace/logic/split/allocation';
@@ -7,11 +7,6 @@ import {
   mapCharges,
   signedCharge,
 } from '@features/split-workspace/logic/split/amounts';
-
-/** A rate for every currency, used until live rates have loaded. */
-export const FALLBACK_RATES: Record<string, number> = Object.fromEntries(
-  CURRENCY_CODES.map((code) => [code, currencyInfo(code).fallbackRate]),
-);
 
 /**
  * What one unit of `currency` is worth in the base currency. A rate the user typed for the
