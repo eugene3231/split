@@ -4,6 +4,7 @@
 import { spawnSync } from 'node:child_process';
 import { delimiter, resolve } from 'node:path';
 import { runChild } from './runChild.mjs';
+import { takeTurn } from './takeTurn.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -34,7 +35,14 @@ async function run([name, command]) {
   return { name, command, code, output };
 }
 
+// Several checkouts share one machine. Checks that all run at once take longer and make good tests
+// time out. A minute keeps a push under the two minutes after which agents' shells give up on it.
+const endTurn = await takeTurn({
+  maxWaitMs: 60_000,
+  onWait: () => console.log('waiting for checks in other checkouts'),
+});
 const results = await Promise.all(Object.entries(checks).map(run));
+endTurn();
 const failed = results.filter(({ code }) => code !== 0);
 for (const { name, command, output } of failed) {
   console.log(`\n--- ${name}: ${command}\n${output.trim()}`);

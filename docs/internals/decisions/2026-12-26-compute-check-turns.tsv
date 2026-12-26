@@ -1,0 +1,4 @@
+ts	phase	decision	why	evidence	result
+2026-12-26T10:16:51Z	checks	checks in different checkouts take turns, one turn for every three cores	each checkout sizes its run as if it had the machine to itself	three full checks at once, two test workers each	peak memory 4.3 to 2.9 GB; CPU about the same (223 and 210 seconds); all three done in 91 seconds, not 70
+2026-12-26T10:16:51Z	checks	a turn is a listening port on 127.0.0.1	the system frees it when the process stops, so a killed check leaves no stale lock, and it works on macOS	a holder stopped with kill -9	the next check started at once
+2026-12-26T10:16:51Z	checks	a check waits for a minute at most, then runs anyway	a push has to finish before an agent shell gives up on it at two minutes	scripts/takeTurn.mjs	went ahead without a turn when the limit passed or the port was refused
