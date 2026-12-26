@@ -16,7 +16,6 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
-import { runChild } from '../../../../scripts/runChild.mjs';
 
 const SKILL_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = resolve(SKILL_DIR, '../../..');
@@ -329,7 +328,18 @@ async function run(args) {
     );
     process.exit(1);
   }
+  const browser = await launchBrowser(options.headed);
+  let passed;
+  try {
+    passed = await drive(options, instance, browser);
+  } finally {
+    await browser.close();
+  }
+  process.exit(passed ? 0 : 1);
+}
 
+/** Runs one journey in fresh browser contexts, writes its evidence, and resolves with whether it passed. */
+async function drive(options, instance, browser, log = console.log) {
   const journeyPath = resolveJourney(options.journey);
   const journeyName = journeyPath
     .split('/')
@@ -343,15 +353,15 @@ async function run(args) {
   const consoleErrors = [];
   const pageErrors = [];
   const externalRequests = [];
-  const browser = await launchBrowser(options.headed);
-
   const contextOptions = {
     ...parseViewport(options.viewport),
     acceptDownloads: true,
     permissions: ['clipboard-read', 'clipboard-write'],
   };
+  const contexts = [];
   const openContext = async (label) => {
     const context = await browser.newContext(contextOptions);
+    contexts.push(context);
     context.setDefaultTimeout(ACTION_TIMEOUT_MS);
     context.setDefaultNavigationTimeout(30_000);
     if (options.offline)
@@ -420,7 +430,7 @@ async function run(args) {
         ms: Date.now() - startedAt,
         shot: await shot(label.replace(/\W+/g, '-').toLowerCase()),
       });
-      console.log(`ok   ${label}`);
+      log(`ok   ${label}`);
       return result;
     } catch (error) {
       steps.push({
@@ -430,7 +440,7 @@ async function run(args) {
         error: String(error),
         shot: await shot('failure').catch(() => null),
       });
-      console.log(`FAIL ${label}: ${error.message}`);
+      log(`FAIL ${label}: ${error.message}`);
       throw error;
     }
   };
@@ -440,6 +450,8 @@ async function run(args) {
   try {
     await page.goto(instance.url);
     await page.getByTestId('workspace').waitFor();
+    // Contexts of one browser share a clipboard, and a sweep reuses the browser.
+    await page.evaluate(() => navigator.clipboard.writeText(''));
     const { default: journey } = await import(pathToFileURL(journeyPath).href);
     await journey({
       page,
@@ -459,7 +471,7 @@ async function run(args) {
     failure = String(error.stack ?? error);
   } finally {
     await main.context.tracing.stop({ path: join(dir, 'trace.zip') });
-    await browser.close();
+    await Promise.all(contexts.map((context) => context.close()));
   }
 
   const report = {
@@ -477,12 +489,12 @@ async function run(args) {
     externalRequests,
   };
   writeFileSync(join(dir, 'run.json'), JSON.stringify(report, null, 2));
-  console.log(
+  log(
     `${status.toUpperCase()} ${journeyName} (${options.viewport}, ${options.on} ${instance.head})`,
   );
-  if (failure) console.log(failure);
-  console.log(`evidence: ${dir}`);
-  process.exit(status === 'passed' ? 0 : 1);
+  if (failure) log(failure);
+  log(`evidence: ${dir}`);
+  return status === 'passed';
 }
 
 function parseSweepArgs(args) {
@@ -515,29 +527,29 @@ async function sweep(args) {
   const startedAt = Date.now();
   let failures = 0;
 
+  const instance = readInstance(on);
+  // One browser per job, not one for all: journeys that run at the same time need their own clipboard.
   const worker = async () => {
-    for (let next = queue.shift(); next; next = queue.shift()) {
-      const { code, output } = await runChild(
-        process.execPath,
-        [
-          fileURLToPath(import.meta.url),
-          'run',
-          next.journey,
-          '--viewport',
-          next.viewport,
-          '--on',
-          on,
-          '--offline',
-        ],
-        { cwd: REPO },
-      );
-      console.log(`${code === 0 ? 'ok  ' : 'FAIL'} ${next.journey} (${next.viewport})`);
-      if (code === 0) continue;
-      failures++;
-      console.log(output.trim());
+    const browser = await launchBrowser();
+    try {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const lines = [];
+        const passed = await drive({ ...next, on, offline: true }, instance, browser, (line) =>
+          lines.push(line),
+        ).catch((error) => {
+          lines.push(String(error.stack ?? error));
+          return false;
+        });
+        console.log(`${passed ? 'ok  ' : 'FAIL'} ${next.journey} (${next.viewport})`);
+        if (passed) continue;
+        failures++;
+        console.log(lines.join('\n'));
+      }
+    } finally {
+      await browser.close();
     }
   };
-  await Promise.all(Array.from({ length: jobs }, worker));
+  await Promise.all(Array.from({ length: Math.min(jobs, total) }, worker));
 
   const seconds = Math.round((Date.now() - startedAt) / 1000);
   console.log(`${total - failures} of ${total} passed in ${seconds}s`);
