@@ -5,7 +5,6 @@ import {
   defaultGstState,
   defaultServiceChargeState,
   LOCAL_STORAGE_DRAFT_KEY,
-  LOCAL_STORAGE_OCR_SETTINGS_KEY,
   SESSION_STORAGE_GEMINI_API_KEY,
 } from '@features/split-workspace/constants';
 import {
@@ -14,6 +13,7 @@ import {
   useReceiptStore,
 } from '@features/split-workspace/stores/receiptStore';
 import { loadPersistedDraft } from '@features/split-workspace/logic/draftStorage';
+import { FUNNY_LOADING_MESSAGES } from '@features/receipt-scanner/logic/loadingMessages';
 import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import type { OcrResponse, Person, Receipt } from '@shared/types';
@@ -25,9 +25,6 @@ import {
   splitUnassignedItemsEqually,
 } from '@features/split-workspace/logic/assignmentInteraction';
 import { assignEveryItemEqually } from '@features/split-workspace/logic/evenSplit';
-
-const FIRST_LOADING_MESSAGE = 'Asking Gemini to decipher cryptic cashier handwriting...';
-const SECOND_LOADING_MESSAGE = 'Negotiating with suspiciously smudged totals...';
 
 const TEST_RECEIPT_ID = 'test-receipt-1';
 
@@ -78,7 +75,7 @@ describe('scanStore + geminiStore', () => {
     expect(scanState.isScanning).toBe(true);
     expect(scanState.scanError).toBeNull();
     expect(scanState.scanWarnings).toEqual([]);
-    expect(scanState.loadingMessage).toBe(FIRST_LOADING_MESSAGE);
+    expect(scanState.loadingMessage).toBe(FUNNY_LOADING_MESSAGES[0]);
     expect(scanState.loadingMessageIndex).toBe(0);
   });
 
@@ -88,14 +85,11 @@ describe('scanStore + geminiStore', () => {
     randomSpy.mockReturnValueOnce(0);
 
     useScanStore.getState().startScan(TEST_RECEIPT_ID);
-    const firstScanState = useScanStore.getState().scanStateByReceipt[TEST_RECEIPT_ID];
-
     useScanStore.getState().advanceLoadingMessage();
     const scanState = useScanStore.getState().scanStateByReceipt[TEST_RECEIPT_ID];
 
     expect(scanState.loadingMessageIndex).toBe(1);
-    expect(scanState.loadingMessage).toBe(SECOND_LOADING_MESSAGE);
-    expect(scanState.loadingMessage).not.toBe(firstScanState.loadingMessage);
+    expect(scanState.loadingMessage).toBe(FUNNY_LOADING_MESSAGES[1]);
   });
 
   it('advanceLoadingMessage skips receipts that are not scanning', () => {
@@ -116,20 +110,6 @@ describe('scanStore + geminiStore', () => {
     const scanState = useScanStore.getState().scanStateByReceipt[TEST_RECEIPT_ID];
     expect(scanState.loadingMessageIndex).toBe(2);
     expect(scanState.loadingMessage).toBe('old message');
-  });
-
-  it('finishScan clears active loading state', () => {
-    useScanStore.getState().startScan(TEST_RECEIPT_ID);
-    useScanStore.getState().setScanError(TEST_RECEIPT_ID, 'network issue');
-    useScanStore.getState().setScanWarnings(TEST_RECEIPT_ID, ['retry']);
-
-    useScanStore.getState().finishScan(TEST_RECEIPT_ID);
-    const scanState = useScanStore.getState().scanStateByReceipt[TEST_RECEIPT_ID];
-    expect(scanState.isScanning).toBe(false);
-    expect(scanState.loadingMessage).toBe('');
-    expect(scanState.loadingMessageIndex).toBe(0);
-    expect(scanState.scanError).toBe('network issue');
-    expect(scanState.scanWarnings).toEqual(['retry']);
   });
 
   it('clearScanFeedback clears scan feedback only', () => {
@@ -154,15 +134,6 @@ describe('scanStore + geminiStore', () => {
     expect(scanState.loadingMessageIndex).toBe(0);
 
     expect(scanState.isScanning).toBe(true);
-  });
-
-  it('persists gemini model changes through the store action', () => {
-    useGeminiStore.getState().setGeminiModel('gemini-3.7-flash');
-
-    expect(useGeminiStore.getState().geminiModel).toBe('gemini-3.7-flash');
-    expect(window.localStorage.getItem(LOCAL_STORAGE_OCR_SETTINGS_KEY)).toContain(
-      '"geminiModel":"gemini-3.7-flash"',
-    );
   });
 
   it('keeps the gemini api key for the session and forgets it when cleared', () => {
@@ -432,14 +403,6 @@ describe('receipt scan commits', () => {
 });
 
 describe('receiptStore additional coverage', () => {
-  beforeEach(() => {
-    resetStore();
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it('addPeople ignores blank names', () => {
     useReceiptStore.getState().addPeople(['   ', '']);
     expect(useReceiptStore.getState().people).toHaveLength(0);

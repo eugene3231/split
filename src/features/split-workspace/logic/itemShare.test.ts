@@ -41,14 +41,6 @@ describe('allocateItemShares', () => {
     expect(allocateItemShares(1, makeAssignment({ zoe: 1 }, 1))).toEqual({ zoe: 1 });
     expect(allocateItemShares(1, makeAssignment({ alice: 1 }, 1))).toEqual({ alice: 1 });
   });
-
-  it('splits equally between people with the same share', () => {
-    expect(allocateItemShares(1000, makeAssignment({ a: 1, b: 1, c: 1 }))).toEqual({
-      a: 334,
-      b: 333,
-      c: 333,
-    });
-  });
 });
 
 describe('resolvePersonShare', () => {

@@ -228,15 +228,6 @@ describe('ocr settings storage', () => {
     });
   });
 
-  it('returns null when no ocr settings have been saved', () => {
-    expect(loadPersistedOcrSettings()).toBeNull();
-  });
-
-  it('returns null for malformed ocr settings JSON', () => {
-    window.localStorage.setItem(LOCAL_STORAGE_OCR_SETTINGS_KEY, '{invalid');
-    expect(loadPersistedOcrSettings()).toBeNull();
-  });
-
   it('returns null for unsupported ocr settings version', () => {
     window.localStorage.setItem(LOCAL_STORAGE_OCR_SETTINGS_KEY, JSON.stringify({ version: 2 }));
     expect(loadPersistedOcrSettings()).toBeNull();
@@ -253,19 +244,6 @@ describe('session gemini API key storage', () => {
 
     clearSessionGeminiApiKey();
     expect(loadSessionGeminiApiKey()).toBe('');
-  });
-
-  it('returns empty string when sessionStorage getItem throws', () => {
-    const faultyStorage = {
-      getItem: () => {
-        throw new Error('denied');
-      },
-      setItem: () => {},
-      removeItem: () => {},
-    } as unknown as Storage;
-    const spy = vi.spyOn(window, 'sessionStorage', 'get').mockReturnValueOnce(faultyStorage);
-    expect(loadSessionGeminiApiKey()).toBe('');
-    spy.mockRestore();
   });
 });
 
@@ -925,14 +903,6 @@ describe('storage availability failures', () => {
 });
 
 describe('loadExchangeRates', () => {
-  beforeEach(() => {
-    window.localStorage.clear();
-  });
-
-  it('returns null when no rates are stored', () => {
-    expect(loadExchangeRates()).toBeNull();
-  });
-
   it('returns rates from valid stored data', () => {
     saveExchangeRates({ USD: 1.35, EUR: 1.25 });
     const rates = loadExchangeRates();

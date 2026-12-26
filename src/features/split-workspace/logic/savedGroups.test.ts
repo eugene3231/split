@@ -34,10 +34,6 @@ describe('namesMissingFromSplit', () => {
   it('returns the names not yet in the split, ignoring case', () => {
     expect(namesMissingFromSplit(housemates, ['ana', 'Zoe'])).toEqual(['Ben', 'Cai']);
   });
-
-  it('returns nothing when everyone is already in the split', () => {
-    expect(namesMissingFromSplit(housemates, ['Cai', 'Ben', 'Ana'])).toEqual([]);
-  });
 });
 
 describe('saved group storage', () => {

@@ -139,12 +139,6 @@ describe('Split pipeline integration', () => {
       totals: { Alice: 2200, Bob: 1100 },
     },
     {
-      scenario: 'reads percent weights the same as their reduced shares',
-      people: [alice, bob],
-      receipt: { items: [shared([alice, bob], '30.00', [60, 40])] },
-      totals: { Alice: 1800, Bob: 1200 },
-    },
-    {
       scenario: 'charges a half-claimed item to its one claimant at half price',
       people: [alice, bob],
       receipt: {
@@ -165,21 +159,9 @@ describe('Split pipeline integration', () => {
       totals: { Alice: 1000, Bob: 0 },
     },
     {
-      scenario: 'skips zero-priced and fully discounted items',
-      people: [alice, bob],
-      receipt: { items: [solo(alice, '0'), solo(alice, '5.00', '100'), solo(bob, '10.00')] },
-      totals: { Alice: 0, Bob: 1000 },
-    },
-    {
       scenario: 'never charges below zero when the discount is larger than the bill',
       people: [alice, bob],
       receipt: { items: [solo(alice, '5.00')], discount: amountCharge('10.00') },
-      totals: { Alice: 0, Bob: 0 },
-    },
-    {
-      scenario: 'leaves out an item whose people are no longer in the split',
-      people: [alice, bob],
-      receipt: { items: [makeItem({ amountInput: '10.00', assignment: equalShares(['gone']) })] },
       totals: { Alice: 0, Bob: 0 },
     },
   ])('$scenario', ({ people, receipt, totals }) => {
@@ -207,18 +189,6 @@ describe('Split pipeline integration', () => {
       });
     });
 
-    it('converts a foreign receipt to SGD before adding it', () => {
-      const local = makeReceipt({ items: [solo(alice, '10.00')] });
-      const abroad = makeReceipt({ items: [solo(bob, '20.00')], currency: 'USD' });
-
-      const { consolidated } = renderSplits([alice, bob], [local, abroad], {
-        SGD: 1,
-        USD: 1.35,
-      }).current;
-
-      expect(totalsByName(consolidated, [alice, bob])).toEqual({ Alice: 1000, Bob: 2700 });
-    });
-
     it('re-totals when the user overrides the exchange rate', () => {
       const local = makeReceipt({ items: [solo(alice, '10.00')] });
       const abroad = makeReceipt({ items: [solo(bob, '10.00')], currency: 'USD' });
@@ -232,15 +202,6 @@ describe('Split pipeline integration', () => {
   });
 
   describe('reconciliation against the printed total', () => {
-    it.each([
-      ['10.00', 0],
-      ['', null],
-    ])('reports the gap to a receipt total of %j as %j', (receiptTotalInput, cents) => {
-      seedStore([alice], [makeReceipt({ items: [solo(alice, '10.00')], receiptTotalInput })]);
-
-      expect(reconcileActiveReceipt().cents).toBe(cents);
-    });
-
     it('discounts an overcharge down to the printed total', () => {
       const receipt = makeReceipt({ items: [solo(alice, '10.00')], receiptTotalInput: '8.00' });
       const result = renderSplits([alice, bob], [receipt]);

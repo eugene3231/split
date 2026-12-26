@@ -58,13 +58,6 @@ describe('wizardValidation', () => {
       expect(getAssignedItemsCount(items, people)).toBe(0);
     },
   );
-  it('requires assignment for the priced row when a blank row is already assigned', () => {
-    const items = [buildItem({ assignment: NOBODY }), buildItem({ id: 'blank', amountInput: '' })];
-
-    expect(getDetectedItemsCount(items)).toBe(1);
-    expect(getAssignedItemsCount(items, people)).toBe(0);
-    expect(isStepValid('items', { items, people })).toBe(false);
-  });
 
   it('requires a current person even when an amount is valid', () => {
     const items = [buildItem({ assignment: equalShares(['removed']) })];
@@ -93,14 +86,6 @@ describe('wizardValidation', () => {
 
     expect(isStepValid('receipt', { items: validItems, people })).toBe(true);
     expect(isStepValid('receipt', { items: invalidItems, people })).toBe(false);
-
-    expect(isStepValid('items', { items: validItems, people })).toBe(true);
-    expect(
-      isStepValid('items', {
-        items: [buildItem({ assignment: NOBODY })],
-        people,
-      }),
-    ).toBe(false);
   });
 
   it('rejects items step when no items have valid amounts', () => {

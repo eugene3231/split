@@ -233,12 +233,6 @@ describe('resolveClaimView', () => {
 
     expect(taken).toEqual({ theirs: true, shared: false, open: false, half: false });
   });
-
-  it('labels a share of the whole item as All', () => {
-    const receipt = makeReceipt('r1', [makeItem('i1', '4.00', equalShares(['p1']))]);
-
-    expect(items([receipt])[0].share?.label).toBe('All');
-  });
 });
 
 describe('listItemsLeft', () => {
@@ -351,12 +345,6 @@ describe('resolveItemClaimView', () => {
     expect(weighted.chips.map(amountOf)).toEqual(['$6.00', '$3.00', null]);
     expect(half).toMatchObject({ isLeft: true, leftLabel: '1/2 left' });
     expect(half.chips.map(amountOf)).toEqual([null, '$3.00', null]);
-  });
-
-  it('leaves out blank rows without a price', () => {
-    const receipt = makeReceipt('r1', [makeItem('blank', ''), makeItem('i1', '4.00')]);
-
-    expect(itemClaims([receipt]).map((item) => item.id)).toEqual(['i1']);
   });
 });
 

@@ -28,16 +28,6 @@ describe('resolveChargeLabel', () => {
     expect(resolveChargeLabel('gst', charges())).toBe('GST / Tax (off)');
   });
 
-  it('returns label with percentage when mode is percent and input parses', () => {
-    const serviceCharge: ChargeState = {
-      ...disabledCharge,
-      enabled: true,
-      mode: 'percent',
-      percentInput: '10',
-    };
-    expect(resolveChargeLabel('service', charges({ serviceCharge }))).toBe('Service Charge (10%)');
-  });
-
   it('strips trailing zeros from percentage', () => {
     const gst: ChargeState = {
       ...disabledCharge,

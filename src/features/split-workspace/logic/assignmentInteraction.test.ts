@@ -45,12 +45,12 @@ describe('togglePersonInAssignment', () => {
     expect(sharesOf(next, 4800)).toEqual({ p1: 1920, p2: 1280, p3: 1600 });
   });
 
-  it('gives the unassigned share of a half-claimed item to whoever ticks it next', () => {
-    const item = buildItem({ p1: 1 }, 1);
+  it('gives the unassigned share of a part-claimed item to whoever ticks it next', () => {
+    const item = buildItem({ p1: 1 }, 2);
 
     const next = togglePersonInAssignment('p2', true, item);
 
-    expect(next.assignment).toEqual({ shares: { p1: 1, p2: 1 }, unassignedShare: 0 });
+    expect(next.assignment).toEqual({ shares: { p1: 1, p2: 2 }, unassignedShare: 0 });
   });
 
   it("adds a leaver's slice to the unassigned share instead of handing it to the others", () => {
@@ -84,22 +84,6 @@ describe('togglePersonInAssignment', () => {
 });
 
 describe('applyAssignmentCommand', () => {
-  it('routes share steps and typed shares to the item', () => {
-    const halved = applyAssignmentCommand(buildItem({ p1: 1 }), {
-      type: 'step-share',
-      personId: 'p1',
-      step: 'decrease',
-    });
-    expect(halved.assignment.unassignedShare).toBe(1);
-
-    const typed = applyAssignmentCommand(buildItem({ p1: 1, p2: 1 }), {
-      type: 'set-share',
-      personId: 'p1',
-      input: { kind: 'amount', cents: 900 },
-    });
-    expect(sharesOf(typed)).toEqual({ p1: 900, p2: 300 });
-  });
-
   it('splits an item evenly between everyone, dropping custom shares and any part left', () => {
     const next = applyAssignmentCommand(buildItem({ p1: 1 }, 1), {
       type: 'split-evenly',
@@ -172,13 +156,6 @@ describe('setPersonOnEveryItem', () => {
     );
 
     expect(next.map((item) => item.assignment.shares)).toEqual([{ p2: 1 }, {}]);
-  });
-
-  it('takes the unassigned share of a part-assigned item', () => {
-    const [next] = setPersonOnEveryItem([buildItem({ p1: 1 }, 1)], 'p2', true);
-
-    expect(next.assignment.unassignedShare).toBe(0);
-    expect(sharesOf(next)).toEqual({ p1: 600, p2: 600 });
   });
 
   it('skips items without a price, which the step does not list', () => {

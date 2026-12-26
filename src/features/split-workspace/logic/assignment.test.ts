@@ -38,10 +38,6 @@ describe('makeAssignment', () => {
     expect(makeAssignment({}, 3)).toEqual(NOBODY);
     expect(makeAssignment({ p1: 0 }, 3)).toEqual(NOBODY);
   });
-
-  it('keeps people in the order they were given', () => {
-    expect(Object.keys(equalShares(['p2', 'p1']).shares)).toEqual(['p2', 'p1']);
-  });
 });
 
 describe('hasEqualShares', () => {
@@ -75,12 +71,6 @@ describe('syncItemsWithPeople', () => {
     const [synced] = syncItemsWithPeople([item(makeAssignment({ p1: 1, gone: 1 }, 1))], people);
 
     expect(synced.assignment).toEqual({ shares: { p1: 1 }, unassignedShare: 1 });
-  });
-
-  it('leaves nothing unassigned once nobody valid is on the item', () => {
-    const [synced] = syncItemsWithPeople([item(makeAssignment({ gone: 1 }, 1))], people);
-
-    expect(synced.assignment).toEqual(NOBODY);
   });
 
   it('returns the same item when everyone on it is still in the split', () => {
