@@ -340,6 +340,12 @@ describe('resolveItemClaimView', () => {
     expect(half).toMatchObject({ isLeft: true, leftLabel: '1/2 left' });
     expect(half.chips.map(amountOf)).toEqual([null, '$3.00', null]);
   });
+
+  it('leaves out blank rows without a price', () => {
+    const receipt = makeReceipt('r1', [makeItem('blank', ''), makeItem('i1', '4.00')]);
+
+    expect(itemClaims([receipt]).map((item) => item.id)).toEqual(['i1']);
+  });
 });
 
 describe('resolveNextOpenItemId', () => {
