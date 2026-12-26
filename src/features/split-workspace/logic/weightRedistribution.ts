@@ -2,7 +2,7 @@ import { allocateCents } from '@features/split-workspace/logic/split/allocation'
 
 /**
  * Sets one person's value and takes the difference from everyone else in proportion to what
- * they have, so the values still add up to `total`.
+ * they have. The values always add up to `total`, so nobody has to settle a remainder by hand.
  */
 export function redistributeOnChange(
   prev: Record<string, number>,

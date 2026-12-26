@@ -16,6 +16,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
+import { runChild } from '../../../../scripts/runChild.mjs';
 
 const SKILL_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = resolve(SKILL_DIR, '../../..');
@@ -502,33 +503,36 @@ function parseSweepArgs(args) {
   return options;
 }
 
-function runInChild(journey, viewport, on) {
-  const args = ['run', journey, '--viewport', viewport, '--on', on, '--offline'];
-  return new Promise((done) => {
-    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...args], { cwd: REPO });
-    let output = '';
-    child.stdout.on('data', (chunk) => (output += chunk));
-    child.stderr.on('data', (chunk) => (output += chunk));
-    child.on('close', (code) => done({ passed: code === 0, output }));
-  });
-}
-
 async function sweep(args) {
   const { on, viewports, jobs } = parseSweepArgs(args);
-  await launch(on === 'base' ? ['--base'] : []);
-
   const queue = readdirSync(join(SKILL_DIR, 'journeys'))
     .filter((file) => file.endsWith('.mjs'))
     .flatMap((file) => viewports.map((viewport) => ({ journey: file.slice(0, -4), viewport })));
   const total = queue.length;
+  assert(total > 0, 'found no journeys to run');
+  await launch(on === 'base' ? ['--base'] : []);
+
   const startedAt = Date.now();
   let failures = 0;
 
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
-      const { passed, output } = await runInChild(next.journey, next.viewport, on);
-      console.log(`${passed ? 'ok  ' : 'FAIL'} ${next.journey} (${next.viewport})`);
-      if (passed) continue;
+      const { code, output } = await runChild(
+        process.execPath,
+        [
+          fileURLToPath(import.meta.url),
+          'run',
+          next.journey,
+          '--viewport',
+          next.viewport,
+          '--on',
+          on,
+          '--offline',
+        ],
+        { cwd: REPO },
+      );
+      console.log(`${code === 0 ? 'ok  ' : 'FAIL'} ${next.journey} (${next.viewport})`);
+      if (code === 0) continue;
       failures++;
       console.log(output.trim());
     }
@@ -537,7 +541,7 @@ async function sweep(args) {
 
   const seconds = Math.round((Date.now() - startedAt) / 1000);
   console.log(`${total - failures} of ${total} passed in ${seconds}s`);
-  process.exit(failures ? 1 : 0);
+  process.exitCode = failures ? 1 : 0;
 }
 
 async function stop(instance) {

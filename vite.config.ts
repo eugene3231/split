@@ -1,5 +1,5 @@
-/// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
+import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
@@ -17,6 +17,8 @@ export default defineConfig({
   test: {
     // Only to catch a hang. The default 5s fails good tests while other checkouts use the CPU.
     testTimeout: 30_000,
+    // No test imports the setup files, so `--changed` would not see an edit to them.
+    forceRerunTriggers: [...configDefaults.forceRerunTriggers, '**/src/tests/setup*.ts'],
     projects: [
       {
         extends: true,
@@ -30,6 +32,7 @@ export default defineConfig({
           pool: 'vmThreads',
           setupFiles: ['./src/tests/setup.ts'],
           include: ['src/**/logic/**/*.test.ts'],
+          exclude: ['src/tests/integration/**'],
         },
       },
       {

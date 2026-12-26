@@ -47,6 +47,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: journey-evidence
-          path: .verify/evidence
+          path: |
+            .verify/evidence
+            .verify/*.vite.log
           include-hidden-files: true
           retention-days: 7
