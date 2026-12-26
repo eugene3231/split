@@ -5,7 +5,6 @@ import { ClaimItemRow } from './ClaimItemRow';
 
 const item: ClaimItem = {
   id: 'bread',
-  receiptId: 'receipt',
   name: 'A very long sourdough bread with rosemary',
   priceLabel: '$12.00',
   claimedByActive: true,

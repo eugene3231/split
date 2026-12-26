@@ -35,11 +35,7 @@ export const useGeminiStore = create<GeminiStore>((set) => ({
   },
   setGeminiModel: (next) => {
     const normalizedModel = normalizeGeminiModel(next);
-    savePersistedOcrSettings({
-      version: 1,
-      geminiModel: normalizedModel,
-      savedAt: new Date().toISOString(),
-    });
+    savePersistedOcrSettings({ version: 1, geminiModel: normalizedModel });
     set({ geminiModel: normalizedModel });
   },
   setShowApiKeyModal: (show) => set({ showApiKeyModal: show }),

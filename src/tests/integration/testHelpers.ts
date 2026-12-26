@@ -115,10 +115,7 @@ export function makeSplit(people: Record<string, PersonSplitInput>): SplitResult
 
 export function resetAllStores() {
   useReceiptStore.getState().resetSplit();
-  useCurrencyStore.setState({
-    exchangeRates: { SGD: 1 },
-    exchangeRatesLastFetched: null,
-  });
+  useCurrencyStore.setState({ exchangeRates: { SGD: 1 } });
   useScanStore.setState({ scanStateByReceipt: {} });
   useGeminiStore.setState({
     geminiApiKeyInput: '',

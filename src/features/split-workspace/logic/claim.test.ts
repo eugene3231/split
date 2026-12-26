@@ -63,7 +63,6 @@ function view(receipts: Receipt[], activePersonId = 'p1') {
     people,
     activePersonId,
     totalByPersonCents: { p1: 1234, p2: 500 },
-    totalsCurrency: 'SGD',
   });
 }
 
@@ -72,7 +71,7 @@ function items(receipts: Receipt[], activePersonId = 'p1') {
 }
 
 describe('resolveClaimView', () => {
-  it('marks only the active person and labels running totals in the totals currency', () => {
+  it('marks only the active person and gives everyone their running total', () => {
     const result = view([makeReceipt('r1', [makeItem('i1', '8.50')])], 'p2');
 
     expect(result.activePerson).toMatchObject({ id: 'p2', shortName: 'Mei', totalCents: 500 });
@@ -166,7 +165,6 @@ describe('resolveClaimView', () => {
       people: [people[0]],
       activePersonId: 'p1',
       totalByPersonCents: { p1: 450 },
-      totalsCurrency: 'SGD',
     }).sections.flatMap((section) => section.items);
 
     expect(item.share).toMatchObject({ canSplitEvenly: false, canTakeAlone: true });
@@ -272,7 +270,6 @@ function itemView(receipts: Receipt[]) {
     receipts,
     people,
     totalByPersonCents: { p1: 1234, p2: 500 },
-    totalsCurrency: 'SGD',
   });
 }
 
@@ -492,7 +489,6 @@ describe('people who share a first name', () => {
       receipts: [],
       people: namesakes,
       totalByPersonCents: {},
-      totalsCurrency: 'SGD',
       activePersonId: 'a',
     });
 

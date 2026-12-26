@@ -52,7 +52,6 @@ export function AssignStep({ mode, onModeChange, activePersonId, onSelectPerson 
     receipts,
     people,
     totalByPersonCents: centsByPerson(totals.split, 'total'),
-    totalsCurrency: totals.currency,
   };
   const view =
     mode === 'item' ? resolveItemClaimView(args) : resolveClaimView({ ...args, activePersonId });
@@ -107,7 +106,7 @@ export function AssignStep({ mode, onModeChange, activePersonId, onSelectPerson 
           people={view.people}
           onSelect={onSelectPerson}
           layout="row"
-          currency={view.totalsCurrency}
+          currency={totals.currency}
           className="-mx-6 fade-more-right overflow-x-auto px-6 py-1 md:-mx-8 md:px-8 xl:hidden"
         />
         <SlideIn key={content.key} direction={direction} className="mt-5 xl:mt-0">
@@ -136,7 +135,7 @@ export function AssignStep({ mode, onModeChange, activePersonId, onSelectPerson 
             people={view.people}
             onSelect={onSelectPerson}
             layout="column"
-            currency={view.totalsCurrency}
+            currency={totals.currency}
             className="max-h-[calc(100dvh-var(--app-bar-height)-7rem)] overflow-y-auto mask-b-from-[calc(100%-1rem)] pb-3"
           />
         </aside>

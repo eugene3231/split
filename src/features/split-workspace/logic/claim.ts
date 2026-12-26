@@ -13,7 +13,6 @@ import {
   totalShare,
 } from '@features/split-workspace/logic/assignment';
 import { getDetectedItemsCount } from '@features/split-workspace/logic/wizardValidation';
-import type { CurrencyCode } from '@shared/constants';
 import type { AssignMode } from '@features/split-workspace/types';
 
 export interface ClaimPerson {
@@ -36,7 +35,6 @@ export interface ClaimItemShare extends PersonShare {
 
 interface ClaimItemBase {
   id: string;
-  receiptId: string;
   name: string;
   priceLabel: string;
   isLeft: boolean;
@@ -73,7 +71,6 @@ interface PricedClaimItem {
 interface ReceiptClaims<Item> {
   receiptId: string;
   name: string;
-  currency: CurrencyCode;
   items: Item[];
   /** Items on the receipt that nobody has yet, or that still have an unassigned share. */
   leftCount: number;
@@ -92,14 +89,12 @@ export interface ClaimView {
   mode: 'person';
   activePerson: ClaimPerson | null;
   people: ClaimPerson[];
-  totalsCurrency: CurrencyCode;
   sections: ClaimSection[];
 }
 
 export interface ItemClaimView {
   mode: 'item';
   people: ClaimPerson[];
-  totalsCurrency: CurrencyCode;
   sections: ItemClaimSection[];
 }
 
@@ -107,7 +102,6 @@ interface ClaimViewArgs {
   receipts: Receipt[];
   people: Person[];
   totalByPersonCents: Record<string, number>;
-  totalsCurrency: CurrencyCode;
 }
 
 export type ClaimContinue =
@@ -171,7 +165,7 @@ export function countItemsLeft(receipts: Receipt[], people: Person[]): number {
 }
 
 export function resolveClaimView(args: ClaimViewArgs & { activePersonId: string }): ClaimView {
-  const { receipts, people, totalByPersonCents, totalsCurrency } = args;
+  const { receipts, people, totalByPersonCents } = args;
   const activePersonId = resolveActivePersonId(args.activePersonId, people);
   const claimPeople = resolveClaimPeople(people, totalByPersonCents, activePersonId);
 
@@ -183,7 +177,6 @@ export function resolveClaimView(args: ClaimViewArgs & { activePersonId: string 
     return {
       receiptId: receipt.id,
       name: receipt.name,
-      currency: receipt.currency,
       items,
       leftCount: items.filter((item) => item.isLeft).length,
       activeSelection: resolveSelection(items),
@@ -194,7 +187,6 @@ export function resolveClaimView(args: ClaimViewArgs & { activePersonId: string 
     mode: 'person',
     activePerson: claimPeople.find((person) => person.isActive) ?? null,
     people: claimPeople,
-    totalsCurrency,
     sections,
   };
 }
@@ -203,13 +195,11 @@ export function resolveItemClaimView({
   receipts,
   people,
   totalByPersonCents,
-  totalsCurrency,
 }: ClaimViewArgs): ItemClaimView {
   const claimPeople = resolveClaimPeople(people, totalByPersonCents, null);
   return {
     mode: 'item',
     people: claimPeople,
-    totalsCurrency,
     sections: receipts.map((receipt): ItemClaimSection => {
       const items = receipt.items.flatMap((item) => {
         const row = resolveItemClaim(item, receipt, claimPeople);
@@ -218,7 +208,6 @@ export function resolveItemClaimView({
       return {
         receiptId: receipt.id,
         name: receipt.name,
-        currency: receipt.currency,
         items,
         leftCount: items.filter((item) => item.isLeft).length,
       };
@@ -296,7 +285,6 @@ function resolvePricedClaimItem(
   return {
     base: {
       id: item.id,
-      receiptId: receipt.id,
       name: item.name.trim() || 'Untitled item',
       priceLabel: formatCurrencyFromCents(priceCents, receipt.currency),
       isLeft: !isItemAssigned(item, validIds),

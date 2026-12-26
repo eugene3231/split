@@ -215,17 +215,9 @@ describe('draft storage', () => {
 
 describe('ocr settings storage', () => {
   it('saves and loads persisted ocr settings', () => {
-    savePersistedOcrSettings({
-      version: 1,
-      geminiModel: 'gemini-2.5-flash',
-      savedAt: '2026-02-09T00:00:00.000Z',
-    });
+    savePersistedOcrSettings({ version: 1, geminiModel: 'gemini-2.5-flash' });
 
-    expect(loadPersistedOcrSettings()).toEqual({
-      version: 1,
-      geminiModel: 'gemini-2.5-flash',
-      savedAt: '2026-02-09T00:00:00.000Z',
-    });
+    expect(loadPersistedOcrSettings()).toEqual({ version: 1, geminiModel: 'gemini-2.5-flash' });
   });
 
   it('returns null for unsupported ocr settings version', () => {
@@ -880,9 +872,7 @@ describe('storage availability failures', () => {
     expect(() =>
       savePersistedDraft({ version: 3, ...minimalDraftState, savedAt: '' }),
     ).not.toThrow();
-    expect(() =>
-      savePersistedOcrSettings({ version: 1, geminiModel: '', savedAt: '' }),
-    ).not.toThrow();
+    expect(() => savePersistedOcrSettings({ version: 1, geminiModel: '' })).not.toThrow();
 
     localStorageGetter.mockRestore();
   });
