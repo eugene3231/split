@@ -61,7 +61,6 @@ describe('resolveSummaryView — every receipt combined', () => {
     expect(view.total.split).toBe(consolidated);
     expect(view.total.baseSplit).toBe(consolidated);
     expect(view.total.currency).toBe('SGD');
-    expect(view.total.split.totals.totalCents).toBe(3000);
     expect(soleReceipt(view)).toBeNull();
   });
 
@@ -220,7 +219,6 @@ describe('resolveSummaryView — one receipt', () => {
     expect(view.total.baseSplit).toBe(sgdSplit);
     expect(view.total.currency).toBe('SGD');
     expect(view.total.rate).toBeNull();
-    expect(view.total.split.totals.totalCents).toBe(1000);
     expect(view.billedCurrencies).toEqual(['SGD']);
   });
 

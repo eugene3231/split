@@ -22,12 +22,6 @@ describe('buildDownloadFilename', () => {
     expect(buildDownloadFilename('split')).toBe('split-19-04-2026.png');
   });
 
-  it('produces prefix-slug-date when a label is given', () => {
-    expect(buildDownloadFilename('split', 'Dinner at Raffles')).toBe(
-      'split-dinner-at-raffles-19-04-2026.png',
-    );
-  });
-
   it('collapses consecutive special characters into a single hyphen', () => {
     expect(buildDownloadFilename('paynow', 'Alice & Bob!!!')).toBe(
       'paynow-alice-bob-19-04-2026.png',

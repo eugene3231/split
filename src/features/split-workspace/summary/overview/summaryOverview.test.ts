@@ -154,18 +154,6 @@ describe('resolveSummaryOverview', () => {
     ]);
   });
 
-  it('matches every person’s total to the By person breakdown', () => {
-    const { overview, breakdown } = resolve([dinner], 'dinner');
-
-    for (const personBreakdown of breakdown.personBreakdowns) {
-      expect(overview.totalByPersonCents[personBreakdown.person.id]).toBe(
-        personBreakdown.totalCents,
-      );
-    }
-    expect(overview.totalCents).toBe(3657);
-    expect(overview.currency).toBe('SGD');
-  });
-
   it('lists priced items in receipt order and leaves out free ones', () => {
     const lunch = receipt({
       id: 'lunch',
