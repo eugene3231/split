@@ -1,10 +1,6 @@
 import { BASE_CURRENCY } from '@shared/constants';
 
-/**
- * Fetches live exchange rates from open.er-api.com (no auth required).
- * Returns a map of currency code -> value in the base currency (1 unit = X base),
- * or null if the fetch fails.
- */
+/** What one unit of each currency is worth in the base currency, or null if the fetch fails. */
 export async function fetchExchangeRates(): Promise<Record<string, number> | null> {
   try {
     const response = await fetch(`https://open.er-api.com/v6/latest/${BASE_CURRENCY}`);

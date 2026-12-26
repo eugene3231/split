@@ -23,9 +23,9 @@ One bullet per change a reviewer should know about.
 
 <!-- UI changes only: before and after, on mobile (390px) and desktop. Delete this section otherwise. -->
 
-| | Before | After |
-| --- | --- | --- |
-| Mobile | | |
-| Desktop | | |
+|         | Before | After |
+| ------- | ------ | ----- |
+| Mobile  |        |       |
+| Desktop |        |       |
 
 Closes #

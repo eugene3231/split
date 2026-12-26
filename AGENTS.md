@@ -40,6 +40,12 @@ Motion uses the `--animate-*` tokens in `src/index.css`, always behind `motion-s
 
 Keep it quiet: white paper, ink text, and a person's colour only in small things (avatars, ticks) or as a faint tint. Receipts, the list of people and people's cards are `slip`s; controls and settings are `surface-card`s. Totals use `font-headline` at its normal width, never condensed.
 
+## Checking your work
+
+`pnpm check` runs typecheck, lint, format, the build and the tests your branch affects, all at once, and prints only what failed. Without `pnpm` on the PATH, run `node scripts/check.mjs`. The pre-push hook runs it with `--all`, which runs every test. CI runs every browser journey on each pull request, so locally run only the journeys for the screens you changed.
+
+For a change to how the app looks, show phone and desktop screenshots of a rough version and get a yes before writing its tests and docs.
+
 ## Tests
 
 Every feature and bug fix ships with tests: [docs/TESTING.md](docs/TESTING.md).

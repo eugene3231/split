@@ -19,6 +19,10 @@ Every feature and bug fix ships with tests.
 
 `src/tests/setup.ts` is the shared setup entrypoint.
 
+A `.test.ts` file in a `logic/` folder runs in plain Node, which starts faster; every other test runs in jsdom. A `logic/` test that needs the browser, such as one that reads `localStorage`, starts with `// @vitest-environment jsdom`. Without that line it fails with `window is not defined`.
+
+`pnpm check` runs only the tests that import something your branch changed. `pnpm check --all` runs every test, as the pre-push hook and CI do.
+
 ## What to test
 
 **Always:**
@@ -79,7 +83,7 @@ Integration tests use the helpers in `src/tests/integration/testHelpers.ts` — 
 
 ## Coverage
 
-`pnpm test:coverage` counts components and hooks as well as logic. It leaves out the PNG renderers and `canvas/draw.ts`, which need a real canvas, and files with no code to run: types, constants and `index.ts` barrels. It fails below 90% lines, statements and functions, and 85% branches. These floors only catch a large loss, such as a module's tests deleted or a big feature added untested; they sit well under where the suite stands so ordinary changes never trip them.
+`pnpm test:coverage` counts components and hooks as well as logic. It leaves out the PNG renderers and `canvas/draw.ts`, which need a real canvas, files with no code to run, such as types, constants and `index.ts` barrels, and the test support code in `src/tests/`. It fails below 90% lines, statements and functions, and 85% branches. These floors only catch a large loss, such as a module's tests deleted or a big feature added untested; they sit well under where the suite stands so ordinary changes never trip them.
 
 The gate that applies to every change is Codecov, on pull requests. It fails a change that drops project coverage more than one point below its base, or that covers less than 85% of its own changed lines. That check moves with the suite, so the vitest floors rarely need changing.
 

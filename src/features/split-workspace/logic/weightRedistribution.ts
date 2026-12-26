@@ -1,10 +1,8 @@
 import { allocateCents } from '@features/split-workspace/logic/split/allocation';
 
 /**
- * Tricount-style smart fill: typing a new value for one person pulls the
- * difference out of (or gives back to) everyone else, proportional to their
- * current share — so the total always stays exactly `total` without a
- * separate remaining/over readout to reconcile by hand.
+ * Sets one person's value and takes the difference from everyone else in proportion to what
+ * they have. The values always add up to `total`, so nobody has to settle a remainder by hand.
  */
 export function redistributeOnChange(
   prev: Record<string, number>,

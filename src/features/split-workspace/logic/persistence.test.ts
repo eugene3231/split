@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LOCAL_STORAGE_WIZARD_STATE_KEY } from '@features/split-workspace/constants';
 import { loadWizardState, saveWizardState } from './persistence';

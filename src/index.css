@@ -401,7 +401,6 @@ p {
     'opsz' 24;
 }
 
-/* Light theme scrollbar */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-outline-variant) transparent;

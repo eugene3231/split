@@ -9,7 +9,6 @@ import { BASE_CURRENCY, type CurrencyCode } from '@shared/constants';
 import { allocateItemShares } from '@features/split-workspace/logic/itemShare';
 import type { NonEmptyArray } from '@features/split-workspace/logic/nonEmpty';
 
-/** What it takes to price a receipt. */
 export type ReceiptPricing = Pick<
   Receipt,
   'items' | 'discount' | 'serviceCharge' | 'gst' | 'roundingInput'

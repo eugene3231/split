@@ -12,10 +12,11 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
+import { runChild } from '../../../../scripts/runChild.mjs';
 
 const SKILL_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = resolve(SKILL_DIR, '../../..');
@@ -48,9 +49,10 @@ const USAGE = `usage:
   verify.mjs launch [--base [<ref>]]
   verify.mjs doctor
   verify.mjs run <journey> [--on head|base] [--viewport phone|desktop|wide|<W>x<H>] [--offline] [--headed]
+  verify.mjs sweep [--on head|base] [--viewport phone,desktop] [--jobs <n>]
   verify.mjs cleanup`;
 
-const commands = { launch, doctor, run, cleanup };
+const commands = { launch, doctor, run, sweep, cleanup };
 const [command, ...rest] = process.argv.slice(2);
 
 if (!commands[command]) {
@@ -481,6 +483,65 @@ async function run(args) {
   if (failure) console.log(failure);
   console.log(`evidence: ${dir}`);
   process.exit(status === 'passed' ? 0 : 1);
+}
+
+function parseSweepArgs(args) {
+  const options = {
+    on: 'head',
+    viewports: ['phone', 'desktop'],
+    jobs: Math.min(5, Math.max(2, availableParallelism() - 1)),
+  };
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--on') options.on = args[++i];
+    else if (args[i] === '--viewport') options.viewports = args[++i].split(',');
+    else if (args[i] === '--jobs') options.jobs = Number(args[++i]);
+    else throw new Error(`sweep does not take ${args[i]}`);
+  }
+  options.viewports.forEach(parseViewport);
+  if (!Number.isInteger(options.jobs) || options.jobs < 1)
+    throw new Error('--jobs takes a whole number from 1');
+  return options;
+}
+
+async function sweep(args) {
+  const { on, viewports, jobs } = parseSweepArgs(args);
+  const queue = readdirSync(join(SKILL_DIR, 'journeys'))
+    .filter((file) => file.endsWith('.mjs'))
+    .flatMap((file) => viewports.map((viewport) => ({ journey: file.slice(0, -4), viewport })));
+  const total = queue.length;
+  assert(total > 0, 'found no journeys to run');
+  await launch(on === 'base' ? ['--base'] : []);
+
+  const startedAt = Date.now();
+  let failures = 0;
+
+  const worker = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const { code, output } = await runChild(
+        process.execPath,
+        [
+          fileURLToPath(import.meta.url),
+          'run',
+          next.journey,
+          '--viewport',
+          next.viewport,
+          '--on',
+          on,
+          '--offline',
+        ],
+        { cwd: REPO },
+      );
+      console.log(`${code === 0 ? 'ok  ' : 'FAIL'} ${next.journey} (${next.viewport})`);
+      if (code === 0) continue;
+      failures++;
+      console.log(output.trim());
+    }
+  };
+  await Promise.all(Array.from({ length: jobs }, worker));
+
+  const seconds = Math.round((Date.now() - startedAt) / 1000);
+  console.log(`${total - failures} of ${total} passed in ${seconds}s`);
+  process.exitCode = failures ? 1 : 0;
 }
 
 async function stop(instance) {

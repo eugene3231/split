@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LOCAL_STORAGE_SAVED_GROUPS_KEY } from '@features/split-workspace/constants';
 import {

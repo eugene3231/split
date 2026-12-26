@@ -39,8 +39,6 @@ function sum(values: Record<string, number>): number {
   return Object.values(values).reduce((total, value) => total + value, 0);
 }
 
-// ─── getEffectiveRate ─────────────────────────────────────────────────────────
-
 describe('getEffectiveRate', () => {
   it('uses override when provided', () => {
     expect(getEffectiveRate('USD', rates, 1.5)).toBe(1.5);
@@ -60,8 +58,6 @@ describe('getEffectiveRate', () => {
     expect(getEffectiveRate('USD', rates, 0)).toBe(1.35);
   });
 });
-
-// ─── convertCents ─────────────────────────────────────────────────────────────
 
 describe('convertCents', () => {
   it('returns the same value when currencies are identical', () => {
@@ -98,8 +94,6 @@ describe('convertCents', () => {
     expect(convertCents(14, 'THB', 'SGD', rates)).toBe(1);
   });
 });
-
-// ─── convertSplitResult ───────────────────────────────────────────────────────
 
 describe('convertSplitResult', () => {
   it.each([
@@ -218,7 +212,7 @@ describe('convertSplitResult', () => {
   it('returns the same result unchanged when currencies are identical', () => {
     const split = padThaiSplit();
     const result = convertSplitResult(split, 'SGD', 'SGD', rates);
-    expect(result).toBe(split); // same reference
+    expect(result).toBe(split);
   });
 
   it('converts all monetary fields from USD to SGD', () => {

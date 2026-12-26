@@ -41,6 +41,14 @@ Read-only, and it needs nothing beyond Node, so it runs on macOS and Linux. For 
 - Actions time out after 8 seconds, not Playwright's 30. A timeout almost always means a wrong selector, not a slow app.
 - The process exits 0 only if the journey passed with no uncaught page errors.
 
+To run every shipped journey, launching the app first if it is not up:
+
+```bash
+.agents/skills/verify/scripts/verify.mjs sweep [--on head|base] [--viewport phone,desktop] [--jobs <n>]
+```
+
+It always runs `--offline`, prints one line per journey and the full log of any that failed, and exits 0 only if all passed. CI runs it on every pull request, so locally run just the journeys for the screens you changed.
+
 Shipped journeys, all proven:
 
 - `manual-split` adds two people, types two receipt items, assigns them By person, and checks the summary totals and the saved draft.
@@ -145,5 +153,5 @@ Stops every Vite process group the kit started (by recorded pid, never by name),
 
 ## Helpers
 
-- `scripts/verify.mjs` provides `launch`, `doctor`, `run`, and `cleanup`, as shown above. It is executable and needs Node 24 (`.nvmrc`), `pnpm`, and the repo's `playwright` dev dependency.
+- `scripts/verify.mjs` provides `launch`, `doctor`, `run`, `sweep`, and `cleanup`, as shown above. It is executable and needs Node 24 (`.nvmrc`), `pnpm`, and the repo's `playwright` dev dependency.
 - `journeys/*.mjs` are the proven journeys, to copy from when writing a new one.

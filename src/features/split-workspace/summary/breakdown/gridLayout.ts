@@ -30,9 +30,7 @@ export interface ColumnChoiceArgs {
   heights: number[];
   maxColumns: number;
   gap: number;
-  /** Canvas width for a column count. */
   widthFor: (columns: number) => number;
-  /** Canvas height around a grid body of the given height. */
   heightFor: (bodyHeight: number) => number;
 }
 
