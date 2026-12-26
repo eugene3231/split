@@ -3,46 +3,23 @@
 @theme {
   /* Surface hierarchy */
   --color-surface: #f4f5f7;
-  --color-surface-bright: #f8f9fa;
-  --color-surface-dim: #d5dae1;
   --color-surface-container-lowest: #ffffff;
   --color-surface-container-low: #f5f6f8;
   --color-surface-container: #eef0f3;
   --color-surface-container-high: #e7eaee;
   --color-surface-container-highest: #e0e4e9;
-  --color-surface-variant: #e0e4e9;
-  --color-surface-tint: #565e6e;
 
   /* Primary: ink */
   --color-primary: #1b2130;
   --color-primary-container: #2a3142;
   --color-on-primary: #ffffff;
-  --color-on-primary-container: #d5dae1;
   --color-on-primary-fixed: #18181b;
-  --color-on-primary-fixed-variant: #3f3f46;
   --color-primary-fixed: #e4e4e7;
-  --color-primary-fixed-dim: #d4d4d8;
-  --color-inverse-primary: #d4d4d8;
 
   /* Secondary: success / assigned */
   --color-secondary: #16794a;
   --color-secondary-container: #c8f0d9;
-  --color-on-secondary: #ffffff;
   --color-on-secondary-container: #11603a;
-  --color-on-secondary-fixed: #002204;
-  --color-on-secondary-fixed-variant: #005312;
-  --color-secondary-fixed: #a3f69c;
-  --color-secondary-fixed-dim: #88d982;
-
-  /* Tertiary: neutral */
-  --color-tertiary: #3f3f46;
-  --color-tertiary-container: #52525b;
-  --color-on-tertiary: #ffffff;
-  --color-on-tertiary-container: #e4e4e7;
-  --color-on-tertiary-fixed: #18181b;
-  --color-on-tertiary-fixed-variant: #3f3f46;
-  --color-tertiary-fixed: #e4e4e7;
-  --color-tertiary-fixed-dim: #d4d4d8;
 
   /* Warning */
   --color-warning: #b45309;
@@ -58,8 +35,6 @@
   /* On-surface */
   --color-on-surface: #171c27;
   --color-on-surface-variant: #586071;
-  --color-on-background: #171c27;
-  --color-background: #f4f5f7;
 
   /* Outlines */
   --color-outline: #868e9d;
@@ -76,7 +51,6 @@
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-headline: 'Bricolage Grotesque', var(--font-sans);
   --font-body: var(--font-sans);
-  --font-label: var(--font-sans);
 
   /* Motion: always apply with motion-safe: so reduced motion skips it. Fill
      backwards only, so no transform lingers to trap fixed or sticky children. */
