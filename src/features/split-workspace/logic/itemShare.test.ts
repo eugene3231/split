@@ -61,7 +61,7 @@ describe('resolvePersonShare', () => {
     expect(share).toMatchObject({ label: '1/2', canIncrease: true });
   });
 
-  it('labels a solo item as 1 with + disabled, and an odd typed split as a percent', () => {
+  it('labels a solo item All with + disabled, 2/5 as a fraction and an odd typed split as a percent', () => {
     expect(resolvePersonShare(buildItem({ a: 1 }), 'a', 1200)).toMatchObject({
       label: 'All',
       canIncrease: false,

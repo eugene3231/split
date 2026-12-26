@@ -72,7 +72,6 @@ describe('workspace recovery', () => {
   beforeEach(() => {
     resetAllStores();
     window.localStorage.clear();
-    window.sessionStorage.clear();
     scanApiMock.mockReset();
   });
 

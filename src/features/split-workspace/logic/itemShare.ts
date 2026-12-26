@@ -126,15 +126,8 @@ export function formatShareFraction(part: number, total: number): string {
 
 function stepTarget(assignment: ItemAssignment, personId: string, step: ShareStep): number | null {
   const exact = totalShare(assignment) / assignment.shares[personId];
-  // n when this person holds exactly 1/n of the item, otherwise null.
-  const current = Number.isInteger(exact) ? exact : null;
-  const target =
-    step === 'decrease'
-      ? (current ?? Math.floor(exact)) + 1
-      : current !== null
-        ? current - 1
-        : Math.floor(exact);
-
+  // The nearest 1/n below or above this slice, never the slice itself.
+  const target = step === 'decrease' ? Math.floor(exact) + 1 : Math.ceil(exact) - 1;
   return target >= 1 ? target : null;
 }
 

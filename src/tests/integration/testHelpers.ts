@@ -27,35 +27,21 @@ export const disabledCharge: ChargeState = {
 };
 
 export function percentCharge(percent: string): ChargeState {
-  return {
-    enabled: true,
-    mode: 'percent',
-    amountInput: '',
-    percentInput: percent,
-    detectedConfidence: null,
-    detectedSource: null,
-  };
+  return { ...disabledCharge, enabled: true, percentInput: percent };
 }
 
 export function amountCharge(amount: string): ChargeState {
-  return {
-    enabled: true,
-    mode: 'amount',
-    amountInput: amount,
-    percentInput: '',
-    detectedConfidence: null,
-    detectedSource: null,
-  };
+  return { ...disabledCharge, enabled: true, mode: 'amount', amountInput: amount };
 }
 
 let personIdCounter = 0;
 
-export function makePerson(name?: string): Person {
+export function makePerson(name: string): Person {
   personIdCounter += 1;
-  return { id: `p${personIdCounter}`, name: name ?? `Person ${personIdCounter}` };
+  return { id: `p${personIdCounter}`, name };
 }
 
-export function makeItem(overrides: Partial<EditableItem> & { id?: string }): EditableItem {
+export function makeItem(overrides: Partial<EditableItem>): EditableItem {
   return {
     id: overrides.id ?? `i-${Math.random().toString(36).slice(2, 8)}`,
     name: overrides.name ?? 'Item',
@@ -65,7 +51,7 @@ export function makeItem(overrides: Partial<EditableItem> & { id?: string }): Ed
   };
 }
 
-export function makeReceipt(overrides: Partial<Receipt> & { id?: string }): Receipt {
+export function makeReceipt(overrides: Partial<Receipt>): Receipt {
   return {
     id: overrides.id ?? `r-${Math.random().toString(36).slice(2, 8)}`,
     name: overrides.name ?? 'Receipt 1',

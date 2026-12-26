@@ -22,11 +22,7 @@ function importWorkspaceJson(json: string) {
   useReceiptStore.getState().loadWorkspace(draft);
 }
 
-beforeEach(() => {
-  resetAllStores();
-  window.localStorage.clear();
-  window.sessionStorage.clear();
-});
+beforeEach(resetAllStores);
 
 describe('Persistence integration', () => {
   it('restores every receipt setting after export and import', () => {
