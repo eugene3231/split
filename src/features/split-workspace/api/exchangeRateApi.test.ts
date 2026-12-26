@@ -82,15 +82,8 @@ describe('fetchExchangeRates', () => {
   it('skips rate entries that are zero or non-finite', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(
-        JSON.stringify({
-          result: 'success',
-          rates: {
-            SGD: 1,
-            USD: 0, // zero — invalid, would cause division by zero
-            EUR: Infinity, // non-finite
-            GBP: 0.58, // valid
-          },
-        }),
+        // Written as text because JSON.stringify turns Infinity into null; 1e999 parses to Infinity.
+        '{"result":"success","rates":{"SGD":1,"USD":0,"EUR":1e999,"GBP":0.58}}',
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       ),
     );

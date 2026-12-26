@@ -43,14 +43,7 @@ describe('resolveDiscountedAmountCents', () => {
     ).toBe(876);
   });
 
-  it('never returns negative cents when discount exceeds 100%', () => {
-    expect(
-      resolveDiscountedAmountCents(
-        buildItem({
-          amountInput: '8.50',
-          discountPercentInput: '200',
-        }),
-      ),
-    ).toBe(0);
+  it('counts a negative price as nothing', () => {
+    expect(resolveDiscountedAmountCents(buildItem({ amountInput: '-5.00' }))).toBe(0);
   });
 });

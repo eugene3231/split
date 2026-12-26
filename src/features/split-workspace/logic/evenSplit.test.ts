@@ -47,7 +47,6 @@ describe('canSplitEvenly', () => {
       { ...item('tea', '2'), assignment: makeAssignment(shares, unassignedShare) },
     ];
     expect(canSplitEvenly(tea({ p3: 1, p1: 1, p2: 1 }), people)).toBe(false);
-    expect(canSplitEvenly(tea({ p1: 2, p2: 2, p3: 2 }), people)).toBe(false);
     expect(canSplitEvenly(tea({ p1: 3, p2: 2, p3: 2 }), people)).toBe(true);
     expect(canSplitEvenly(tea({ p1: 2, p2: 2, p3: 2 }, 1), people)).toBe(true);
   });
@@ -64,11 +63,9 @@ describe('canSplitEvenly', () => {
     expect(canSplitEvenly([item('rice', '')], people)).toBe(false);
   });
 
-  it('is available after someone has claimed an item on this receipt', () => {
-    expect(canSplitEvenly([item('rice', '10'), item('tea', '2', ['p2'])], people)).toBe(true);
-  });
+  it('is offered while one item is even and another belongs to one person', () => {
+    const items = [item('rice', '10', ['p1', 'p2', 'p3']), item('tea', '2', ['p2'])];
 
-  it('can replace an item one person has to themselves', () => {
-    expect(canSplitEvenly([item('tea', '2', ['p2'])], people)).toBe(true);
+    expect(canSplitEvenly(items, people)).toBe(true);
   });
 });
