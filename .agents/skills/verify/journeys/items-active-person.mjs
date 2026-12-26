@@ -2,6 +2,18 @@ import { join } from 'node:path';
 
 const LONG_NAME = 'Maximilianaconstantina';
 const LONG_RECEIPT = 'The Extremely Long Dinner Receipt Name At Marina Bay Sands';
+const PHOTO = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+  'base64',
+);
+const notDetected = { enabled: false, amount: null, percent: null, confidence: null, source: '' };
+const SCANNED = {
+  items: Array.from({ length: 24 }, (_, index) => ({ description: `Dish ${index}`, amount: 12 })),
+  subtotal: 288,
+  total: 288,
+  detected: { gst: notDetected, serviceCharge: notDetected },
+  warnings: [],
+};
 
 /** Whose items are being ticked stays on screen while the Items step is scrolled. */
 export default async function itemsActivePerson({ page, step, assert, evidenceDir }) {
@@ -27,6 +39,27 @@ export default async function itemsActivePerson({ page, step, assert, evidenceDi
     await page.evaluate(() => window.scrollTo({ top: 900, behavior: 'instant' }));
     await page.waitForTimeout(400);
     assert.ok((await page.evaluate(() => window.scrollY)) > 200, 'the page scrolled');
+  };
+  // Typing 24 rows took longer than the rest of the journey. Gemini is answered by page.route.
+  const scanItems = async () => {
+    await page.route('https://generativelanguage.googleapis.com/**', (route) =>
+      route.fulfill({
+        json: { candidates: [{ content: { parts: [{ text: JSON.stringify(SCANNED) }] } }] },
+      }),
+    );
+    await page.getByRole('button', { name: 'Add key' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Gemini API key' });
+    await dialog
+      .getByRole('textbox', { name: 'API key', exact: true })
+      .fill('AIza-verify-not-a-real-key');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    await page
+      .getByTestId('receipt-file-input')
+      .setInputFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: PHOTO });
+    await page.getByTestId('scan-receipt-btn').click();
+    await page.getByRole('button', { name: 'Scan again' }).waitFor();
+    assert.equal(await page.getByPlaceholder('Item name').count(), SCANNED.items.length);
   };
   const section = (receipt) => page.getByRole('region', { name: receipt, exact: true });
 
@@ -64,15 +97,11 @@ export default async function itemsActivePerson({ page, step, assert, evidenceDi
     await page.getByTestId('people-input').fill(`${LONG_NAME} Tan, Christopherson, Bo`);
     await page.getByTestId('people-add-btn').click();
     await page.getByTestId('wizard-continue-btn').click();
+    await scanItems();
     await page.getByRole('button', { name: 'Rename receipt' }).click();
     const receiptName = page.getByRole('tab').locator('input');
     await receiptName.fill(LONG_RECEIPT);
     await receiptName.press('Enter');
-    for (let index = 0; index < 24; index += 1) {
-      if (index > 0) await page.getByTestId('receipt-add-item-btn').click();
-      await page.getByPlaceholder('Item name').last().fill(`Dish ${index}`);
-      await page.getByRole('textbox', { name: 'Price' }).last().fill('12.00');
-    }
     await page.getByTestId('wizard-continue-btn').click();
     await section(LONG_RECEIPT).waitFor();
   });

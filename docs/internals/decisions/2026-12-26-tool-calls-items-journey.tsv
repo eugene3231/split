@@ -1,0 +1,4 @@
+ts	phase	decision	why	evidence	result
+2026-12-26T15:21:50Z	browser	items-active-person fills its long receipt with one mocked scan instead of typing 24 rows	typing the rows took 18 of the journey's 28 seconds, more than all its checks together	run.json of a phone and a desktop run, before and after	that step 19.0 and 17.9 seconds to 1.9 and 2.4; a whole run 22.9 and 24.9 to 17.9 and 15.3
+2026-12-26T15:21:50Z	browser	typing items stays covered elsewhere	manual-split, foreign-totals and confirm-destructive type items by hand	.agents/skills/verify/journeys	all 24 sweep runs pass
+2026-12-26T15:21:50Z	browser	rejected keeping the Google fonts on disk between runs	they load beside other work, so a run does not wait for them	four paired runs of three journeys	no measurable difference
