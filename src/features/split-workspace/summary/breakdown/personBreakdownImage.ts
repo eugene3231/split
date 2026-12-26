@@ -370,7 +370,6 @@ interface AmountRowArgs {
   value: string;
   font: string;
   valueFont: string;
-  labelColor?: string;
   valueColor?: string;
 }
 
@@ -383,7 +382,7 @@ function drawAmountRow(ctx: CanvasRenderingContext2D, args: AmountRowArgs): void
   ctx.textAlign = 'left';
 
   ctx.font = args.font;
-  ctx.fillStyle = args.labelColor ?? MUTED;
+  ctx.fillStyle = MUTED;
   ctx.fillText(ellipsizeText(ctx, args.label, args.width - valueWidth - 20), args.x, args.y);
 }
 

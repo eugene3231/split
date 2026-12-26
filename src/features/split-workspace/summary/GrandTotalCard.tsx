@@ -133,7 +133,6 @@ function PayNowStatusIcon({ status }: { status: PayNowStatus }) {
   if (status !== 'invalid' && status !== 'failed') return null;
   return (
     <svg
-      key={status}
       role="img"
       aria-label={status === 'invalid' ? 'PayNow number invalid' : 'PayNow QR generation failed'}
       viewBox="0 0 24 24"

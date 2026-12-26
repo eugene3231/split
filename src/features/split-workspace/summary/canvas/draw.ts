@@ -68,7 +68,7 @@ export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   });
 }
 
-export function formatGeneratedAt(date: Date): string {
+function formatGeneratedAt(date: Date): string {
   return date.toLocaleString(undefined, {
     year: 'numeric',
     month: 'short',
@@ -160,7 +160,7 @@ export async function loadHeadlineFont(): Promise<void> {
   await document.fonts.load(`700 48px ${HEADLINE_FONT}`).catch(() => []);
 }
 
-export interface PersonAvatarArgs {
+interface PersonAvatarArgs {
   cx: number;
   cy: number;
   radius: number;
