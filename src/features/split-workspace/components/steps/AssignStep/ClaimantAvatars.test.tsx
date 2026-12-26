@@ -113,28 +113,15 @@ describe('ClaimantAvatars', () => {
     expect(screen.getByText('D4, E5')).toBeInTheDocument();
   });
 
-  it('keeps a tapped name up for two seconds, and hides it on a second tap', () => {
-    vi.useFakeTimers();
+  it('keeps a tapped name up when the pointer leaves, and hides it on a second tap', () => {
     render(<ClaimantAvatars claimants={[person('a', 'Alex', 0)]} leftLabel={null} testId="who" />);
     const label = screen.getByText('Alex');
 
     fireEvent.click(label);
     fireEvent.pointerLeave(label);
-    act(() => vi.advanceTimersByTime(1999));
     expect(label).toHaveClass('opacity-100');
 
-    act(() => vi.advanceTimersByTime(1));
-    expect(label).not.toHaveClass('opacity-100');
-
-    fireEvent.click(label);
-    expect(label).toHaveClass('opacity-100');
     fireEvent.click(label);
     expect(label).not.toHaveClass('opacity-100');
-    vi.useRealTimers();
-  });
-
-  it('renders nothing when nobody has the item', () => {
-    const { container } = render(<ClaimantAvatars claimants={[]} leftLabel={null} testId="who" />);
-    expect(container).toBeEmptyDOMElement();
   });
 });

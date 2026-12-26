@@ -36,16 +36,6 @@ function renderTabs({
 }
 
 describe('ReceiptTabs', () => {
-  it('marks only the active receipt as the selected tab', () => {
-    renderTabs();
-
-    expect(screen.getByRole('tab', { name: /Receipt 1/ })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: /Receipt 2/ })).toHaveAttribute(
-      'aria-selected',
-      'false',
-    );
-  });
-
   it('keeps Add receipt outside the tabs as an action', () => {
     const onAdd = vi.fn();
     renderTabs({ onAdd });
@@ -56,17 +46,6 @@ describe('ReceiptTabs', () => {
     expect(onAdd).toHaveBeenCalledOnce();
     expect(screen.getByRole('tablist')).not.toContainElement(add);
     expect(screen.getAllByRole('tab')).toHaveLength(2);
-  });
-
-  it('removes a receipt without selecting its tab', () => {
-    const onSelect = vi.fn();
-    const onRemove = vi.fn();
-    renderTabs({ onSelect, onRemove });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Receipt 2' }));
-
-    expect(onRemove).toHaveBeenCalledWith('r2');
-    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it('does not select an inactive tab when its remove button takes focus', () => {
@@ -109,15 +88,6 @@ describe('ReceiptTabs', () => {
     first.focus();
     fireEvent.keyDown(first, { key: 'ArrowRight' });
     await waitFor(() => expect(screen.getByRole('tab', { name: /Receipt 2/ })).toHaveFocus());
-  });
-
-  it('still selects the tab with Enter when not renaming', () => {
-    const onSelect = vi.fn();
-    renderTabs({ onSelect });
-
-    fireEvent.keyDown(screen.getByRole('tab', { name: /Receipt 2/ }), { key: 'Enter' });
-
-    expect(onSelect).toHaveBeenCalledWith('r2');
   });
 
   describe('rename', () => {

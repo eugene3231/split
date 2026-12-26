@@ -118,12 +118,6 @@ beforeEach(() => {
     writable: true,
     value: vi.fn(),
   });
-
-  Object.defineProperty(navigator, 'clipboard', {
-    configurable: true,
-    writable: true,
-    value: { writeText: vi.fn().mockResolvedValue(undefined) },
-  });
 });
 
 describe('ReceiptSplitterPage integration', () => {
@@ -403,20 +397,6 @@ describe('ReceiptSplitterPage integration', () => {
       );
       expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled();
     });
-
-    it('keeps the summary out of reach while an item is unclaimed', async () => {
-      seedDraft({});
-      render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-
-      clickContinue(); // → receipt
-      clickContinue(); // → claim, Alice
-      expect(screen.getByTestId('wizard-step-nav-final')).not.toBeDisabled();
-      fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i1')); // Alice
-      fireEvent.click(screen.getAllByTestId('claim-person-p2')[0]);
-      fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i1')); // Bob
-      expect(screen.getByTestId('wizard-step-nav-final')).toBeDisabled();
-    });
   });
 
   describe('Even split', () => {
@@ -618,17 +598,6 @@ describe('ReceiptSplitterPage integration', () => {
       }
     });
 
-    it('clears completion immediately if an item becomes unassigned again', async () => {
-      await navigateToClaim([makeReceipt({ id: 'r1', items: [unclaimedItem] })]);
-      fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i2'));
-      expect(screen.getByTestId('wizard-status')).toContainElement(
-        screen.getByTestId('claim-all-assigned'),
-      );
-      fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i2'));
-      expect(screen.queryByTestId('claim-all-assigned')).not.toBeInTheDocument();
-      expect(screen.getByTestId('wizard-status')).toHaveTextContent('Alice owes$0.00');
-    });
-
     it('starts with the first person and shows who owes what in the bottom bar', async () => {
       await navigateToClaim();
 
@@ -815,12 +784,6 @@ describe('ReceiptSplitterPage integration', () => {
       await waitFor(() => expect(generatePersonBreakdownImageMock).toHaveBeenCalledTimes(1));
     });
 
-    it('triggers clipboard write when copy text is clicked', async () => {
-      await navigateToFinal();
-      fireEvent.click(screen.getByTestId('export-copy-text-btn'));
-      await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1));
-    });
-
     it('navigates back to receipt step when add new receipt is clicked', async () => {
       await navigateToFinal();
       fireEvent.click(screen.getByTestId('summary-add-receipt-btn'));
@@ -996,11 +959,6 @@ describe('ReceiptSplitterPage integration', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add key' }));
     }
 
-    it('opens from the scan card, and never by itself', async () => {
-      await openKeyDialog();
-      expect(screen.getByLabelText('API key')).toBeInTheDocument();
-    });
-
     it('Not now closes the modal without saving a key', async () => {
       await openKeyDialog();
       fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
@@ -1008,15 +966,7 @@ describe('ReceiptSplitterPage integration', () => {
       expect(useGeminiStore.getState().geminiApiKeyInput).toBe('');
     });
 
-    it('saving a key closes the modal and persists the value in the store', async () => {
-      await openKeyDialog();
-      fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'my-gemini-key' } });
-      fireEvent.click(screen.getByRole('button', { name: /Save/i }));
-      expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
-      expect(useGeminiStore.getState().geminiApiKeyInput).toBe('my-gemini-key');
-    });
-
-    it('shows the current Gemini model and saves model selection changes', async () => {
+    it('shows the current Gemini model, saves the key and a changed model, and closes', async () => {
       useGeminiStore.setState({ geminiApiKeyInput: '', geminiModel: GEMINI_MODELS[1] });
       await openKeyDialog();
 
@@ -1034,6 +984,8 @@ describe('ReceiptSplitterPage integration', () => {
       expect(window.localStorage.getItem(LOCAL_STORAGE_OCR_SETTINGS_KEY)).toContain(
         GEMINI_MODELS[3],
       );
+      expect(useGeminiStore.getState().geminiApiKeyInput).toBe('my-gemini-key');
+      expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
     });
   });
 

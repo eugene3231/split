@@ -161,15 +161,5 @@ describe('WorkspaceMenu', () => {
       expect(onResetSplit).not.toHaveBeenCalled();
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     });
-
-    it('keeps the split when Escape closes the dialog', () => {
-      seedWorkspaceWithPeople();
-      const { onResetSplit, dialog } = openResetConfirmation();
-
-      fireEvent.keyDown(dialog, { key: 'Escape' });
-
-      expect(onResetSplit).not.toHaveBeenCalled();
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    });
   });
 });

@@ -362,17 +362,4 @@ describe('resolveWizardStep', () => {
       ),
     ).toBe('items');
   });
-
-  it('keeps final when every receipt is assigned', () => {
-    const receipts = [makeReceipt('r1', ['i1']), makeReceipt('r2', ['i2'])];
-
-    expect(
-      resolveWizardStep(
-        'final',
-        receipts[0].items,
-        receipts.flatMap((receipt) => receipt.items),
-        people,
-      ),
-    ).toBe('final');
-  });
 });

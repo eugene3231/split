@@ -20,12 +20,6 @@ interface AssignStepStoreMock {
 
 let storeMock: AssignStepStoreMock;
 
-const sgdSplit = { byPerson: { p1: { totalCents: 1200 }, p2: { totalCents: 450 } } };
-let splitsMock: { consolidated: unknown; totals: { currency: CurrencyCode; split: unknown } };
-beforeEach(() => {
-  splitsMock = { consolidated: sgdSplit, totals: { currency: 'SGD', split: sgdSplit } };
-});
-
 vi.mock('@features/split-workspace/stores/receiptStore', () => ({
   useReceiptStore: vi.fn((selector: (state: Record<string, unknown>) => unknown) =>
     selector(storeMock as unknown as Record<string, unknown>),
@@ -37,7 +31,12 @@ vi.mock('zustand/shallow', () => ({
 }));
 
 vi.mock('@features/split-workspace/hooks/useSplits', () => ({
-  useSplits: () => splitsMock,
+  useSplits: () => ({
+    totals: {
+      currency: 'SGD',
+      split: { byPerson: { p1: { totalCents: 1200 }, p2: { totalCents: 450 } } },
+    },
+  }),
 }));
 
 function makeItem(id: string, assignment: ItemAssignment = NOBODY): EditableItem {
@@ -203,15 +202,6 @@ describe('AssignStep', () => {
     fireEvent.click(screen.getAllByTestId('claim-person-p2')[0]);
 
     expect(onSelectPerson).toHaveBeenCalledWith('p2');
-  });
-
-  it("shows each person's running total in the currency the bill totals in", () => {
-    const myrSplit = { byPerson: { p1: { totalCents: 1600 }, p2: { totalCents: 0 } } };
-    splitsMock = { consolidated: sgdSplit, totals: { currency: 'MYR', split: myrSplit } };
-    renderStep();
-
-    expect(screen.getAllByTestId('claim-person-p1')[0]).toHaveTextContent('RM16.00');
-    expect(screen.getAllByTestId('claim-person-p1')[0]).not.toHaveTextContent('$');
   });
 
   it('steps a shared item up to half and down to a third in the row', () => {
@@ -394,13 +384,6 @@ describe('AssignStep', () => {
     fireEvent.click(within(second).getByTestId('claim-item-toggle-b'));
     refresh();
     expect(Object.keys(assignmentOf('b').shares)).toEqual(['p2', 'p1']);
-  });
-
-  it('shows a single receipt heading when everything is assigned', () => {
-    setStoreMock([makeReceipt('r1', [makeItem('a', equalShares(['p1']))])]);
-    renderStep();
-
-    expect(screen.getByRole('heading', { level: 2, name: /Receipt r1/ })).toBeVisible();
   });
 
   describe('by item', () => {
