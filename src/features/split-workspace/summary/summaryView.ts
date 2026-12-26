@@ -1,11 +1,11 @@
 import type { Receipt, ReceiptSplit, SplitResult } from '@shared/types';
 import { BASE_CURRENCY, type CurrencyCode } from '@shared/constants';
-import { consolidateSplits } from '@features/split-workspace/logic/split/split';
+import type { Splits } from '@features/split-workspace/logic/split/deriveSplits';
 import {
   convertSplitResult,
   getEffectiveRate,
 } from '@features/split-workspace/logic/exchangeRates';
-import { resolveTotalsCurrency, selectBilled } from '@features/split-workspace/logic/split/billed';
+import { selectBilled } from '@features/split-workspace/logic/split/billed';
 import { mapNonEmpty, type NonEmptyArray } from '@features/split-workspace/logic/nonEmpty';
 
 /** Amounts as the summary shows them, beside the same amounts in the base currency. */
@@ -37,10 +37,7 @@ export interface SummaryView {
   billedCurrencies: CurrencyCode[];
 }
 
-export interface ResolveSummaryViewInput {
-  receiptSplits: NonEmptyArray<ReceiptSplit>;
-  /** Every receipt added up in the base currency. */
-  consolidated: SplitResult;
+export interface ResolveSummaryViewInput extends Splits {
   exchangeRates: Record<string, number>;
   /** A receipt id, or anything else (by convention `'total'`) for every receipt combined. */
   activeTab: string;
@@ -50,6 +47,7 @@ export interface ResolveSummaryViewInput {
 export function resolveSummaryView({
   receiptSplits,
   consolidated,
+  totals,
   exchangeRates,
   activeTab,
   showBaseCurrency,
@@ -72,7 +70,6 @@ export function resolveSummaryView({
   // A blank receipt is listed like any other, but has no say in the currency.
   const billed = selectBilled(receiptSplits);
   const billedCurrencies = [...new Set(billed.map(({ receipt }) => receipt.currency))];
-  const currency = showBaseCurrency ? BASE_CURRENCY : resolveTotalsCurrency(billed);
   const billedRates = receipts
     .filter((_, index) => billed.includes(receiptSplits[index]))
     .map(({ rate }) => rate);
@@ -82,12 +79,9 @@ export function resolveSummaryView({
     scope: 'all',
     receipts,
     total: {
-      split:
-        currency === BASE_CURRENCY
-          ? consolidated
-          : consolidateSplits(billed, exchangeRates, currency),
+      split: showBaseCurrency ? consolidated : totals.split,
       baseSplit: consolidated,
-      currency,
+      currency: showBaseCurrency ? BASE_CURRENCY : totals.currency,
       rate: sharesOneRate ? billedRates[0] : null,
     },
     billedCurrencies,

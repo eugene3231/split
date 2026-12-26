@@ -8,7 +8,6 @@ import {
   canvasToBlob,
   drawCardShell,
   drawPersonAvatar,
-  drawRoundedRect,
   drawTitle,
   ellipsizeText,
   loadHeadlineFont,
@@ -270,7 +269,8 @@ function drawSharePill(
   const width = Math.min(PERSON_COL_W - 12, ctx.measureText(text).width + PILL_PAD_X * 2);
   // Matches the 12% tint of the person's colour behind each share in OverviewTable.
   ctx.fillStyle = `${personColor(colorIndex)}1f`;
-  drawRoundedRect(ctx, right + PILL_PAD_X - width, cy - 18, width, 36, 8);
+  ctx.beginPath();
+  ctx.roundRect(right + PILL_PAD_X - width, cy - 18, width, 36, 8);
   ctx.fill();
   ctx.fillStyle = INK;
   drawRight(ctx, text, right, cy + 6);

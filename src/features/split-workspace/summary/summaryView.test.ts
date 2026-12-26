@@ -43,9 +43,11 @@ function makeSplit(total: number): SplitResult {
 }
 
 function makeInput(overrides: Partial<ResolveSummaryViewInput> = {}): ResolveSummaryViewInput {
+  const consolidated = overrides.consolidated ?? makeSplit(0);
   return {
     receiptSplits: [{ receipt: makeReceipt('r0'), split: makeSplit(0) }],
-    consolidated: makeSplit(0),
+    consolidated,
+    totals: { currency: 'SGD', split: consolidated },
     exchangeRates: rates,
     activeTab: 'total',
     showBaseCurrency: false,
@@ -98,6 +100,7 @@ describe('resolveSummaryView — every receipt combined', () => {
           { receipt: makeReceipt('r2', 'USD'), split: makeSplit(200) },
         ],
         consolidated: makeSplit(945),
+        totals: { currency: 'USD', split: makeSplit(700) },
       }),
     );
     expect(view.total.currency).toBe('USD');
@@ -116,27 +119,12 @@ describe('resolveSummaryView — every receipt combined', () => {
           { receipt: makeReceipt('r2', 'USD'), split: makeSplit(200) },
         ],
         consolidated,
+        totals: { currency: 'USD', split: makeSplit(700) },
         showBaseCurrency: true,
       }),
     );
     expect(view.total.currency).toBe('SGD');
     expect(view.total.split).toBe(consolidated);
-  });
-
-  it('falls back to SGD totals when receipts use different currencies', () => {
-    const consolidated = makeSplit(1125);
-    const view = resolveSummaryView(
-      makeInput({
-        receiptSplits: [
-          { receipt: makeReceipt('r1', 'USD'), split: makeSplit(500) },
-          { receipt: makeReceipt('r2', 'JPY'), split: makeSplit(50000) },
-        ],
-        consolidated,
-      }),
-    );
-    expect(view.total.currency).toBe('SGD');
-    expect(view.total.split).toBe(consolidated);
-    expect(view.total.rate).toBeNull();
   });
 
   it('has no single rate when two currencies happen to convert at the same one', () => {
@@ -160,7 +148,6 @@ describe('resolveSummaryView — every receipt combined', () => {
         ],
       }),
     );
-    expect(view.total.currency).toBe('USD');
     expect(view.total.rate).toBeNull();
     expect(view.receipts.map((entry) => entry.rate)).toEqual([1.35, 1.4]);
   });
@@ -264,17 +251,15 @@ describe('resolveSummaryView — a blank receipt beside billed ones', () => {
   const bar = { receipt: makeReceipt('bar', 'USD'), split: makeSplit(400) };
 
   it.each([
-    ['one billed receipt', [blank, kl] as const, 1600],
-    ['two billed receipts', [kl, blank, bar] as const, 2000],
-  ])('totals as billed and still lists every receipt, with %s', (_, [first, ...rest], cents) => {
+    ['one billed receipt', [blank, kl] as const],
+    ['two billed receipts', [kl, blank, bar] as const],
+  ])('takes the currency and rate of %s and still lists every receipt', (_, [first, ...rest]) => {
     const view = resolveSummaryView(makeInput({ receiptSplits: [first, ...rest] }));
 
     expect(view.scope).toBe('all');
     expect(view.receipts).toHaveLength(1 + rest.length);
-    expect(view.total.currency).toBe('USD');
-    expect(view.total.split.totals.totalCents).toBe(cents);
     expect(view.billedCurrencies).toEqual(['USD']);
-    expect(view.total.rate).toBe(view.receipts.find((r) => r.receipt.id === 'kl')?.rate);
+    expect(view.total.rate).toBe(1.35);
   });
 
   it('still shows the blank receipt on its own tab', () => {
