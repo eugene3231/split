@@ -18,13 +18,6 @@ vi.mock('./ReceiptImportActions', () => ({
   ReceiptImportActions: () => null,
 }));
 
-vi.mock('./useReceiptImport', () => ({
-  useReceiptImport: () => ({
-    handleReceiptFileChange: vi.fn(),
-    handleScanReceipt: vi.fn(),
-  }),
-}));
-
 const alice = { id: 'alice', name: 'Alice' };
 
 function renderReceipt(receipt: Partial<Receipt> = {}) {
