@@ -5,10 +5,10 @@ import { HoverLabel } from './HoverLabel';
 function renderLabels() {
   render(
     <>
-      <HoverLabel label="Totals" testId="totals-label" showOnTap>
+      <HoverLabel label="Totals" testId="totals-label">
         <button>Totals</button>
       </HoverLabel>
-      <HoverLabel label="Their items" testId="their-label" showOnTap>
+      <HoverLabel label="Their items" testId="their-label">
         <button>Their items</button>
       </HoverLabel>
     </>,

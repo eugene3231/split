@@ -49,8 +49,6 @@ export function GrandTotalCard({
               key={currentReceipt.id}
               name={currentReceipt.name}
               onRename={(name) => onRenameReceipt(currentReceipt.id, name)}
-              className="text-white/80 placeholder:text-white/40"
-              iconClassName="text-white/60"
             />
           ) : (
             totalLabel

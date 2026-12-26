@@ -1,14 +1,11 @@
 import { useRef } from 'react';
-import { cn } from '@shared/utils/cn';
 
 interface Props {
   name: string;
   onRename: (name: string) => void;
-  className?: string;
-  iconClassName?: string;
 }
 
-export function ReceiptNameField({ name, onRename, className, iconClassName }: Props) {
+export function ReceiptNameField({ name, onRename }: Props) {
   const ref = useRef<HTMLSpanElement>(null);
 
   const commit = () => {
@@ -34,19 +31,11 @@ export function ReceiptNameField({ name, onRename, className, iconClassName }: P
             ref.current?.blur();
           }
         }}
-        className={cn(
-          '-mx-1 cursor-text rounded border border-transparent bg-transparent px-1 text-sm font-bold whitespace-nowrap text-on-surface transition-colors outline-none hover:border-outline-variant focus:border-primary',
-          className,
-        )}
+        className="-mx-1 cursor-text rounded border border-transparent bg-transparent px-1 text-sm font-bold whitespace-nowrap text-white/80 transition-colors outline-none hover:border-outline-variant focus:border-primary"
       >
         {name}
       </span>
-      <span
-        className={cn(
-          'material-symbols-outlined flex-shrink-0 !text-xs opacity-60',
-          iconClassName ?? 'text-on-surface-variant',
-        )}
-      >
+      <span className="material-symbols-outlined flex-shrink-0 !text-xs text-white/60 opacity-60">
         edit
       </span>
     </span>

@@ -48,7 +48,7 @@ export function ClaimantAvatars({ claimants, leftLabel, testId }: Props) {
             {isExiting ? (
               <ExitingClaimantAvatar person={person} onExit={finishExit} />
             ) : (
-              <HoverLabel label={person.name} showOnTap>
+              <HoverLabel label={person.name}>
                 <PersonAvatar
                   name={person.name}
                   colorIndex={person.colorIndex}
@@ -59,7 +59,7 @@ export function ClaimantAvatars({ claimants, leftLabel, testId }: Props) {
           </span>
         ))}
         {hidden.length > 0 && (
-          <HoverLabel label={hidden.map((person) => person.name).join(', ')} showOnTap>
+          <HoverLabel label={hidden.map((person) => person.name).join(', ')}>
             <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-surface-container-high px-1 text-[10px] font-bold text-on-surface-variant ring-2 ring-surface-container-lowest">
               +{hidden.length}
             </span>
