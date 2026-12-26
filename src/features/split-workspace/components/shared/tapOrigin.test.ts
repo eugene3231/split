@@ -1,5 +1,5 @@
 import { fireEvent, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { getLastTap, useTapOrigin } from './tapOrigin';
 
 const tapProperties = () => {
@@ -15,10 +15,7 @@ function addButton() {
 }
 
 describe('useTapOrigin', () => {
-  afterEach(() => {
-    document.body.replaceChildren();
-    vi.restoreAllMocks();
-  });
+  afterEach(() => document.body.replaceChildren());
 
   it('remembers where a tap landed', () => {
     renderHook(() => useTapOrigin());

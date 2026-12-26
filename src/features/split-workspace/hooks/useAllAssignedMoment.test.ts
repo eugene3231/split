@@ -1,4 +1,4 @@
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useAllAssignedMoment } from './useAllAssignedMoment';
 
@@ -6,10 +6,7 @@ const render = (leftCount: number) =>
   renderHook(({ left }) => useAllAssignedMoment(left), { initialProps: { left: leftCount } });
 
 describe('useAllAssignedMoment', () => {
-  afterEach(() => {
-    cleanup();
-    vi.useRealTimers();
-  });
+  afterEach(() => vi.useRealTimers());
 
   it('clears the completion moment after 1.6 seconds', () => {
     vi.useFakeTimers();

@@ -510,7 +510,6 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.getByRole('button', { name: 'Split all evenly' })).toBeDisabled();
       fireEvent.click(screen.getByTestId('claim-item-toggle-r1-i1'));
       expect(screen.getByRole('button', { name: 'Split all evenly' })).toBeEnabled();
-      vi.restoreAllMocks();
     });
   });
 
