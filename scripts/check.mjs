@@ -14,7 +14,7 @@ const all = process.argv.includes('--all') || !comparable;
 
 const checks = {
   typecheck: 'tsc -b',
-  lint: 'eslint . --cache --cache-location node_modules/.cache/eslint/',
+  lint: 'eslint . --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content',
   format: 'prettier --check . --cache --log-level warn',
   build: 'vite build --logLevel warn',
   tests: all ? 'vitest run' : 'vitest run --changed origin/main --passWithNoTests',
