@@ -31,10 +31,6 @@ vi.mock('@features/split-workspace/stores/geminiStore', () => ({
   ),
 }));
 
-vi.mock('zustand/shallow', () => ({
-  useShallow: (fn: (state: Record<string, unknown>) => unknown) => fn,
-}));
-
 const defaultScanStateMock = {
   isScanning: false,
   scanError: null,
@@ -109,14 +105,9 @@ describe('ReceiptImportActions – File input reset', () => {
 describe('ReceiptImportActions – Object URL lifecycle (F003)', () => {
   it('revokes the object URL when receiptFile is replaced or cleared', () => {
     const createUrl = vi
-      .fn()
+      .mocked(URL.createObjectURL)
       .mockReturnValueOnce('blob:preview-1')
       .mockReturnValueOnce('blob:preview-2');
-    Object.defineProperty(URL, 'createObjectURL', {
-      configurable: true,
-      writable: true,
-      value: createUrl,
-    });
 
     const file1 = new File(['a'], 'first.jpg', { type: 'image/jpeg' });
     const file2 = new File(['b'], 'second.jpg', { type: 'image/jpeg' });
@@ -137,12 +128,6 @@ describe('ReceiptImportActions – Object URL lifecycle (F003)', () => {
   });
 
   it('revokes the object URL on component unmount', () => {
-    Object.defineProperty(URL, 'createObjectURL', {
-      configurable: true,
-      writable: true,
-      value: vi.fn(() => 'blob:unmount-test'),
-    });
-
     const file = new File(['img'], 'unmount.jpg', { type: 'image/jpeg' });
     setStoreReceiptFile(file);
 
@@ -150,7 +135,7 @@ describe('ReceiptImportActions – Object URL lifecycle (F003)', () => {
     expect(URL.createObjectURL).toHaveBeenCalledWith(file);
 
     unmount();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:unmount-test');
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-preview-url');
   });
 });
 

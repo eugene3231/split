@@ -67,24 +67,11 @@ describe('useReceiptImport', () => {
   });
 
   it('applies scan results when the receipt file is unchanged', async () => {
-    const file = new File(['a'], 'a.jpg', { type: 'image/jpeg' });
-    seedReceiptWithFile(file);
-
-    let resolveScan!: (payload: OcrResponse) => void;
-    scanReceiptMock.mockImplementation(
-      () => new Promise<OcrResponse>((resolve) => (resolveScan = resolve)),
-    );
-
+    seedReceiptWithFile(new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
+    scanReceiptMock.mockResolvedValue(makeOcrPayload());
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
 
-    let scanPromise: Promise<unknown> = Promise.resolve();
-    act(() => {
-      scanPromise = result.current.handleScanReceipt();
-    });
-    await act(async () => {
-      resolveScan(makeOcrPayload());
-      await scanPromise;
-    });
+    await act(async () => result.current.handleScanReceipt());
 
     const receipt = useReceiptStore.getState().receipts.find((r) => r.id === 'r1');
     expect(receipt?.items[0].name).toBe('Nasi Lemak');
