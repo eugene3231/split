@@ -41,7 +41,7 @@ export default defineConfig({
           // Each file still gets its own globals and modules, without booting a process for them.
           pool: 'vmThreads',
           setupFiles: ['./src/tests/setup.ts'],
-          include: ['src/**/logic/**/*.test.ts'],
+          include: ['src/**/logic/**/*.test.ts', 'scripts/**/*.test.mjs'],
           exclude: ['src/tests/integration/**'],
         },
       },

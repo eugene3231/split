@@ -3,23 +3,38 @@
 // hooks work where pnpm is not on the PATH.
 import { spawnSync } from 'node:child_process';
 import { delimiter, resolve } from 'node:path';
+import { changedFiles } from './changedFiles.mjs';
 import { runChild } from './runChild.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
 // Vitest finds no tests, and passes, when git cannot compare the branch with origin/main.
-const comparable =
-  spawnSync('git', ['merge-base', 'HEAD', 'origin/main'], { cwd: root }).status === 0;
-const all = process.argv.includes('--all') || !comparable;
+const mergeBase = spawnSync('git', ['merge-base', 'HEAD', 'origin/main'], {
+  cwd: root,
+  encoding: 'utf8',
+});
+const all = process.argv.includes('--all') || mergeBase.status !== 0;
+
+// Lint rules and formatting look at one file at a time, and main has passed both, so a file that is
+// the same as on main needs neither.
+const changed = all ? null : changedFiles(root, mergeBase.stdout.trim());
+const targets = (pattern) => (changed ? changed.filter((file) => pattern.test(file)) : ['.']);
+const lintTargets = targets(/\.tsx?$/);
+const formatTargets = targets(/./);
 
 const checks = {
-  typecheck: 'tsc -b',
-  lint: 'eslint . --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content',
+  typecheck: ['tsc -b'],
+  lint: lintTargets.length > 0 && [
+    'eslint --no-warn-ignored --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content',
+    lintTargets,
+  ],
   // Without --cache, as in the commit hook, Prettier deletes the cache in its default location.
-  format:
-    'prettier --check . --cache --cache-location node_modules/.cache/prettier-check --log-level warn',
-  build: 'vite build --logLevel warn',
-  tests: all ? 'vitest run' : 'vitest run --changed origin/main --passWithNoTests',
+  format: formatTargets.length > 0 && [
+    'prettier --check --ignore-unknown --cache --cache-location node_modules/.cache/prettier-check --log-level warn',
+    formatTargets,
+  ],
+  build: ['vite build --logLevel warn'],
+  tests: [all ? 'vitest run' : 'vitest run --changed origin/main --passWithNoTests'],
 };
 
 const env = {
@@ -28,12 +43,18 @@ const env = {
   NODE_NO_WARNINGS: '1',
 };
 
-async function run([name, command]) {
+async function run([name, check]) {
+  if (!check) {
+    console.log(`ok   ${name} (no files changed)`);
+    return { name, code: 0 };
+  }
+  const [command, files = []] = check;
+  const [bin, ...options] = command.split(' ');
   const startedAt = Date.now();
-  const { code, output } = await runChild(command, [], { cwd: root, env, shell: true });
+  const { code, output } = await runChild(bin, [...options, ...files], { cwd: root, env });
   const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
   console.log(`${code === 0 ? 'ok  ' : 'FAIL'} ${name} ${seconds}s`);
-  return { name, command, code, output };
+  return { name, command: [command, ...files].join(' '), code, output };
 }
 
 const results = await Promise.all(Object.entries(checks).map(run));
