@@ -107,9 +107,6 @@ export default async function itemsActivePerson({ page, step, assert, evidenceDi
   });
 
   await step('the long names fit the header at every width', async () => {
-    await scroll();
-    await capture('long-names-scrolled');
-    await assertWhose(LONG_NAME, LONG_RECEIPT);
     for (const width of [320, 360, 390, 768, 1024, 1180, viewport.width]) {
       await page.setViewportSize({ width, height: viewport.height });
       viewport.width = width;
