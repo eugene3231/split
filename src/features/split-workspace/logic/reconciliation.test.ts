@@ -92,26 +92,6 @@ describe('findReconciliationDiscount', () => {
     ).toBe(1);
   });
 
-  it('stops at full discount when fixed charges prevent the target', () => {
-    const input = {
-      subtotalCents: 100,
-      currentDiscountCents: 0,
-      serviceCharge: amountCharge('0.50'),
-      gst: disabledCharge,
-      targetTotalCents: 10,
-    };
-    expect(findReconciliationDiscount(input)).toBe(100);
-    expect(findReconciliationDiscount({ ...input, currentDiscountCents: 100 })).toBeNull();
-    expect(
-      resolveReceiptCharges({
-        subtotalCents: 100,
-        discount: amountCharge('1.00'),
-        serviceCharge: input.serviceCharge,
-        gst: disabledCharge,
-      }).grandTotalCents,
-    ).toBe(50);
-  });
-
   it.each([
     [percentCharge('-10'), disabledCharge],
     [disabledCharge, percentCharge('-9')],

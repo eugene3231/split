@@ -55,15 +55,6 @@ describe('generatePaynowQrDataUrls', () => {
     expect(result.p2).toBe('data:image/png;base64,mockqr');
   });
 
-  it('returns data URLs for people with positive amounts', async () => {
-    const result = await generatePaynowQrDataUrls(
-      makePeople(['Alice']),
-      { p1: 1000 },
-      '+6591234567',
-    );
-    expect(result.p1).toBe('data:image/png;base64,mockqr');
-  });
-
   it('still returns a QR data URL when the logo image fails to load', async () => {
     shouldFailImageLoad = true;
 

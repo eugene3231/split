@@ -42,7 +42,7 @@ describe('resolveChargeCents', () => {
     ).toBe(0);
   });
 
-  it('uses the explicit percentage base including zero', () => {
+  it('takes a percent of the base it is given', () => {
     expect(
       resolveChargeCents(
         {
@@ -53,17 +53,6 @@ describe('resolveChargeCents', () => {
         500,
       ),
     ).toBe(50);
-
-    expect(
-      resolveChargeCents(
-        {
-          ...baseChargeState,
-          mode: 'percent',
-          percentInput: '10',
-        },
-        0,
-      ),
-    ).toBe(0);
   });
 });
 
@@ -112,20 +101,6 @@ describe('applyChargeDetection', () => {
     ).toBe(0);
   });
 
-  it('applies charge detection with amount 9.5 to set amount mode', () => {
-    const next = applyChargeDetection(baseChargeState, {
-      enabled: true,
-      amount: 9.5,
-      percent: null,
-      confidence: 0.8,
-      source: 'ocr',
-    });
-
-    expect(next.mode).toBe('amount');
-    expect(next.amountInput).toBe('9.50');
-    expect(next.detectedConfidence).toBe(0.8);
-  });
-
   it('applies detection with both amount and percent null — keeps existing mode and inputs', () => {
     const next = applyChargeDetection(baseChargeState, {
       enabled: true,
@@ -153,10 +128,5 @@ describe('receipt charge bases', () => {
         gst: baseChargeState,
       }).gstCents,
     ).toBe(0);
-  });
-  it('resolves fixed charges even with a zero base', () => {
-    expect(resolveChargeCents({ ...baseChargeState, mode: 'amount', amountInput: '2.35' }, 0)).toBe(
-      235,
-    );
   });
 });

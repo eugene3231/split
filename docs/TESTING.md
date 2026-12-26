@@ -51,7 +51,7 @@ Outside CI, a run uses two workers, because several checkouts often share one ma
 Name tests after the scenario, not the function:
 
 ```ts
-it('allocates equal split remainders deterministically', () => { ... });  // ✅
+it('adds rounding after tax, split evenly between everyone on the receipt', () => { ... });  // ✅
 it('computeSplit works', () => { ... });                                  // ❌
 ```
 
