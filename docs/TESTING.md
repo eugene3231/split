@@ -23,6 +23,8 @@ A `.test.ts` file in a `logic/` folder runs in plain Node, which starts faster; 
 
 `pnpm check` runs only the tests that import something your branch changed. `pnpm check --all` runs every test, as the pre-push hook and CI do.
 
+Outside CI, a run uses two workers, because several checkouts often share one machine. Pass `--maxWorkers=<n>` or set `VITEST_MAX_WORKERS` to change that for one run.
+
 ## What to test
 
 **Always:**

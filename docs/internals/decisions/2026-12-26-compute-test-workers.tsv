@@ -1,0 +1,6 @@
+ts	phase	decision	why	evidence	result
+2026-12-26T10:16:51Z	measure	aimed at test runs, checks and the browser kit	load averages reached 20 to 58 on 6 cores while several checkouts ran checks, and good tests timed out	agent history, 23 to 26 December	agents limited Vitest to 2 or 3 workers by hand more than 40 times
+2026-12-26T10:16:51Z	tests	two workers by default outside CI	past two workers a run mostly gains memory and CPU use	two paired full runs on a busy machine	72 to 61 CPU seconds and 2.2 to 1.4 GB; the run takes 8 to 11 seconds longer
+2026-12-26T10:16:51Z	tests	a configureVitest hook sets the limit, not test.maxWorkers	projects inherit test.maxWorkers, and Vitest then ignores the --maxWorkers flag	resolved config printed for the default, the flag, the env variable and CI	2, 4, 3 and the Vitest default
+2026-12-26T10:16:51Z	tests	rejected vmMemoryLimit	it saves about 0.3 GB more but costs about 9% more CPU	one run at 300MB	not used
+2026-12-26T10:16:51Z	checks	rejected remembering which code already passed	only 1 of 33 full runs in the history repeated on unchanged code	agent history	not built
