@@ -27,7 +27,6 @@ export function upsertSavedGroup(
   names: string[],
 ): SavedGroup[] {
   const trimmedName = name.trim();
-  if (trimmedName.length === 0 || names.length === 0) return groups;
 
   const key = trimmedName.toLowerCase();
   const existing = groups.find((group) => group.name.toLowerCase() === key);

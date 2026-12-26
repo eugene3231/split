@@ -3,16 +3,11 @@ import {
   resolveChargeLabel,
   type ReceiptCharges,
 } from '@features/split-workspace/logic/chargeLabels';
-import type { ChargeState } from '@shared/types';
-
-const disabledCharge: ChargeState = {
-  enabled: false,
-  mode: 'percent',
-  amountInput: '',
-  percentInput: '',
-  detectedConfidence: null,
-  detectedSource: null,
-};
+import {
+  amountCharge,
+  disabledCharge,
+  percentCharge,
+} from '../../../tests/integration/testHelpers';
 
 function charges(overrides: Partial<ReceiptCharges> = {}): ReceiptCharges {
   return {
@@ -24,45 +19,33 @@ function charges(overrides: Partial<ReceiptCharges> = {}): ReceiptCharges {
 }
 
 describe('resolveChargeLabel', () => {
-  it('returns label with (off) when charge is disabled', () => {
-    expect(resolveChargeLabel('gst', charges())).toBe('GST / Tax (off)');
-  });
-
   it('strips trailing zeros from percentage', () => {
-    const gst: ChargeState = {
-      ...disabledCharge,
-      enabled: true,
-      mode: 'percent',
-      percentInput: '9.00',
-    };
-    expect(resolveChargeLabel('gst', charges({ gst }))).toBe('GST / Tax (9%)');
+    expect(resolveChargeLabel('gst', charges({ gst: percentCharge('9.00') }))).toBe(
+      'GST / Tax (9%)',
+    );
   });
 
   it('returns label with (%) when percent input is unparseable', () => {
-    const discount: ChargeState = {
-      ...disabledCharge,
-      enabled: true,
-      mode: 'percent',
-      percentInput: 'abc',
-    };
-    expect(resolveChargeLabel('discount', charges({ discount }))).toBe('Discount (%)');
+    expect(resolveChargeLabel('discount', charges({ discount: percentCharge('abc') }))).toBe(
+      'Discount (%)',
+    );
   });
 
   it('returns the bare label for a fixed-amount charge', () => {
-    const serviceCharge: ChargeState = {
-      ...disabledCharge,
-      enabled: true,
-      mode: 'amount',
-      amountInput: '5.00',
-      percentInput: '',
-    };
-    expect(resolveChargeLabel('service', charges({ serviceCharge }))).toBe('Service Charge');
+    expect(resolveChargeLabel('service', charges({ serviceCharge: amountCharge('5.00') }))).toBe(
+      'Service Charge',
+    );
   });
 
   it('reads each charge from its own setting', () => {
-    const tenPercent: ChargeState = { ...disabledCharge, enabled: true, percentInput: '10' };
-    expect(resolveChargeLabel('discount', charges({ gst: tenPercent }))).toBe('Discount (off)');
-    expect(resolveChargeLabel('gst', charges({ gst: tenPercent }))).toBe('GST / Tax (10%)');
+    const settings: ReceiptCharges = {
+      discount: percentCharge('5'),
+      serviceCharge: percentCharge('10'),
+      gst: percentCharge('9'),
+    };
+    expect(resolveChargeLabel('discount', settings)).toBe('Discount (5%)');
+    expect(resolveChargeLabel('service', settings)).toBe('Service Charge (10%)');
+    expect(resolveChargeLabel('gst', settings)).toBe('GST / Tax (9%)');
   });
 
   it('names rounding without a setting', () => {

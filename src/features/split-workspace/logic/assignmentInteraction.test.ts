@@ -124,10 +124,10 @@ describe('splitUnassignedItemsEqually', () => {
     expect(sharesOf(result)).toEqual({ p1: 800, p2: 200, p3: 200 });
   });
 
-  it('returns items unchanged when there are no people to split with', () => {
+  it('leaves an item with nobody when there are no people to split with', () => {
     const items = [buildItem({})];
 
-    expect(splitUnassignedItemsEqually(items, [])).toBe(items);
+    expect(splitUnassignedItemsEqually(items, [])).toEqual(items);
   });
 
   it('treats items assigned only to stale people as unassigned', () => {

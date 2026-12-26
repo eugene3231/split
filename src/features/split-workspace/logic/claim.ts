@@ -165,8 +165,7 @@ export function countItemsLeft(receipts: Receipt[], people: Person[]): number {
 }
 
 export function resolveClaimView(args: ClaimViewArgs & { activePersonId: string }): ClaimView {
-  const { receipts, people, totalByPersonCents } = args;
-  const activePersonId = resolveActivePersonId(args.activePersonId, people);
+  const { receipts, people, totalByPersonCents, activePersonId } = args;
   const claimPeople = resolveClaimPeople(people, totalByPersonCents, activePersonId);
 
   const sections = receipts.map((receipt): ClaimSection => {

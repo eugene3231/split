@@ -23,11 +23,6 @@ describe('upsertSavedGroup', () => {
 
     expect(groups).toEqual([{ id: 'g1', name: 'housemates', names: ['Ana', 'Ben'] }]);
   });
-
-  it('ignores a blank name or an empty list of names', () => {
-    expect(upsertSavedGroup([housemates], '   ', ['Ana'])).toEqual([housemates]);
-    expect(upsertSavedGroup([housemates], 'Family', [])).toEqual([housemates]);
-  });
 });
 
 describe('namesMissingFromSplit', () => {

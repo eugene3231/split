@@ -36,10 +36,7 @@ const weightsSchema = z
     ),
   );
 
-const unassignedSchema = z
-  .number()
-  .catch(0)
-  .transform((weight) => (Number.isFinite(weight) && weight > 0 ? Math.round(weight) : 0));
+const unassignedSchema = z.number().catch(0).transform(Math.round);
 
 // `shares` has no fallback: it is what tells this shape from the version 2 one below.
 const assignmentSchema = z
