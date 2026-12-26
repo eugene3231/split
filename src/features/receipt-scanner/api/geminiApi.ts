@@ -21,7 +21,7 @@ interface GeminiGenerateContentResponse {
 export async function analyzeReceiptWithGemini(
   file: File,
   apiKey: string,
-  model: string,
+  selectedModel: string,
 ): Promise<OcrResponse> {
   const contentBase64 = await fileToBase64(file);
   const mimeType = file.type || 'image/jpeg';
@@ -32,7 +32,7 @@ export async function analyzeReceiptWithGemini(
     'Amounts must be numbers, not strings.',
   ].join('\n');
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey.trim() },
