@@ -1,0 +1,4 @@
+ts	phase	decision	why	evidence	result
+2026-12-26T10:16:51Z	browser	a sweep drives every journey from one process, with one browser per job	starting Node, Playwright and Chromium for each journey was the largest cost that could be avoided	one full sweep of 24 runs each, on a busy machine	77 to 46 CPU seconds and 1.2 to 0.9 GB; 24 of 24 passed both times
+2026-12-26T10:16:51Z	browser	not one browser for the whole sweep	journeys that run at the same time would share a clipboard	journeys/test-split-summary.mjs and foreign-totals.mjs read it	each journey also starts with an empty clipboard
+2026-12-26T10:16:51Z	browser	rejected serving a production build to the sweep	a page load costs about 0.4 CPU seconds from the dev server	five loads of each	the saving is too small to test something other than what launch serves
