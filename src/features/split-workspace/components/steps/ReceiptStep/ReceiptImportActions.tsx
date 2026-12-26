@@ -31,9 +31,7 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
 
   const hasApiKey = useGeminiStore((s) => s.geminiApiKeyInput.trim().length > 0);
   // Not useShallow: a File has no keys of its own, so any two of them look equal to it.
-  const receiptFile = useReceiptStore(
-    (s) => s.receipts.find((r) => r.id === s.activeReceiptId)?.receiptFile ?? null,
-  );
+  const receiptFile = useReceiptStore((s) => selectActiveReceipt(s).receiptFile ?? null);
   const activeReceiptId = useReceiptStore((s) => s.activeReceiptId);
   const hasItems = useReceiptStore((s) => hasAnyValidReceiptItem(selectActiveReceipt(s).items));
   // Read when the receipt opens, not as items are typed, or the page would jump under the typist.

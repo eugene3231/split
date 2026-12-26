@@ -5,30 +5,13 @@ function createFile(): File {
   return new File(['receipt-bytes'], 'receipt.jpg', { type: 'image/jpeg' });
 }
 
-function stubFetch(candidatesText: string | null) {
-  const body =
-    candidatesText === null
-      ? ''
-      : JSON.stringify({ candidates: [{ content: { parts: [{ text: candidatesText }] } }] });
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: vi.fn().mockResolvedValue(body),
-    }),
-  );
+function stubFetch(body: string, status = 200) {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status })));
 }
 
-function stubFetchApiError(message: string) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue({
-      ok: false,
-      status: 400,
-      text: vi.fn().mockResolvedValue(JSON.stringify({ error: { message } })),
-    }),
-  );
+/** A successful reply in which the model wrote this text. */
+function stubGeminiText(text: string) {
+  stubFetch(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }));
 }
 
 function stubFetchNetworkError(message: string) {
@@ -37,7 +20,7 @@ function stubFetchNetworkError(message: string) {
 
 describe('analyzeReceiptWithGemini', () => {
   it('sends the API key via the x-goog-api-key header, never the URL', async () => {
-    stubFetch(
+    stubGeminiText(
       JSON.stringify({
         items: [{ description: 'Chicken Rice', amount: 8.5 }],
         subtotal: 8.5,
@@ -65,19 +48,19 @@ describe('analyzeReceiptWithGemini', () => {
   });
 
   it('throws when Gemini response is empty or not parseable', async () => {
-    stubFetch(null);
+    stubFetch('');
     await expect(analyzeReceiptWithGemini(createFile(), 'abc', 'gemini-2.5-flash')).rejects.toThrow(
       'Gemini returned an empty response.',
     );
 
-    stubFetch('not-json');
+    stubGeminiText('not-json');
     await expect(analyzeReceiptWithGemini(createFile(), 'abc', 'gemini-2.5-flash')).rejects.toThrow(
       'Gemini output was not valid JSON.',
     );
   });
 
   it('propagates Gemini API errors', async () => {
-    stubFetchApiError('Invalid API key');
+    stubFetch(JSON.stringify({ error: { message: 'Invalid API key' } }), 400);
 
     await expect(analyzeReceiptWithGemini(createFile(), 'abc', 'gemini-2.5-flash')).rejects.toThrow(
       'Invalid API key',
@@ -93,7 +76,7 @@ describe('analyzeReceiptWithGemini', () => {
   });
 
   it('parses valid Gemini output into normalized OCR payload', async () => {
-    stubFetch(
+    stubGeminiText(
       JSON.stringify({
         items: [
           { description: '  Chicken Rice  ', amount: 8.5 },
@@ -138,7 +121,7 @@ describe('analyzeReceiptWithGemini', () => {
   });
 
   it('adds fallback warning when no line items are returned', async () => {
-    stubFetch(
+    stubGeminiText(
       JSON.stringify({
         items: [],
         subtotal: null,
@@ -165,14 +148,7 @@ describe('analyzeReceiptWithGemini', () => {
   });
 
   it('throws when Gemini response has no candidates/content', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        text: vi.fn().mockResolvedValue(JSON.stringify({ candidates: [] })),
-      }),
-    );
+    stubFetch(JSON.stringify({ candidates: [] }));
 
     await expect(analyzeReceiptWithGemini(createFile(), 'abc', 'gemini-2.5-flash')).rejects.toThrow(
       'Gemini response did not include extractable content.',
@@ -180,11 +156,7 @@ describe('analyzeReceiptWithGemini', () => {
   });
 
   it('throws when Gemini returns valid JSON that does not match the receipt schema', async () => {
-    stubFetch(
-      JSON.stringify({
-        candidates: [{ content: { parts: [{ text: JSON.stringify({ random: 'data' }) }] } }],
-      }),
-    );
+    stubGeminiText(JSON.stringify({ random: 'data' }));
 
     await expect(analyzeReceiptWithGemini(createFile(), 'abc', 'gemini-2.5-flash')).rejects.toThrow(
       'Gemini response did not match expected schema.',
@@ -192,14 +164,7 @@ describe('analyzeReceiptWithGemini', () => {
   });
 
   it('throws when Gemini response body is not valid JSON at all', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        text: vi.fn().mockResolvedValue('this is not json'),
-      }),
-    );
+    stubFetch('this is not json');
 
     await expect(analyzeReceiptWithGemini(createFile(), 'abc', 'gemini-2.5-flash')).rejects.toThrow(
       'Gemini returned non-JSON response.',
