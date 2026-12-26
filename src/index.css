@@ -339,12 +339,6 @@
   }
 }
 
-html,
-body,
-#root {
-  min-height: 100%;
-}
-
 /* Read by the app bar and by anything that pins itself just below it. */
 :root {
   --app-bar-height: 3.8125rem;
@@ -355,7 +349,6 @@ body,
 }
 
 body {
-  margin: 0;
   background-color: var(--color-surface);
   font-feature-settings: 'cv11', 'ss01';
   -webkit-font-smoothing: antialiased;
