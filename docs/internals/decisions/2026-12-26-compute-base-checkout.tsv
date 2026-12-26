@@ -1,0 +1,2 @@
+ts	phase	decision	why	evidence	result
+2026-12-26T10:16:51Z	browser	the base checkout moved from the temp folder to ~/.cache/split-verify	on Linux machines where /tmp is held in RAM, its packages are too, and pnpm keeps its own store there after cleanup	size of the base checkout and of /tmp/.pnpm-store	276 MB of RAM to 0; launch --base goes from 3.8 to 5.0 CPU seconds, because pnpm copies the packages to disk

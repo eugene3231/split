@@ -102,7 +102,7 @@ Ids such as `claim-item-<id>` are random per run, so reach those rows by their a
 .agents/skills/verify/scripts/verify.mjs run <journey> --on head --offline
 ```
 
-`--base` with no ref fetches `origin/main` and serves `git merge-base HEAD origin/main`, the commit this branch left main at. Local `main` is often stale, so never pass `main`. It checks that commit out as a detached worktree outside the repo (so this checkout's Vitest and ESLint never see it), installs its dependencies, and serves it as the `base` instance beside `head`. Evidence folders end in `-base` or `-head`.
+`--base` with no ref fetches `origin/main` and serves `git merge-base HEAD origin/main`, the commit this branch left main at. Local `main` is often stale, so never pass `main`. It checks that commit out as a detached worktree in `~/.cache/split-verify` (outside the repo, so this checkout's Vitest and ESLint never see it), installs its dependencies, and serves it as the `base` instance beside `head`. Evidence folders end in `-base` or `-head`.
 
 Run the same journey at the same viewport on both. When the user asks for before/after images, cover every screen the change touches at `phone` and `desktop`, and the exported PNG if the summary changed. One screen at one size was not enough the last time. A regression proof is a journey that fails on `base` and passes on `head`.
 

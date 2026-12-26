@@ -12,7 +12,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
+import { availableParallelism, homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
@@ -23,10 +23,12 @@ const REPO = resolve(SKILL_DIR, '../../..');
 const STATE_DIR = join(REPO, '.verify');
 const INSTANCE_DIR = join(STATE_DIR, 'instances');
 const EVIDENCE_ROOT = join(STATE_DIR, 'evidence');
-// Outside the repo, so Vitest, ESLint and tsc in this checkout never pick up the base's files.
+// Outside the repo, so Vitest, ESLint and tsc in this checkout never pick up the base's files. Not
+// in /tmp: where that is held in RAM, so are the packages, and pnpm keeps them after cleanup.
 const BASE_WORKTREE = join(
-  realpathSync(tmpdir()),
-  `split-verify-${createHash('sha1').update(REPO).digest('hex').slice(0, 8)}`,
+  realpathSync(homedir()),
+  '.cache/split-verify',
+  createHash('sha1').update(REPO).digest('hex').slice(0, 8),
   'base',
 );
 
