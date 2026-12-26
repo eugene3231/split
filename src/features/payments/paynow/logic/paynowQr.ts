@@ -7,7 +7,7 @@ import { buildPaynowString, normalizeMobile } from './paynow';
 function overlayLogo(canvas: HTMLCanvasElement, logo: HTMLImageElement, canvasSize: number) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  // Logo height = 22% of canvas, width maintains the PayNow wordmark's 40:26 aspect ratio.
+  // Width keeps the PayNow logo's 40:26 aspect ratio.
   // All sizes are in canvas pixels, so they scale correctly with canvasSize.
   const logoH = canvasSize * 0.25;
   const logoW = logoH * (40 / 26);
