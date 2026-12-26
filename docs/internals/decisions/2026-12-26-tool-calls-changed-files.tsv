@@ -1,0 +1,5 @@
+ts	phase	decision	why	evidence	result
+2026-12-26T15:21:43Z	checks	pnpm check lints and formats only the files the branch changed	every new worktree starts with empty caches, so its first check linted and formatted every file	two paired first checks of a one-file change, on a busy machine	whole check 16.7 and 12.9 seconds to 2.9 and 3.5 when no test is affected; 20.5 and 15.1 to 14.4 and 11.7 when the page tests run
+2026-12-26T15:21:43Z	checks	a change to the lint or format setup, or to src/index.css, still checks every file	each can make a file fail that the branch did not touch; Prettier orders Tailwind classes from that stylesheet	scripts/changedFiles.test.mjs	pushes and pnpm check --all always check every file
+2026-12-26T15:21:43Z	checks	rejected copying the caches from another worktree	ESLint and Prettier both put the checkout path in the options they compare	a Prettier cache copied with its paths rewritten	still took 9.9 seconds
+2026-12-26T15:21:43Z	tests	rejected the Vitest on-disk module cache	most of a single test file's time is not loading modules	AssignStep.test.tsx, one run without and two with a warm cache	3.9 seconds to 3.3 and 3.7

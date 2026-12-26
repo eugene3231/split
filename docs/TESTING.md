@@ -21,7 +21,7 @@ Every feature and bug fix ships with tests.
 
 A `.test.ts` file in a `logic/` folder runs in plain Node, which starts faster; every other test runs in jsdom. A `logic/` test that needs the browser, such as one that reads `localStorage`, starts with `// @vitest-environment jsdom`. Without that line it fails with `window is not defined`.
 
-`pnpm check` runs only the tests that import something your branch changed. `pnpm check --all` runs every test, as the pre-push hook and CI do.
+`pnpm check` runs only the tests that import something your branch changed. `pnpm check --all` runs every test, as the pre-push hook and CI do. Lint and format work the same way: without `--all`, they check only the files your branch changed.
 
 Outside CI, a run uses two workers, because several checkouts often share one machine. Pass `--maxWorkers=<n>` or set `VITEST_MAX_WORKERS` to change that for one run.
 

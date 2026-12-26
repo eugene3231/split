@@ -3,21 +3,37 @@
 // hooks work where pnpm is not on the PATH.
 import { spawnSync } from 'node:child_process';
 import { delimiter, resolve } from 'node:path';
+import { changedFiles } from './changedFiles.mjs';
 import { runChild } from './runChild.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
 // Vitest finds no tests, and passes, when git cannot compare the branch with origin/main.
-const comparable =
-  spawnSync('git', ['merge-base', 'HEAD', 'origin/main'], { cwd: root }).status === 0;
-const all = process.argv.includes('--all') || !comparable;
+const mergeBase = spawnSync('git', ['merge-base', 'HEAD', 'origin/main'], {
+  cwd: root,
+  encoding: 'utf8',
+});
+const all = process.argv.includes('--all') || mergeBase.status !== 0;
+
+// Lint rules and formatting look at one file at a time, and main has passed both, so a file that is
+// the same as on main needs neither.
+const changed = all ? null : changedFiles(root, mergeBase.stdout.trim());
+const targets = (pattern) =>
+  changed
+    ? changed.filter((file) => pattern.test(file)).map((file) => JSON.stringify(file))
+    : ['.'];
+const lintTargets = targets(/\.tsx?$/);
+const formatTargets = targets(/./);
 
 const checks = {
   typecheck: 'tsc -b',
-  lint: 'eslint . --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content',
+  lint:
+    lintTargets.length > 0 &&
+    `eslint ${lintTargets.join(' ')} --no-warn-ignored --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content`,
   // Without --cache, as in the commit hook, Prettier deletes the cache in its default location.
   format:
-    'prettier --check . --cache --cache-location node_modules/.cache/prettier-check --log-level warn',
+    formatTargets.length > 0 &&
+    `prettier --check ${formatTargets.join(' ')} --ignore-unknown --cache --cache-location node_modules/.cache/prettier-check --log-level warn`,
   build: 'vite build --logLevel warn',
   tests: all ? 'vitest run' : 'vitest run --changed origin/main --passWithNoTests',
 };
@@ -29,6 +45,10 @@ const env = {
 };
 
 async function run([name, command]) {
+  if (!command) {
+    console.log(`ok   ${name} (no files changed)`);
+    return { name, code: 0 };
+  }
   const startedAt = Date.now();
   const { code, output } = await runChild(command, [], { cwd: root, env, shell: true });
   const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
