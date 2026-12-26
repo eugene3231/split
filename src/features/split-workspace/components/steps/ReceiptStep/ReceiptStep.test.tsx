@@ -224,7 +224,7 @@ describe('ReceiptStep', () => {
       expect(useReceiptStore.getState().receipts).toHaveLength(3);
     });
 
-    it('removes exactly the pressed receipt and keeps the open one open', () => {
+    it('removes exactly the pressed receipt and keeps the open one open, with focus on its tab', () => {
       renderThreeReceipts();
 
       press(screen.getByRole('button', { name: 'Remove Lunch' }));
@@ -234,14 +234,6 @@ describe('ReceiptStep', () => {
       expect(state.receipts.map((receipt) => receipt.name)).toEqual(['Dinner', 'Drinks']);
       expect(state.activeReceiptId).toBe('r2');
       expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Dinner');
-    });
-
-    it('moves focus to the open receipt tab once the pressed tab is gone', () => {
-      renderThreeReceipts();
-
-      press(screen.getByRole('button', { name: 'Remove Lunch' }));
-      confirmRemoval();
-
       expect(screen.getByRole('tab', { selected: true })).toHaveFocus();
     });
   });

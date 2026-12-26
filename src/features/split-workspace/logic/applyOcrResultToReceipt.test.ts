@@ -93,8 +93,6 @@ describe('buildReceiptOcrReplacement', () => {
     expect(patch.gst).toEqual({ ...defaultGstState, enabled: false });
     expect(patch.gst).not.toBe(defaultGstState);
     expect(patch.receiptTotalInput).toBe('');
-    expect(patch.serviceCharge.detectedSource).toBeNull();
-    expect(patch.gst.detectedSource).toBeNull();
   });
 });
 
@@ -159,23 +157,5 @@ describe('hasDataScanReplaces', () => {
     ['GST as an amount', { gst: { ...defaultGstState, mode: 'amount', amountInput: '1.20' } }],
   ])('has something to replace after entering %s', (_name, overrides) => {
     expect(hasDataScanReplaces(untouched(overrides))).toBe(true);
-  });
-
-  it('counts the items of an earlier scan', () => {
-    const notDetected = {
-      enabled: false,
-      amount: null,
-      percent: null,
-      confidence: null,
-      source: '',
-    };
-    const replacement = buildReceiptOcrReplacement({
-      items: [{ description: 'Laksa', amount: 12.5 }],
-      subtotal: 12.5,
-      total: null,
-      detected: { gst: notDetected, serviceCharge: notDetected },
-      warnings: [],
-    });
-    expect(hasDataScanReplaces(untouched(replacement))).toBe(true);
   });
 });

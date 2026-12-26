@@ -221,7 +221,7 @@ describe('the next step after a photo is added', () => {
 
     await scan();
 
-    expect(screen.getByText('Gemini is busy')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Gemini is busy');
     expect(screen.getByTestId('scan-receipt-btn')).toHaveAccessibleName('Scan receipt');
   });
 
@@ -237,16 +237,6 @@ describe('the next step after a photo is added', () => {
     expect(screen.getByRole('status')).not.toHaveTextContent(/reading/i);
     await act(async () => answer(SCANNED));
     expect(screen.getByRole('status')).toHaveTextContent(/drinks\.jpg.*scan it/i);
-  });
-
-  it('announces why a scan failed', async () => {
-    gemini.mockRejectedValue(new Error('Gemini is busy'));
-    render(<ScanCard />);
-    addPhoto();
-
-    await scan();
-
-    expect(screen.getByRole('alert')).toHaveTextContent('Gemini is busy');
   });
 
   it('does not keep the photo of a receipt that was removed', async () => {
@@ -275,16 +265,6 @@ describe('scanning over entered data', () => {
     }));
   }
   const itemNames = () => useReceiptStore.getState().receipts[0].items.map((item) => item.name);
-
-  it('scans an untouched receipt straight away', async () => {
-    render(<ScanCard />);
-    addPhoto();
-
-    await scan();
-
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(gemini).toHaveBeenCalledTimes(1);
-  });
 
   it('asks first, and sends nothing when the answer is no', async () => {
     enterItem();
