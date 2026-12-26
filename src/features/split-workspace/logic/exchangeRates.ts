@@ -22,8 +22,7 @@ export function getEffectiveRate(
   rates: Record<string, number>,
   override: number | null,
 ): number {
-  if (override !== null && override > 0) return override;
-  return rates[currency] ?? currencyInfo(currency).fallbackRate;
+  return override ?? rates[currency] ?? currencyInfo(currency).fallbackRate;
 }
 
 /**

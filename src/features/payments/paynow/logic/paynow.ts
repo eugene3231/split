@@ -39,13 +39,8 @@ export function normalizeMobile(raw: string): string | null {
   return `+65${digits}`;
 }
 
-/** `amountCents` is in SGD. */
+/** `mobile` comes from `normalizeMobile`, and `amountCents` is in SGD. */
 export function buildPaynowString(mobile: string, amountCents: number): string {
-  const normalised = normalizeMobile(mobile);
-  if (!normalised) {
-    throw new Error(`Invalid PayNow mobile number: "${mobile}"`);
-  }
-
   const amount = (amountCents / 100).toFixed(2);
 
   // ID 26 — Merchant Account Information (PayNow-specific sub-TLVs)
@@ -53,7 +48,7 @@ export function buildPaynowString(mobile: string, amountCents: number): string {
     '26',
     tlv('00', 'SG.PAYNOW') + // GUID
       tlv('01', '0') + // Proxy type: 0 = mobile
-      tlv('02', normalised) + // Proxy value
+      tlv('02', mobile) + // Proxy value
       tlv('03', '0'), // Amount editable: 0 = fixed
   );
 

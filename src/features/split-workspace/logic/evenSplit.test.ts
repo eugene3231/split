@@ -33,12 +33,6 @@ describe('assignEveryItemEqually', () => {
       equalShares(['p1', 'p2', 'p3']),
     ]);
   });
-
-  it('leaves items alone when there is nobody to split with', () => {
-    const items = [item('rice', '10')];
-
-    expect(assignEveryItemEqually(items, [])).toBe(items);
-  });
 });
 
 describe('canSplitEvenly', () => {

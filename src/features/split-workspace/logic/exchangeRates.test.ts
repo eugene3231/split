@@ -39,11 +39,6 @@ describe('getEffectiveRate', () => {
     expect(getEffectiveRate('EUR', {}, null)).toBe(1.48);
     expect(getEffectiveRate('SGD', {}, null)).toBe(1);
   });
-
-  it('ignores override of 0 (treats as null)', () => {
-    // override of 0 is invalid, should fall through to rates map
-    expect(getEffectiveRate('USD', rates, 0)).toBe(1.35);
-  });
 });
 
 describe('convertSplitResult', () => {

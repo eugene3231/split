@@ -184,7 +184,6 @@ function setShareAmount(
     personId,
     cents,
     priceCents,
-    keys,
   );
 
   // The cents become the new weights; anyone typed down to nothing drops off the item.

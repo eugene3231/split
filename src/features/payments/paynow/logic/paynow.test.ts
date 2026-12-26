@@ -97,16 +97,6 @@ describe('buildPaynowString', () => {
     expect(buildPaynowString(mobile, cents).slice(-8)).toBe(`6304${checksum}`);
   });
 
-  it('normalises a bare 8-digit number before putting it in the payload', () => {
-    expect(readPaynow(buildPaynowString('91234567', amountCents))['26']['02']).toBe('+6591234567');
-  });
-
-  it('throws for invalid mobile', () => {
-    expect(() => buildPaynowString('invalid', amountCents)).toThrow(
-      'Invalid PayNow mobile number: "invalid"',
-    );
-  });
-
   it.each([
     [500, '5.00'],
     [50, '0.50'],
