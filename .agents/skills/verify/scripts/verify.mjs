@@ -389,9 +389,11 @@ async function drive(options, instance, browser, log = console.log) {
   const { page } = main;
   await main.context.tracing.start({ screenshots: true, snapshots: true });
 
+  const profiles = [];
   // A second person: a separate browser profile with its own localStorage, on the same app.
   const profile = async () => {
-    const opened = await openContext(`profile${contexts.length + 1}`);
+    const opened = await openContext(`profile${profiles.length + 2}`);
+    profiles.push(opened);
     await opened.page.goto(instance.url);
     await opened.page.getByTestId('workspace').waitFor();
     return opened.page;
