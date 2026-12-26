@@ -14,8 +14,11 @@ export function computeReverseRate(effectiveRate: number): number {
   return effectiveRate > 0 ? 1 / effectiveRate : 0;
 }
 
-export function parseRateInput(inputValue: string, direction: RateDirection): number | null {
+export function parseRateInput(
+  inputValue: string,
+  editingField: RateDirection | null,
+): number | null {
   const parsed = parseFloat(inputValue);
   if (!Number.isFinite(parsed) || parsed <= 0) return null;
-  return direction === 'reverse' ? 1 / parsed : parsed;
+  return editingField === 'reverse' ? 1 / parsed : parsed;
 }

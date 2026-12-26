@@ -45,6 +45,13 @@ describe('ExchangeRateDisplay', () => {
     expect(screen.getByRole('button', { name: '0.000079051 SGD' })).toBeInTheDocument();
   });
 
+  it('shows a currency stronger than SGD as that currency to SGD', () => {
+    render(<ExchangeRateDisplay receiptId="r1" currency="USD" exchangeRateOverride={null} />);
+
+    expect(screen.getByText('1 USD =')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '1.3 SGD' })).toBeInTheDocument();
+  });
+
   it('saves a typed rate as a manual rate for this receipt', () => {
     renderRate('USD');
 
