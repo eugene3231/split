@@ -89,17 +89,15 @@ describe('Persistence integration', () => {
   });
 
   it('names a receipt saved without a name by its position', () => {
-    const alice = makePerson('Alice');
-    seedStore([alice], [makeReceipt({ name: 'Lunch' }), makeReceipt({ name: '  ' })]);
-    const json = exportDraftToJson(useReceiptStore.getState());
+    const draft = importDraftFromJson(
+      JSON.stringify({
+        version: 3,
+        people: [],
+        receipts: [makeReceipt({ name: 'Lunch' }), makeReceipt({ name: '  ' })],
+      }),
+    );
 
-    resetAllStores();
-    importWorkspaceJson(json);
-
-    expect(useReceiptStore.getState().receipts.map((receipt) => receipt.name)).toEqual([
-      'Lunch',
-      'Receipt 2',
-    ]);
+    expect(draft?.receipts.map((receipt) => receipt.name)).toEqual(['Lunch', 'Receipt 2']);
   });
 
   it('gives a receipt with no items one blank item after import', () => {

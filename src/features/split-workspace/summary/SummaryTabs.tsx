@@ -10,7 +10,7 @@ interface Props {
   activeTab: string;
   onTabChange: (id: string) => void;
   onRenameReceipt: (id: string, name: string) => void;
-  onAddReceipt: () => void;
+  onAddReceipt?: () => void;
   className?: string;
 }
 
@@ -27,7 +27,11 @@ export function SummaryTabs({
       value={activeTab}
       onValueChange={onTabChange}
       className={className}
-      action={<AddReceiptButton data-testid="summary-add-receipt-btn" onClick={onAddReceipt} />}
+      action={
+        onAddReceipt && (
+          <AddReceiptButton data-testid="summary-add-receipt-btn" onClick={onAddReceipt} />
+        )
+      }
     >
       <ReceiptTab
         value="total"
