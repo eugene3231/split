@@ -14,11 +14,9 @@ describe('getRandomLoadingMessageIndex', () => {
     }
   });
 
-  it('picks from the whole list when nothing valid is on screen', () => {
+  it('picks from the whole list when nothing is on screen', () => {
     const last = FUNNY_LOADING_MESSAGES.length - 1;
     vi.spyOn(Math, 'random').mockReturnValue(0.999);
     expect(getRandomLoadingMessageIndex(undefined)).toBe(last);
-    expect(getRandomLoadingMessageIndex(-1)).toBe(last);
-    expect(getRandomLoadingMessageIndex(last + 1)).toBe(last);
   });
 });

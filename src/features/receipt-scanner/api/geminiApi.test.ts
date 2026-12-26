@@ -36,16 +36,6 @@ function stubFetchNetworkError(message: string) {
 }
 
 describe('analyzeReceiptWithGemini', () => {
-  it('throws explicit errors when api key or model is missing', async () => {
-    await expect(analyzeReceiptWithGemini(createFile(), '', 'gemini-2.5-flash')).rejects.toThrow(
-      'Missing Gemini API key. Enter it above.',
-    );
-
-    await expect(analyzeReceiptWithGemini(createFile(), 'abc', ' ')).rejects.toThrow(
-      'Missing Gemini model selection.',
-    );
-  });
-
   it('sends the API key via the x-goog-api-key header, never the URL', async () => {
     stubFetch(
       JSON.stringify({

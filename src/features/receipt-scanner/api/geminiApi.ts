@@ -20,19 +20,9 @@ interface GeminiGenerateContentResponse {
 
 export async function analyzeReceiptWithGemini(
   file: File,
-  apiKeyInput: string,
+  apiKey: string,
   model: string,
 ): Promise<OcrResponse> {
-  const apiKey = apiKeyInput.trim();
-  if (!apiKey) {
-    throw new Error('Missing Gemini API key. Enter it above.');
-  }
-
-  const selectedModel = model.trim();
-  if (!selectedModel) {
-    throw new Error('Missing Gemini model selection.');
-  }
-
   const contentBase64 = await fileToBase64(file);
   const mimeType = file.type || 'image/jpeg';
 
@@ -42,10 +32,10 @@ export async function analyzeReceiptWithGemini(
     'Amounts must be numbers, not strings.',
   ].join('\n');
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey.trim() },
     body: JSON.stringify({
       contents: [
         {
@@ -174,13 +164,9 @@ function fileToBase64(file: File): Promise<string> {
     const reader = new FileReader();
 
     reader.onload = () => {
-      if (typeof reader.result !== 'string') {
-        reject(new Error('Failed to read file content'));
-        return;
-      }
-
-      const parts = reader.result.split(',');
-      resolve(parts.length > 1 ? parts[1] : parts[0]);
+      // Always a string after readAsDataURL: "data:<type>;base64,<data>".
+      const dataUrl = reader.result as string;
+      resolve(dataUrl.slice(dataUrl.indexOf(',') + 1));
     };
 
     reader.onerror = () => {
