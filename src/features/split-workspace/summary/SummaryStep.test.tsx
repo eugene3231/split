@@ -419,7 +419,7 @@ describe('SummaryStep', () => {
     expect(screen.getAllByRole('button', { name: 'Reset split' })).toHaveLength(1);
   });
 
-  it('shows no receipt tabs for one receipt, only a button to add another', () => {
+  it('adds a receipt from the receipt tabs row', () => {
     seedDinner();
     const onAddReceipt = vi.fn();
     render(<SummaryStep onAddReceipt={onAddReceipt} onResetSplit={vi.fn()} />);
