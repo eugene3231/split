@@ -67,4 +67,3 @@ Open the three-dot menu in the header and pick one of the `Test splits` to load 
 - API key is never persisted to localStorage. It is stored only in `sessionStorage`, for the current browser tab session.
 - Currently there is no dedicated backend, future work will include integrating with one to allow persistent API key management per user.
 - OCR extraction is largely correct but users are still able to edit items/amounts before finalizing.
-- Draft fields reset when a new receipt image is uploaded.
