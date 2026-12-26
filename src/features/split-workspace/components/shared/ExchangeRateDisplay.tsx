@@ -24,8 +24,7 @@ export function ExchangeRateDisplay({ receiptId, currency, exchangeRateOverride 
   const [editingField, setEditingField] = useState<RateDirection | null>(null);
   const [inputValue, setInputValue] = useState('');
 
-  const autoRate = getEffectiveRate(currency, exchangeRates, null);
-  const effectiveRate = exchangeRateOverride ?? autoRate;
+  const effectiveRate = getEffectiveRate(currency, exchangeRates, exchangeRateOverride);
   const isOverridden = exchangeRateOverride !== null;
   const readableDirection = resolveReadableRateDirection(effectiveRate);
   const direction = isFlipped ? flipRateDirection(readableDirection) : readableDirection;
