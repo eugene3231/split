@@ -16,8 +16,8 @@ import { loadPersistedDraft } from '@features/split-workspace/logic/draftStorage
 import { FUNNY_LOADING_MESSAGES } from '@features/receipt-scanner/logic/loadingMessages';
 import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
-import type { OcrResponse, Person, Receipt } from '@shared/types';
-import { makeItem, makeReceipt } from '../../../tests/integration/testHelpers';
+import type { Person, Receipt } from '@shared/types';
+import { makeItem, makeOcrResponse, makeReceipt } from '../../../tests/integration/testHelpers';
 import { PRESET_WORKSPACES } from '@features/split-workspace/logic/presetWorkspaces';
 import { NOBODY, equalShares, makeAssignment } from '@features/split-workspace/logic/assignment';
 import {
@@ -27,25 +27,6 @@ import {
 import { assignEveryItemEqually } from '@features/split-workspace/logic/evenSplit';
 
 const TEST_RECEIPT_ID = 'test-receipt-1';
-
-function makeScanPayload(): OcrResponse {
-  return {
-    items: [{ description: 'Scanned meal', amount: 12 }],
-    subtotal: 12,
-    total: 12,
-    detected: {
-      serviceCharge: {
-        enabled: false,
-        amount: null,
-        percent: null,
-        confidence: null,
-        source: 'none',
-      },
-      gst: { enabled: false, amount: null, percent: null, confidence: null, source: 'none' },
-    },
-    warnings: [],
-  };
-}
 
 function resetStore() {
   useReceiptStore.getState().resetSplit();
@@ -348,7 +329,7 @@ describe('receipt scan commits', () => {
     const args = {
       receipt: captured.receipts[0],
       people: captured.people,
-      payload: makeScanPayload(),
+      payload: makeOcrResponse(),
     };
 
     expect(useReceiptStore.getState().applyReceiptScan(args)).toEqual({ kind: 'applied' });
@@ -364,7 +345,7 @@ describe('receipt scan commits', () => {
     const result = captured.applyReceiptScan({
       receipt: captured.receipts[0],
       people: captured.people,
-      payload: { ...makeScanPayload(), items: [] },
+      payload: makeOcrResponse({ items: [] }),
     });
 
     expect(result).toEqual({ kind: 'empty' });
@@ -378,7 +359,7 @@ describe('receipt scan commits', () => {
     const result = captured.applyReceiptScan({
       receipt: captured.receipts[0],
       people: captured.people,
-      payload: makeScanPayload(),
+      payload: makeOcrResponse(),
     });
 
     expect(result).toEqual({ kind: 'changed' });
@@ -393,7 +374,7 @@ describe('receipt scan commits', () => {
     const result = captured.applyReceiptScan({
       receipt: captured.receipts[0],
       people: captured.people,
-      payload: makeScanPayload(),
+      payload: makeOcrResponse(),
     });
 
     expect(result).toEqual({ kind: 'removed' });

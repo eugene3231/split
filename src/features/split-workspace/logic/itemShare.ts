@@ -3,6 +3,7 @@ import { allocate, allocateCents } from '@features/split-workspace/logic/split/a
 import { redistributeOnChange } from '@features/split-workspace/logic/weightRedistribution';
 import {
   equalShares,
+  gcd,
   makeAssignment,
   totalShare,
 } from '@features/split-workspace/logic/assignment';
@@ -189,8 +190,4 @@ function setShareAmount(
 
   // The cents become the new weights; anyone typed down to nothing drops off the item.
   return { ...item, assignment: makeAssignment(centsByPerson, unassignedCents) };
-}
-
-function gcd(a: number, b: number): number {
-  return b === 0 ? a : gcd(b, a % b);
 }

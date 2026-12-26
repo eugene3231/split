@@ -5,7 +5,7 @@ import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import type { OcrResponse } from '@shared/types';
-import { resetAllStores } from '../../../../../tests/integration/testHelpers';
+import { makeOcrResponse, resetAllStores } from '../../../../../tests/integration/testHelpers';
 import { ReceiptImportActions } from './ReceiptImportActions';
 import { useReceiptImport } from './useReceiptImport';
 
@@ -15,14 +15,7 @@ vi.mock('@features/receipt-scanner/api/geminiApi', async (importOriginal) => {
 });
 
 const gemini = vi.mocked(analyzeReceiptWithGemini);
-const notDetected = { enabled: false, amount: null, percent: null, confidence: null, source: '' };
-const SCANNED: OcrResponse = {
-  items: [{ description: 'Laksa', amount: 12.5 }],
-  subtotal: 12.5,
-  total: 12.5,
-  detected: { gst: notDetected, serviceCharge: notDetected },
-  warnings: [],
-};
+const SCANNED = makeOcrResponse();
 
 function ScanCard() {
   const activeReceiptId = useReceiptStore((state) => state.activeReceiptId);
@@ -315,7 +308,7 @@ describe('scanning over entered data', () => {
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(gemini).toHaveBeenCalledTimes(1);
-    expect(itemNames()).toEqual(['Laksa']);
+    expect(itemNames()).toEqual(['Scanned meal']);
   });
 
   it('asks before scanning over an earlier scan', async () => {

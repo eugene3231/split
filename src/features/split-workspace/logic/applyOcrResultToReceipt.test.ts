@@ -5,7 +5,12 @@ import {
   defaultGstState,
   defaultServiceChargeState,
 } from '@features/split-workspace/constants';
-import { makeItem, makeReceipt } from '../../../tests/integration/testHelpers';
+import {
+  makeItem,
+  makeOcrResponse,
+  makeReceipt,
+  undetectedCharge,
+} from '../../../tests/integration/testHelpers';
 import type { Receipt } from '@shared/types';
 import { buildReceiptOcrReplacement, hasDataScanReplaces } from './applyOcrResultToReceipt';
 
@@ -61,30 +66,12 @@ describe('buildReceiptOcrReplacement', () => {
   });
 
   it('uses fresh charge defaults and an empty total when extraction omits them', () => {
-    const payload: OcrResponse = {
-      items: [{ description: 'Laksa', amount: 12.5 }],
-      subtotal: null,
-      total: null,
-      detected: {
-        serviceCharge: {
-          enabled: false,
-          amount: null,
-          percent: null,
-          confidence: null,
-          source: 'none',
-        },
-        gst: {
-          enabled: false,
-          amount: null,
-          percent: null,
-          confidence: null,
-          source: 'none',
-        },
-      },
-      warnings: ['No confident line items'],
-    };
-
-    const patch = buildReceiptOcrReplacement(payload);
+    const patch = buildReceiptOcrReplacement(
+      makeOcrResponse({
+        total: null,
+        detected: { serviceCharge: undetectedCharge, gst: undetectedCharge },
+      }),
+    );
 
     expect(patch.discount).toEqual(defaultDiscountState);
     expect(patch.discount).not.toBe(defaultDiscountState);
@@ -162,20 +149,7 @@ describe('hasDataScanReplaces', () => {
   });
 
   it('counts the items of an earlier scan', () => {
-    const notDetected = {
-      enabled: false,
-      amount: null,
-      percent: null,
-      confidence: null,
-      source: '',
-    };
-    const replacement = buildReceiptOcrReplacement({
-      items: [{ description: 'Laksa', amount: 12.5 }],
-      subtotal: 12.5,
-      total: null,
-      detected: { gst: notDetected, serviceCharge: notDetected },
-      warnings: [],
-    });
+    const replacement = buildReceiptOcrReplacement(makeOcrResponse({ total: null }));
     expect(hasDataScanReplaces(untouched(replacement))).toBe(true);
   });
 });

@@ -72,6 +72,6 @@ export function buildInitialItems(items: EditableItem[], people: Person[]): Edit
   return items.length === 0 ? [createDefaultItem()] : syncItemsWithPeople(items, people);
 }
 
-function gcd(a: number, b: number): number {
+export function gcd(a: number, b: number): number {
   return b === 0 ? a : gcd(b, a % b);
 }

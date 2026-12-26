@@ -1,6 +1,8 @@
 import type {
+  ChargeDetection,
   ChargeState,
   EditableItem,
+  OcrResponse,
   Person,
   Receipt,
   SplitLine,
@@ -75,6 +77,26 @@ export function makeReceipt(overrides: Partial<Receipt> & { id?: string }): Rece
     roundingInput: overrides.roundingInput ?? '',
     currency: overrides.currency ?? 'SGD',
     exchangeRateOverride: overrides.exchangeRateOverride ?? null,
+  };
+}
+
+export const undetectedCharge: ChargeDetection = {
+  enabled: false,
+  amount: null,
+  percent: null,
+  confidence: null,
+  source: 'none',
+};
+
+/** What a scan reads from a receipt with one $12 item and no charges. */
+export function makeOcrResponse(overrides: Partial<OcrResponse> = {}): OcrResponse {
+  return {
+    items: [{ description: 'Scanned meal', amount: 12 }],
+    subtotal: 12,
+    total: 12,
+    detected: { serviceCharge: undetectedCharge, gst: undetectedCharge },
+    warnings: [],
+    ...overrides,
   };
 }
 

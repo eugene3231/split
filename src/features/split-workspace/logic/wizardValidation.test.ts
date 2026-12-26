@@ -7,22 +7,15 @@ import {
   isStepValid,
 } from './wizardValidation';
 import { NOBODY, equalShares, makeAssignment } from '@features/split-workspace/logic/assignment';
+import { makeItem } from '../../../tests/integration/testHelpers';
 
 const people: Person[] = [
   { id: 'p1', name: 'Alice' },
   { id: 'p2', name: 'Ben' },
 ];
 
-function buildItem(overrides: Partial<EditableItem> = {}): EditableItem {
-  return {
-    id: 'i1',
-    name: 'Item',
-    amountInput: '10.00',
-    discountPercentInput: '',
-    assignment: equalShares(['p1', 'p2']),
-    ...overrides,
-  };
-}
+const buildItem = (overrides: Partial<EditableItem> = {}) =>
+  makeItem({ assignment: equalShares(['p1', 'p2']), ...overrides });
 
 describe('wizardValidation', () => {
   it('detects valid receipt items from parseable amounts', () => {

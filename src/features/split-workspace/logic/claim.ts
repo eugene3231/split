@@ -126,32 +126,19 @@ export function resolveActivePersonId(personId: string, people: Person[]): strin
   return people.some((person) => person.id === personId) ? personId : (people[0]?.id ?? '');
 }
 
-export interface ItemLeft {
-  id: string;
+export interface ItemLeft extends Pick<ClaimItemBase, 'id' | 'name' | 'priceLabel' | 'leftLabel'> {
   receiptName: string;
-  name: string;
-  priceLabel: string;
-  /** "1/2 left" when someone already has part of it; null when nobody is on it. */
-  leftLabel: string | null;
 }
 
 /** Every priced item that the last person's "Split n left evenly" would share out. */
 export function listItemsLeft(receipts: Receipt[], people: Person[]): ItemLeft[] {
-  const validIds = new Set(people.map((person) => person.id));
+  const claimPeople = resolveClaimPeople(people, {}, null);
   return receipts.flatMap((receipt) =>
     receipt.items.flatMap((item) => {
-      const priceCents = resolveDiscountedAmountCents(item);
-      if (priceCents === null || isItemAssigned(item, validIds)) return [];
-      const claimants = people.filter((person) => Object.hasOwn(item.assignment.shares, person.id));
-      return [
-        {
-          id: item.id,
-          receiptName: receipt.name,
-          name: item.name.trim() || 'Untitled item',
-          priceLabel: formatCurrencyFromCents(priceCents, receipt.currency),
-          leftLabel: describeLeftShare(item, claimants),
-        },
-      ];
+      const base = resolvePricedClaimItem(item, receipt, claimPeople)?.base;
+      if (!base?.isLeft) return [];
+      const { id, name, priceLabel, leftLabel } = base;
+      return [{ id, receiptName: receipt.name, name, priceLabel, leftLabel }];
     }),
   );
 }

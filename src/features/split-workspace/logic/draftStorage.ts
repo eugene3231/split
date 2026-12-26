@@ -22,6 +22,7 @@ import { createId } from '@shared/logic/core/id';
 // with no usable receipt is rejected.
 
 const text = z.string().catch('');
+const idOrNew = z.string().min(1).catch(createId);
 
 /** Rounded positive weights; any other entry is dropped. */
 const weightsSchema = z
@@ -62,10 +63,7 @@ const legacyAssignmentSchema = z
   );
 
 const itemSchema = z.object({
-  id: z
-    .string()
-    .min(1)
-    .catch(() => createId()),
+  id: idOrNew,
   name: text,
   amountInput: text,
   discountPercentInput: text,
@@ -90,10 +88,7 @@ function chargeSchema(fallback: ChargeState) {
 }
 
 const receiptSchema = z.object({
-  id: z
-    .string()
-    .min(1)
-    .catch(() => createId()),
+  id: idOrNew,
   name: z.string().trim().catch(''),
   items: lenientArray(itemSchema),
   discount: chargeSchema(defaultDiscountState),
