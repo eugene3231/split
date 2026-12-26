@@ -15,7 +15,9 @@ const all = process.argv.includes('--all') || !comparable;
 const checks = {
   typecheck: 'tsc -b',
   lint: 'eslint . --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content',
-  format: 'prettier --check . --cache --log-level warn',
+  // Without --cache, as in the commit hook, Prettier deletes the cache in its default location.
+  format:
+    'prettier --check . --cache --cache-location node_modules/.cache/prettier-check --log-level warn',
   build: 'vite build --logLevel warn',
   tests: all ? 'vitest run' : 'vitest run --changed origin/main --passWithNoTests',
 };

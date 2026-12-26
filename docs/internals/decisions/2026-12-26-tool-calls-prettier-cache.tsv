@@ -1,0 +1,4 @@
+ts	phase	decision	why	evidence	result
+2026-12-26T15:21:42Z	measure	aimed at tool calls that run after every commit or in every new worktree	agents waited on tools for 5.1 of 7.2 active hours, 40% of it on tests and 13% on lint, format, types, builds and checks	19 agent transcripts, 23 to 26 December	earlier fixes in #233 and #239 to #243 already cover most of the test time
+2026-12-26T15:21:42Z	checks	pnpm check keeps its Prettier cache in its own folder	Prettier run without --cache deletes the cache in the default location, and the commit hook runs it that way	25 of 73 checks and pushes in the history came right after a commit	format after a commit: 9.0 and 11.2 seconds to 2.8 and 2.6 inside pnpm check
+2026-12-26T15:21:42Z	checks	rejected adding --cache to the commit hook instead	agents and editors also run Prettier by hand, and any such run would still delete the cache	node_modules/prettier/internal/legacy-cli.mjs	a separate folder covers every caller
