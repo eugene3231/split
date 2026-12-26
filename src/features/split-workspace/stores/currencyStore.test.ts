@@ -6,6 +6,7 @@ import * as exchangeRateStorage from '@features/split-workspace/logic/exchangeRa
 describe('currencyStore', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    useCurrencyStore.setState({ exchangeRatesLastFetched: null });
   });
 
   it('fetchAndSetExchangeRates updates store when API returns rates', async () => {
@@ -16,6 +17,7 @@ describe('currencyStore', () => {
     await useCurrencyStore.getState().fetchAndSetExchangeRates();
 
     expect(useCurrencyStore.getState().exchangeRates).toEqual(mockRates);
+    expect(useCurrencyStore.getState().exchangeRatesLastFetched).toBeTypeOf('number');
     expect(exchangeRateStorage.saveExchangeRates).toHaveBeenCalledWith(mockRates);
   });
 
@@ -26,5 +28,6 @@ describe('currencyStore', () => {
     await useCurrencyStore.getState().fetchAndSetExchangeRates();
 
     expect(useCurrencyStore.getState().exchangeRates).toEqual(originalRates);
+    expect(useCurrencyStore.getState().exchangeRatesLastFetched).toBeNull();
   });
 });

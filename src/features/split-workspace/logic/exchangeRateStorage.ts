@@ -13,6 +13,7 @@ const exchangeRatesSchema = z.object({
         ),
       ),
     ),
+  savedAt: z.number().catch(0),
 });
 
 const exchangeRatesStorage = jsonStorage(
@@ -22,7 +23,7 @@ const exchangeRatesStorage = jsonStorage(
 );
 
 export function saveExchangeRates(rates: Record<string, number>): void {
-  exchangeRatesStorage.save({ rates });
+  exchangeRatesStorage.save({ rates, savedAt: Date.now() });
 }
 
 export function loadExchangeRates(): Record<string, number> | null {

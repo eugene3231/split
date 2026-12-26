@@ -7,12 +7,10 @@ import type { OcrResponse } from '@shared/types';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import {
   makeItem,
-  makeOcrResponse,
   makePerson,
   makeReceipt,
   resetAllStores,
   seedStore,
-  undetectedCharge,
 } from '../../../../../tests/integration/testHelpers';
 import { PRESET_WORKSPACES } from '@features/split-workspace/logic/presetWorkspaces';
 import { useReceiptImport } from './useReceiptImport';
@@ -25,15 +23,24 @@ vi.mock('@features/receipt-scanner/api/geminiApi', async (importOriginal) => {
 
 const scanReceiptMock = vi.mocked(analyzeReceiptWithGemini);
 
-const ocrPayload = makeOcrResponse({
-  items: [{ description: 'Nasi Lemak', amount: 12.5 }],
-  subtotal: 12.5,
-  total: 12.5,
-  detected: {
-    gst: { enabled: true, amount: null, percent: 9, confidence: 1, source: 'gemini' },
-    serviceCharge: undetectedCharge,
-  },
-});
+function makeOcrPayload(): OcrResponse {
+  return {
+    items: [{ description: 'Nasi Lemak', amount: 12.5 }],
+    subtotal: 12.5,
+    total: 12.5,
+    detected: {
+      gst: { enabled: true, amount: null, percent: 9, confidence: 1, source: 'gemini' },
+      serviceCharge: {
+        enabled: false,
+        amount: null,
+        percent: null,
+        confidence: null,
+        source: 'none',
+      },
+    },
+    warnings: [],
+  };
+}
 
 function seedReceiptWithFile(file: File) {
   const alice = makePerson('Alice');
@@ -75,7 +82,7 @@ describe('useReceiptImport', () => {
       scanPromise = result.current.handleScanReceipt();
     });
     await act(async () => {
-      resolveScan(ocrPayload);
+      resolveScan(makeOcrPayload());
       await scanPromise;
     });
 
@@ -93,7 +100,7 @@ describe('useReceiptImport', () => {
     scanReceiptMock.mockRejectedValueOnce(new Error('offline'));
     expect(await act(() => result.current.handleScanReceipt())).toBe(false);
 
-    scanReceiptMock.mockResolvedValueOnce(ocrPayload);
+    scanReceiptMock.mockResolvedValueOnce(makeOcrPayload());
     expect(await act(() => result.current.handleScanReceipt())).toBe(true);
   });
 
@@ -113,7 +120,7 @@ describe('useReceiptImport', () => {
     });
 
     await act(async () => {
-      resolveScan(ocrPayload);
+      resolveScan(makeOcrPayload());
       await scanPromise;
     });
 
@@ -150,7 +157,7 @@ describe('useReceiptImport', () => {
     });
 
     await act(async () => {
-      resolveScan(ocrPayload);
+      resolveScan(makeOcrPayload());
       await scanPromise;
     });
 
@@ -182,7 +189,7 @@ describe('useReceiptImport', () => {
     });
 
     await act(async () => {
-      resolveScan(ocrPayload);
+      resolveScan(makeOcrPayload());
       await scanPromise;
     });
 
@@ -253,7 +260,7 @@ describe('useReceiptImport', () => {
     const edited = useReceiptStore.getState().receipts[0];
 
     await act(async () => {
-      deferred.resolve(ocrPayload);
+      deferred.resolve(makeOcrPayload());
       await scanPromise;
     });
 
@@ -277,7 +284,7 @@ describe('useReceiptImport', () => {
     const newReceiptId = useReceiptStore.getState().activeReceiptId;
 
     await act(async () => {
-      deferred.resolve(ocrPayload);
+      deferred.resolve(makeOcrPayload());
       await scanPromise;
     });
 
@@ -291,7 +298,7 @@ describe('useReceiptImport', () => {
     const before = useReceiptStore.getState().receipts[0];
     useScanStore.getState().setScanWarnings('r1', ['No confident line items']);
     scanReceiptMock.mockResolvedValue({
-      ...ocrPayload,
+      ...makeOcrPayload(),
       items: [],
       warnings: ['No confident line items'],
     });
@@ -327,7 +334,7 @@ describe('useReceiptImport', () => {
         amountInput: '9.00',
       },
     });
-    scanReceiptMock.mockResolvedValue({ ...ocrPayload, total: null });
+    scanReceiptMock.mockResolvedValue({ ...makeOcrPayload(), total: null });
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
 
     await act(async () => result.current.handleScanReceipt());

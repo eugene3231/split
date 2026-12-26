@@ -66,7 +66,7 @@ export function makeReceipt(overrides: Partial<Receipt>): Receipt {
   };
 }
 
-export const undetectedCharge: ChargeDetection = {
+const undetectedCharge: ChargeDetection = {
   enabled: false,
   amount: null,
   percent: null,
@@ -123,7 +123,10 @@ export function makeSplit(people: Record<string, PersonSplitInput>): SplitResult
 
 export function resetAllStores() {
   useReceiptStore.getState().resetSplit();
-  useCurrencyStore.setState({ exchangeRates: { SGD: 1 } });
+  useCurrencyStore.setState({
+    exchangeRates: { SGD: 1 },
+    exchangeRatesLastFetched: null,
+  });
   useScanStore.setState({ scanStateByReceipt: {} });
   useGeminiStore.setState({
     geminiApiKeyInput: '',
