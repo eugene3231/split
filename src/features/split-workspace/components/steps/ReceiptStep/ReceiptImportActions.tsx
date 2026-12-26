@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { useShallow } from 'zustand/shallow';
 import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
 import { hasAnyValidReceiptItem } from '@features/split-workspace/logic/wizardValidation';
 import { hasDataScanReplaces } from '@features/split-workspace/logic/applyOcrResultToReceipt';
@@ -36,17 +35,7 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
   const hasItems = useReceiptStore((s) => hasAnyValidReceiptItem(selectActiveReceipt(s).items));
   // Read when the receipt opens, not as items are typed, or the page would jump under the typist.
   const [startedWithItems, setStartedWithItems] = useState(hasItems);
-  const scan = useScanStore(
-    useShallow((s) => {
-      const ss = getScanState(s.scanStateByReceipt, activeReceiptId);
-      return {
-        isScanning: ss.isScanning,
-        photo: ss.photo,
-        scanError: ss.scanError,
-        loadingMessage: ss.loadingMessage,
-      };
-    }),
-  );
+  const scan = useScanStore((s) => getScanState(s.scanStateByReceipt, activeReceiptId));
   const setShowApiKeyModal = useGeminiStore((s) => s.setShowApiKeyModal);
 
   const previewUrl = useMemo(
