@@ -18,11 +18,12 @@ export function chargeSetting(kind: ChargeKind, charges: ReceiptCharges): Charge
   return null;
 }
 
-/** "Service Charge (10%)", or the bare name for a fixed amount. */
+/** "Service Charge (10%)", "Discount (off)", or the bare name for a fixed amount. */
 export function resolveChargeLabel(kind: ChargeKind, charges: ReceiptCharges): string {
   const label = CHARGE_NAME[kind];
   const charge = chargeSetting(kind, charges);
   if (!charge) return label;
+  if (!charge.enabled) return `${label} (off)`;
   if (charge.mode === 'percent') {
     if (parseNumber(charge.percentInput) !== null) {
       return `${label} (${formatPercentInput(charge.percentInput)}%)`;

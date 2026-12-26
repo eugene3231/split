@@ -13,6 +13,7 @@ import {
   totalShare,
 } from '@features/split-workspace/logic/assignment';
 import { getDetectedItemsCount } from '@features/split-workspace/logic/wizardValidation';
+import type { CurrencyCode } from '@shared/constants';
 import type { AssignMode } from '@features/split-workspace/types';
 
 export interface ClaimPerson {
@@ -89,12 +90,14 @@ export interface ClaimView {
   mode: 'person';
   activePerson: ClaimPerson | null;
   people: ClaimPerson[];
+  totalsCurrency: CurrencyCode;
   sections: ClaimSection[];
 }
 
 export interface ItemClaimView {
   mode: 'item';
   people: ClaimPerson[];
+  totalsCurrency: CurrencyCode;
   sections: ItemClaimSection[];
 }
 
@@ -102,6 +105,7 @@ interface ClaimViewArgs {
   receipts: Receipt[];
   people: Person[];
   totalByPersonCents: Record<string, number>;
+  totalsCurrency: CurrencyCode;
 }
 
 export type ClaimContinue =
@@ -152,7 +156,7 @@ export function countItemsLeft(receipts: Receipt[], people: Person[]): number {
 }
 
 export function resolveClaimView(args: ClaimViewArgs & { activePersonId: string }): ClaimView {
-  const { receipts, people, totalByPersonCents, activePersonId } = args;
+  const { receipts, people, totalByPersonCents, totalsCurrency, activePersonId } = args;
   const claimPeople = resolveClaimPeople(people, totalByPersonCents, activePersonId);
 
   const sections = receipts.map((receipt): ClaimSection => {
@@ -173,6 +177,7 @@ export function resolveClaimView(args: ClaimViewArgs & { activePersonId: string 
     mode: 'person',
     activePerson: claimPeople.find((person) => person.isActive) ?? null,
     people: claimPeople,
+    totalsCurrency,
     sections,
   };
 }
@@ -181,11 +186,13 @@ export function resolveItemClaimView({
   receipts,
   people,
   totalByPersonCents,
+  totalsCurrency,
 }: ClaimViewArgs): ItemClaimView {
   const claimPeople = resolveClaimPeople(people, totalByPersonCents, null);
   return {
     mode: 'item',
     people: claimPeople,
+    totalsCurrency,
     sections: receipts.map((receipt): ItemClaimSection => {
       const items = receipt.items.flatMap((item) => {
         const row = resolveItemClaim(item, receipt, claimPeople);
