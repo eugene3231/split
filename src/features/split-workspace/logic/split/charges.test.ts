@@ -1,19 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { ChargeState } from '@shared/types';
 import {
   applyChargeDetection,
   resolveChargeCents,
   resolveReceiptCharges,
 } from '@features/split-workspace/logic/split/charges';
+import { percentCharge } from '../../../../tests/integration/testHelpers';
 
-const baseChargeState: ChargeState = {
-  enabled: true,
-  mode: 'percent',
-  amountInput: '',
-  percentInput: '10',
-  detectedConfidence: null,
-  detectedSource: null,
-};
+const baseChargeState = percentCharge('10');
 
 describe('resolveChargeCents', () => {
   it('returns 0 when charge is disabled', () => {

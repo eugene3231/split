@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EditableItem } from '@shared/types';
 import { assignEveryItemEqually, canSplitEvenly } from '@features/split-workspace/logic/evenSplit';
 import { equalShares, makeAssignment } from '@features/split-workspace/logic/assignment';
+import { makeItem } from '../../../tests/integration/testHelpers';
 
 const people = [
   { id: 'p1', name: 'Ana' },
@@ -9,15 +10,8 @@ const people = [
   { id: 'p3', name: 'Cai' },
 ];
 
-function item(id: string, amountInput: string, personIds: string[] = []): EditableItem {
-  return {
-    id,
-    name: id,
-    amountInput,
-    discountPercentInput: '',
-    assignment: equalShares(personIds),
-  };
-}
+const item = (id: string, amountInput: string, personIds: string[] = []) =>
+  makeItem({ id, amountInput, assignment: equalShares(personIds) });
 
 describe('assignEveryItemEqually', () => {
   it('gives every item to everyone in equal shares, replacing what was there', () => {
