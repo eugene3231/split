@@ -30,14 +30,13 @@ export function getEffectiveRate(
  * Converts an integer cent amount from one currency to another. `rates` maps a currency code
  * to its value in the base currency, and `override` replaces the rate of `fromCurrency`.
  */
-export function convertCents(
+function convertCents(
   amountCents: number,
   fromCurrency: CurrencyCode,
   toCurrency: CurrencyCode,
   rates: Record<string, number>,
-  override: number | null = null,
+  override: number | null,
 ): number {
-  if (fromCurrency === toCurrency) return amountCents;
   const toBase = getEffectiveRate(fromCurrency, rates, override);
   const fromBase = getEffectiveRate(toCurrency, rates, null);
   return Math.round((amountCents * toBase) / fromBase);

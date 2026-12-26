@@ -13,8 +13,8 @@ it('keeps every currency a saved draft may be in', () => {
 });
 
 describe('formatCurrencyFromCents', () => {
-  it('defaults to $ (SGD) when no currency is provided', () => {
-    expect(formatCurrencyFromCents(1000)).toBe('$10.00');
+  it('formats dollars with their symbol', () => {
+    expect(formatCurrencyFromCents(1000, 'SGD')).toBe('$10.00');
   });
 
   it('formats a known non-USD currency with its symbol', () => {

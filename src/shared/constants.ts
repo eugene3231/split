@@ -10,7 +10,7 @@ interface CurrencyInfo {
 }
 
 /** Every currency a receipt can be in, in the order the picker lists them. */
-export const CURRENCIES = {
+const CURRENCIES = {
   SGD: { symbol: '$', fallbackRate: 1 },
   USD: { symbol: 'US$', fallbackRate: 1.35 },
   EUR: { symbol: '€', fallbackRate: 1.48 },

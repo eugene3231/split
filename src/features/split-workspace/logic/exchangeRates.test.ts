@@ -9,7 +9,6 @@ import {
 } from '../../../tests/integration/testHelpers';
 import type { SplitLine } from '@shared/types';
 import {
-  convertCents,
   convertSplitResult,
   getEffectiveRate,
 } from '@features/split-workspace/logic/exchangeRates';
@@ -44,42 +43,6 @@ describe('getEffectiveRate', () => {
   it('ignores override of 0 (treats as null)', () => {
     // override of 0 is invalid, should fall through to rates map
     expect(getEffectiveRate('USD', rates, 0)).toBe(1.35);
-  });
-});
-
-describe('convertCents', () => {
-  it('returns the same value when currencies are identical', () => {
-    expect(convertCents(1000, 'SGD', 'SGD', rates)).toBe(1000);
-    expect(convertCents(500, 'USD', 'USD', rates)).toBe(500);
-  });
-
-  it('converts USD to SGD correctly', () => {
-    // 100 USD cents → 100 * 1.35 / 1 = 135 SGD cents
-    expect(convertCents(100, 'USD', 'SGD', rates)).toBe(135);
-  });
-
-  it('converts SGD to USD correctly', () => {
-    // 135 SGD cents → 135 * 1 / 1.35 = 100 USD cents
-    expect(convertCents(135, 'SGD', 'USD', rates)).toBe(100);
-  });
-
-  it('converts THB to SGD with rounding', () => {
-    // 1000 THB cents → 1000 * 0.038 / 1 = 38 SGD cents
-    expect(convertCents(1000, 'THB', 'SGD', rates)).toBe(38);
-  });
-
-  it('applies user override rate instead of rates map', () => {
-    // 100 USD cents at override rate 1.5 → 150 SGD cents
-    expect(convertCents(100, 'USD', 'SGD', rates, 1.5)).toBe(150);
-  });
-
-  it('rounds to nearest cent', () => {
-    // 1 THB cent * 0.038 = 0.038 SGD cents → rounds to 0
-    expect(convertCents(1, 'THB', 'SGD', rates)).toBe(0);
-    // 10 THB cents * 0.038 = 0.38 SGD cents → rounds to 0
-    expect(convertCents(10, 'THB', 'SGD', rates)).toBe(0);
-    // 14 THB cents * 0.038 = 0.532 → rounds to 1
-    expect(convertCents(14, 'THB', 'SGD', rates)).toBe(1);
   });
 });
 
