@@ -150,8 +150,3 @@ Proof standards:
 ```
 
 Stops every Vite process group the kit started (by recorded pid, never by name), deletes the instance records and logs, and removes the base worktree. Evidence in `.verify/evidence/` is kept, and `.verify/` is gitignored. Run cleanup after a failed attempt too, so no port stays bound. Running it twice is safe. Browsers close at the end of every `run`.
-
-## Helpers
-
-- `scripts/verify.mjs` provides `launch`, `doctor`, `run`, `sweep`, and `cleanup`, as shown above. It is executable and needs Node 24 (`.nvmrc`), `pnpm`, and the repo's `playwright` dev dependency.
-- `journeys/*.mjs` are the proven journeys, to copy from when writing a new one.
