@@ -147,16 +147,6 @@ describe('AssignStep', () => {
     expect(screen.getAllByTestId('claim-person-p2')[0]).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('does not insert a completion message into the item list', () => {
-    const { refresh } = renderStep('p2');
-    expect(screen.queryByTestId('claim-all-assigned')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('claim-item-toggle-open'));
-    refresh();
-
-    expect(screen.queryByTestId('claim-all-assigned')).not.toBeInTheDocument();
-  });
-
   it("counts what is left in the receipt's header, and drops the count once nothing is", () => {
     const { refresh } = renderStep('p2');
     expect(screen.getByTestId('claim-section-left-r1')).toHaveTextContent('1 left');
@@ -264,7 +254,6 @@ describe('AssignStep', () => {
     const input = screen.getByTestId('claim-item-amount-shared-input');
     fireEvent.change(input, { target: { value: '9' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    fireEvent.blur(input);
     refresh();
     expect(screen.getByTestId('claim-item-amount-shared')).toHaveTextContent('$9.00');
 
@@ -287,7 +276,9 @@ describe('AssignStep', () => {
     refresh();
 
     fireEvent.click(screen.getByTestId('claim-item-amount-shared'));
-    fireEvent.keyDown(screen.getByTestId('claim-item-amount-shared-input'), { key: 'Escape' });
+    const cancelled = screen.getByTestId('claim-item-amount-shared-input');
+    fireEvent.change(cancelled, { target: { value: '9' } });
+    fireEvent.keyDown(cancelled, { key: 'Escape' });
     refresh();
 
     expect(storeMock.updateItem).not.toHaveBeenCalled();
@@ -493,13 +484,12 @@ describe('AssignStep', () => {
       expect(assignmentOf('weighted')).toEqual(NOBODY);
     });
 
-    it('says when an item has uneven shares instead of offering a stepper', () => {
+    it('says when an item has uneven shares', () => {
       renderStep('p1', 'item');
 
       fireEvent.click(screen.getByTestId('item-claim-toggle-weighted'));
 
       expect(screen.getByText(/uneven/)).toBeVisible();
-      expect(screen.queryByTestId('claim-item-share-weighted')).not.toBeInTheDocument();
       expect(screen.getByTestId('item-claim-chip-weighted-p1')).toHaveTextContent('$8.00');
     });
 

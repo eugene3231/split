@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CountUpAmount } from './CountUpAmount';
 
@@ -13,11 +13,11 @@ describe('CountUpAmount', () => {
   });
 
   it('jumps straight to a new amount when motion is not allowed', () => {
-    const { rerender } = render(<CountUpAmount cents={500} currency="SGD" />);
+    const { container, rerender } = render(<CountUpAmount cents={500} currency="SGD" />);
 
     rerender(<CountUpAmount cents={1250} currency="SGD" />);
 
-    expect(screen.getByText('$12.50')).toBeInTheDocument();
+    expect(shownIn(container)).toBeUndefined();
   });
 
   /** What is drawn over the real amount while it counts. */

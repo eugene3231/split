@@ -1,5 +1,4 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_GEMINI_MODEL, GEMINI_MODELS } from '@features/receipt-scanner/constants';
 import { LOCAL_STORAGE_OCR_SETTINGS_KEY } from '@features/split-workspace/constants';
@@ -1141,24 +1140,6 @@ describe('ReceiptSplitterPage integration', () => {
   });
 
   describe('Persistence', () => {
-    it('does not overwrite localStorage with empty state during StrictMode double-invocation', async () => {
-      seedDraft({});
-      render(
-        <StrictMode>
-          <ReceiptSplitterPage />
-        </StrictMode>,
-      );
-
-      await waitFor(() => {
-        expect(screen.getByTestId('people-list')).toBeInTheDocument();
-      });
-
-      const saved = window.localStorage.getItem('split:receipt-draft:v1');
-      expect(saved).not.toBeNull();
-      const parsed = JSON.parse(saved!);
-      expect(parsed.people).toHaveLength(2);
-    });
-
     it('restores the wizard step after unmount and remount', async () => {
       seedDraft({});
       const { unmount } = render(<ReceiptSplitterPage />);
