@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@shared/utils/cn';
+import { Icon } from './shared/Icon';
 import { BottomNavStatus } from './BottomNav';
 import { CheckIcon } from './shared/CheckIcon';
 
@@ -38,12 +39,14 @@ export function ClaimStatusReel({ leading, label, value, complete }: Props) {
                 className="relative flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-secondary-container/15 text-secondary-container motion-safe:animate-pop-in motion-safe:[animation-delay:240ms] @min-[120px]:h-7 @min-[120px]:w-7"
               >
                 <CheckIcon className="h-3 w-3 @min-[120px]:h-4 @min-[120px]:w-4" />
-                <span className="material-symbols-outlined absolute -top-1 -right-1 hidden text-xs motion-safe:block motion-safe:animate-status-sparkle">
-                  auto_awesome
-                </span>
-                <span className="material-symbols-outlined absolute -bottom-1 -left-1 hidden text-[10px] motion-safe:block motion-safe:animate-status-sparkle motion-safe:[animation-delay:360ms]">
-                  star
-                </span>
+                <Icon
+                  name="auto_awesome"
+                  className="absolute -top-1 -right-1 hidden text-xs motion-safe:block motion-safe:animate-status-sparkle"
+                />
+                <Icon
+                  name="star"
+                  className="absolute -bottom-1 -left-1 hidden text-[10px] motion-safe:block motion-safe:animate-status-sparkle motion-safe:[animation-delay:360ms]"
+                />
               </span>
               <span
                 data-testid="claim-all-assigned"

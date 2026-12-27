@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 import { ReceiptImportActions } from './ReceiptImportActions';
 import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
 import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
@@ -163,9 +164,7 @@ export function ReceiptStep({ onAddReceipt }: Props) {
                   onClick={() => addItem(receipt.id)}
                   className="flex w-full items-center gap-2 border-t border-surface-container-high px-4 py-3.5 text-sm font-semibold text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface md:px-5"
                 >
-                  <span aria-hidden="true" className="material-symbols-outlined text-xl">
-                    add
-                  </span>
+                  <Icon name="add" aria-hidden className="text-xl" />
                   Add item
                 </button>
               </>
@@ -184,9 +183,7 @@ export function ReceiptStep({ onAddReceipt }: Props) {
                   onClick={() => addItem(receipt.id)}
                   className="mt-3 flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container"
                 >
-                  <span aria-hidden="true" className="material-symbols-outlined text-lg">
-                    add
-                  </span>
+                  <Icon name="add" aria-hidden className="text-lg" />
                   Add item
                 </button>
               </div>

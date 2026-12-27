@@ -1,4 +1,5 @@
 import { Dialog } from 'radix-ui';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 
 interface Props {
   url: string;
@@ -22,9 +23,7 @@ export function ImagePreviewModal({ url, onClose }: Props) {
               aria-label="Close"
               className="flex h-9 w-9 items-center justify-center rounded-xl text-on-surface-variant transition-colors hover:bg-surface-container-low"
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-xl">
-                close
-              </span>
+              <Icon name="close" aria-hidden className="text-xl" />
             </Dialog.Close>
           </div>
           <div className="overflow-y-auto px-5 pb-5">
