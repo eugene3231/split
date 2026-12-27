@@ -156,17 +156,21 @@ interface MemberEditorProps {
 }
 
 function MemberEditor({ member, paynow, onSave, onCancel }: MemberEditorProps) {
-  const [name, setName] = useState(member.name);
-  const [mobile, setMobile] = useState(member.paynowMobile ?? '');
+  // `member` follows the ledger, so a friend's edit would otherwise look like one made here.
+  const [opened] = useState(member);
+  const [name, setName] = useState(opened.name);
+  const [mobile, setMobile] = useState(opened.paynowMobile ?? '');
   const normalised = mobile.trim() === '' ? null : normalizeMobile(mobile);
   const mobileInvalid = mobile.trim() !== '' && normalised === null;
+  const changed = name.trim() !== opened.name || normalised !== opened.paynowMobile;
+  const canSave = name.trim() !== '' && !mobileInvalid && changed;
 
   return (
     <form
       className="space-y-3 motion-safe:animate-rise-in"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!name.trim() || mobileInvalid) return;
+        if (!canSave) return;
         onSave({ ...member, name: name.trim(), paynowMobile: normalised });
       }}
     >
@@ -202,7 +206,7 @@ function MemberEditor({ member, paynow, onSave, onCancel }: MemberEditorProps) {
         <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={!name.trim() || mobileInvalid}>
+        <Button type="submit" disabled={!canSave}>
           Save
         </Button>
       </div>
