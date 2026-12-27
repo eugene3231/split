@@ -1,4 +1,4 @@
-import { parseCurrencyToCents } from '@shared/logic/core/money';
+import { parseCurrencyToCents, parseNumber } from '@shared/logic/core/money';
 import { allocate, allocateCents } from '@features/split-workspace/logic/split/allocation';
 import { redistributeOnChange } from '@features/split-workspace/logic/weightRedistribution';
 import {
@@ -100,8 +100,8 @@ export function parseShareInput(raw: string): ShareInput | null {
   if (text === '') return null;
 
   if (text.endsWith('%')) {
-    const value = Number(text.slice(0, -1).trim());
-    return Number.isFinite(value) && value >= 0 ? { kind: 'percent', value } : null;
+    const value = parseNumber(text.slice(0, -1));
+    return value !== null && value >= 0 ? { kind: 'percent', value } : null;
   }
 
   const fraction = /^1\s*\/\s*(\d+)$/.exec(text);
