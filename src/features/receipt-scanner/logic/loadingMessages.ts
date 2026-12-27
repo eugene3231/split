@@ -23,11 +23,7 @@ export const FUNNY_LOADING_MESSAGES = [
 
 export function getRandomLoadingMessageIndex(excludeIndex?: number): number {
   const messageCount = FUNNY_LOADING_MESSAGES.length;
-  if (messageCount <= 1) return 0;
-
-  if (excludeIndex === undefined || excludeIndex < 0 || excludeIndex >= messageCount) {
-    return Math.floor(Math.random() * messageCount);
-  }
+  if (excludeIndex === undefined) return Math.floor(Math.random() * messageCount);
 
   const offset = Math.floor(Math.random() * (messageCount - 1)) + 1;
   return (excludeIndex + offset) % messageCount;

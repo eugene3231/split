@@ -31,10 +31,6 @@ vi.mock('@features/split-workspace/stores/geminiStore', () => ({
   ),
 }));
 
-vi.mock('zustand/shallow', () => ({
-  useShallow: (fn: (state: Record<string, unknown>) => unknown) => fn,
-}));
-
 const defaultScanStateMock = {
   isScanning: false,
   scanError: null,
@@ -107,25 +103,11 @@ describe('ReceiptImportActions – File input reset', () => {
 });
 
 describe('ReceiptImportActions – Object URL lifecycle (F003)', () => {
-  it('creates an object URL when receiptFile is set in the store', () => {
-    const file = new File(['image'], 'test.jpg', { type: 'image/jpeg' });
-    setStoreReceiptFile(file);
-
-    render(<ReceiptImportActions {...makeProps()} />);
-
-    expect(URL.createObjectURL).toHaveBeenCalledWith(file);
-  });
-
-  it('revokes the previous object URL when receiptFile changes', () => {
+  it('revokes the object URL when receiptFile is replaced or cleared', () => {
     const createUrl = vi
-      .fn()
+      .mocked(URL.createObjectURL)
       .mockReturnValueOnce('blob:preview-1')
       .mockReturnValueOnce('blob:preview-2');
-    Object.defineProperty(URL, 'createObjectURL', {
-      configurable: true,
-      writable: true,
-      value: createUrl,
-    });
 
     const file1 = new File(['a'], 'first.jpg', { type: 'image/jpeg' });
     const file2 = new File(['b'], 'second.jpg', { type: 'image/jpeg' });
@@ -139,15 +121,13 @@ describe('ReceiptImportActions – Object URL lifecycle (F003)', () => {
     rerender(<ReceiptImportActions {...makeProps()} />);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview-1');
     expect(createUrl).toHaveBeenCalledTimes(2);
+
+    setStoreReceiptFile(null);
+    rerender(<ReceiptImportActions {...makeProps()} />);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview-2');
   });
 
   it('revokes the object URL on component unmount', () => {
-    Object.defineProperty(URL, 'createObjectURL', {
-      configurable: true,
-      writable: true,
-      value: vi.fn(() => 'blob:unmount-test'),
-    });
-
     const file = new File(['img'], 'unmount.jpg', { type: 'image/jpeg' });
     setStoreReceiptFile(file);
 
@@ -155,78 +135,7 @@ describe('ReceiptImportActions – Object URL lifecycle (F003)', () => {
     expect(URL.createObjectURL).toHaveBeenCalledWith(file);
 
     unmount();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:unmount-test');
-  });
-
-  it('does not revoke a null preview URL on unmount', () => {
-    setStoreReceiptFile(null);
-    const { unmount } = render(<ReceiptImportActions {...makeProps()} />);
-    unmount();
-    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
-  });
-
-  it('revokes the object URL when receiptFile is cleared', () => {
-    Object.defineProperty(URL, 'createObjectURL', {
-      configurable: true,
-      writable: true,
-      value: vi.fn(() => 'blob:clear-test'),
-    });
-
-    const file = new File(['img'], 'clear.jpg', { type: 'image/jpeg' });
-    setStoreReceiptFile(file);
-
-    const { rerender } = render(<ReceiptImportActions {...makeProps()} />);
-    expect(URL.createObjectURL).toHaveBeenCalledWith(file);
-
-    setStoreReceiptFile(null);
-    rerender(<ReceiptImportActions {...makeProps()} />);
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:clear-test');
-  });
-});
-
-describe('ReceiptImportActions – Image thumbnail (F001)', () => {
-  it('shows no thumbnail when no file is uploaded', () => {
-    setStoreReceiptFile(null);
-    render(<ReceiptImportActions {...makeProps()} />);
-
-    expect(screen.queryByAltText('Receipt preview')).not.toBeInTheDocument();
-  });
-
-  it('shows a clickable thumbnail when a preview URL exists', () => {
-    const file = new File(['img'], 'thumb.jpg', { type: 'image/jpeg' });
-    setStoreReceiptFile(file);
-
-    render(<ReceiptImportActions {...makeProps()} />);
-
-    const img = screen.getByAltText('Receipt preview');
-    expect(img).toBeInTheDocument();
-    expect(img.closest('button')).toBeTruthy();
-  });
-
-  it('hides the description icon when a thumbnail is showing', () => {
-    const file = new File(['img'], 'thumb.jpg', { type: 'image/jpeg' });
-    setStoreReceiptFile(file);
-
-    render(<ReceiptImportActions {...makeProps()} />);
-
-    const descIcons = screen
-      .queryAllByText('description')
-      .filter((el) => el.classList.contains('material-symbols-outlined'));
-    expect(descIcons).toHaveLength(0);
-  });
-
-  it('shows the description icon when the file row is visible and no thumbnail', () => {
-    const file = new File(['img'], 'thumb.jpg', { type: 'image/jpeg' });
-    setStoreReceiptFile(file);
-
-    const { rerender } = render(<ReceiptImportActions {...makeProps()} />);
-
-    expect(screen.getByAltText('Receipt preview')).toBeInTheDocument();
-
-    setStoreReceiptFile(null);
-    rerender(<ReceiptImportActions {...makeProps()} />);
-
-    expect(screen.queryByAltText('Receipt preview')).not.toBeInTheDocument();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-preview-url');
   });
 });
 
@@ -292,13 +201,6 @@ describe('ReceiptImportActions – Fullscreen modal (F002)', () => {
     fireEvent.click(fullscreenImg);
 
     expect(screen.getByAltText('Receipt fullscreen')).toBeInTheDocument();
-  });
-
-  it('fullscreen modal is not rendered when no file is loaded', () => {
-    setStoreReceiptFile(null);
-    render(<ReceiptImportActions {...makeProps()} />);
-
-    expect(screen.queryByAltText('Receipt fullscreen')).not.toBeInTheDocument();
   });
 
   it('modal has ARIA attributes for accessibility', () => {

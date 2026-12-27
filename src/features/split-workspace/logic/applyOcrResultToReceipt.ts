@@ -1,7 +1,7 @@
 import { applyChargeDetection } from '@features/split-workspace/logic/split/charges';
 import type { ChargeState, EditableItem, OcrResponse, Receipt } from '@shared/types';
-import { createId } from '@shared/logic/core/id';
-import { NOBODY } from '@features/split-workspace/logic/assignment';
+import { createDefaultItem } from '@features/split-workspace/logic/assignment';
+import { hasReceiptSelections } from '@features/split-workspace/logic/evenSplit';
 import {
   defaultDiscountState,
   defaultGstState,
@@ -16,11 +16,9 @@ export type ReceiptOcrReplacement = Pick<
 /** A scanned line starts with nobody on it, like an item typed in by hand. */
 function createItemFromOcr(item: OcrResponse['items'][number]): EditableItem {
   return {
-    id: createId(),
+    ...createDefaultItem(),
     name: item.description,
     amountInput: item.amount.toFixed(2),
-    discountPercentInput: '',
-    assignment: NOBODY,
   };
 }
 
@@ -44,7 +42,7 @@ export function hasDataScanReplaces(receipt: ReceiptOcrReplacement): boolean {
   ];
   return (
     inputs.some((input) => input.trim() !== '') ||
-    receipt.items.some((item) => Object.keys(item.assignment.shares).length > 0) ||
+    hasReceiptSelections(receipt.items) ||
     isChargeChanged(receipt.discount, defaultDiscountState) ||
     isChargeChanged(receipt.serviceCharge, defaultServiceChargeState) ||
     isChargeChanged(receipt.gst, defaultGstState)

@@ -45,23 +45,7 @@ export const geminiReceiptSchema = z.object({
 
 export type GeminiChargePayload = z.infer<typeof geminiChargeSchema>;
 
-// Zod emits these, but Gemini's API rejects a responseSchema containing them.
-const UNSUPPORTED_KEYS = new Set(['$schema', 'additionalProperties']);
-
-function stripUnsupportedSchemaFields(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map(stripUnsupportedSchemaFields);
-  }
-  if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>)
-        .filter(([k]) => !UNSUPPORTED_KEYS.has(k))
-        .map(([k, v]) => [k, stripUnsupportedSchemaFields(v)]),
-    );
-  }
-  return value;
-}
-
-export const GEMINI_RECEIPT_RESPONSE_SCHEMA = stripUnsupportedSchemaFields(
-  z.toJSONSchema(geminiReceiptSchema),
-);
+// Gemini rejects a responseSchema that has `additionalProperties` or `$schema` in it.
+// Zod leaves the first out of an input schema, but always writes the second.
+export const GEMINI_RECEIPT_RESPONSE_SCHEMA = z.toJSONSchema(geminiReceiptSchema, { io: 'input' });
+delete GEMINI_RECEIPT_RESPONSE_SCHEMA.$schema;
