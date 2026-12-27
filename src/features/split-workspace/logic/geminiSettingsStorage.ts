@@ -8,7 +8,6 @@ import { jsonStorage } from './jsonStorage';
 const ocrSettingsSchema = z.object({
   version: z.literal(1),
   geminiModel: z.string().catch(''),
-  savedAt: z.string().catch(''),
 });
 
 export type PersistedOcrSettings = z.infer<typeof ocrSettingsSchema>;

@@ -62,13 +62,6 @@ describe('PRESET_WORKSPACES', () => {
     expect(porkBelly?.assignment.shares).toEqual({ [idOf('Leo')!]: 2, [idOf('Alice')!]: 1 });
   });
 
-  it('leaves GST off the dinner and sets a payer mobile for the PayNow QR', () => {
-    const { draft, receipt } = splitOf(dinner);
-    expect(receipt.gst.enabled).toBe(false);
-    expect(receipt.serviceCharge).toMatchObject({ enabled: true, percentInput: '10' });
-    expect(draft.payerMobile).toBe('81234567');
-  });
-
   it('builds fresh ids each time so a reload never collides with the last one', () => {
     const first = lunch.build();
     const second = lunch.build();

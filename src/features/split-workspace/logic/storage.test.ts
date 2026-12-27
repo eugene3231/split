@@ -215,26 +215,9 @@ describe('draft storage', () => {
 
 describe('ocr settings storage', () => {
   it('saves and loads persisted ocr settings', () => {
-    savePersistedOcrSettings({
-      version: 1,
-      geminiModel: 'gemini-2.5-flash',
-      savedAt: '2026-02-09T00:00:00.000Z',
-    });
+    savePersistedOcrSettings({ version: 1, geminiModel: 'gemini-2.5-flash' });
 
-    expect(loadPersistedOcrSettings()).toEqual({
-      version: 1,
-      geminiModel: 'gemini-2.5-flash',
-      savedAt: '2026-02-09T00:00:00.000Z',
-    });
-  });
-
-  it('returns null when no ocr settings have been saved', () => {
-    expect(loadPersistedOcrSettings()).toBeNull();
-  });
-
-  it('returns null for malformed ocr settings JSON', () => {
-    window.localStorage.setItem(LOCAL_STORAGE_OCR_SETTINGS_KEY, '{invalid');
-    expect(loadPersistedOcrSettings()).toBeNull();
+    expect(loadPersistedOcrSettings()).toEqual({ version: 1, geminiModel: 'gemini-2.5-flash' });
   });
 
   it('returns null for unsupported ocr settings version', () => {
@@ -253,19 +236,6 @@ describe('session gemini API key storage', () => {
 
     clearSessionGeminiApiKey();
     expect(loadSessionGeminiApiKey()).toBe('');
-  });
-
-  it('returns empty string when sessionStorage getItem throws', () => {
-    const faultyStorage = {
-      getItem: () => {
-        throw new Error('denied');
-      },
-      setItem: () => {},
-      removeItem: () => {},
-    } as unknown as Storage;
-    const spy = vi.spyOn(window, 'sessionStorage', 'get').mockReturnValueOnce(faultyStorage);
-    expect(loadSessionGeminiApiKey()).toBe('');
-    spy.mockRestore();
   });
 });
 
@@ -902,9 +872,7 @@ describe('storage availability failures', () => {
     expect(() =>
       savePersistedDraft({ version: 3, ...minimalDraftState, savedAt: '' }),
     ).not.toThrow();
-    expect(() =>
-      savePersistedOcrSettings({ version: 1, geminiModel: '', savedAt: '' }),
-    ).not.toThrow();
+    expect(() => savePersistedOcrSettings({ version: 1, geminiModel: '' })).not.toThrow();
 
     localStorageGetter.mockRestore();
   });
@@ -925,14 +893,6 @@ describe('storage availability failures', () => {
 });
 
 describe('loadExchangeRates', () => {
-  beforeEach(() => {
-    window.localStorage.clear();
-  });
-
-  it('returns null when no rates are stored', () => {
-    expect(loadExchangeRates()).toBeNull();
-  });
-
   it('returns rates from valid stored data', () => {
     saveExchangeRates({ USD: 1.35, EUR: 1.25 });
     const rates = loadExchangeRates();

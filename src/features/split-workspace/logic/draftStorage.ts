@@ -22,6 +22,7 @@ import { createId } from '@shared/logic/core/id';
 // with no usable receipt is rejected.
 
 const text = z.string().catch('');
+const idOrNew = z.string().min(1).catch(createId);
 
 /** Rounded positive weights; any other entry is dropped. */
 const weightsSchema = z
@@ -36,10 +37,7 @@ const weightsSchema = z
     ),
   );
 
-const unassignedSchema = z
-  .number()
-  .catch(0)
-  .transform((weight) => (Number.isFinite(weight) && weight > 0 ? Math.round(weight) : 0));
+const unassignedSchema = z.number().catch(0).transform(Math.round);
 
 // `shares` has no fallback: it is what tells this shape from the version 2 one below.
 const assignmentSchema = z
@@ -65,10 +63,7 @@ const legacyAssignmentSchema = z
   );
 
 const itemSchema = z.object({
-  id: z
-    .string()
-    .min(1)
-    .catch(() => createId()),
+  id: idOrNew,
   name: text,
   amountInput: text,
   discountPercentInput: text,
@@ -93,10 +88,7 @@ function chargeSchema(fallback: ChargeState) {
 }
 
 const receiptSchema = z.object({
-  id: z
-    .string()
-    .min(1)
-    .catch(() => createId()),
+  id: idOrNew,
   name: z.string().trim().catch(''),
   items: lenientArray(itemSchema),
   discount: chargeSchema(defaultDiscountState),

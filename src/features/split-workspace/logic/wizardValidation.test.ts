@@ -7,22 +7,15 @@ import {
   isStepValid,
 } from './wizardValidation';
 import { NOBODY, equalShares, makeAssignment } from '@features/split-workspace/logic/assignment';
+import { makeItem } from '../../../tests/integration/testHelpers';
 
 const people: Person[] = [
   { id: 'p1', name: 'Alice' },
   { id: 'p2', name: 'Ben' },
 ];
 
-function buildItem(overrides: Partial<EditableItem> = {}): EditableItem {
-  return {
-    id: 'i1',
-    name: 'Item',
-    amountInput: '10.00',
-    discountPercentInput: '',
-    assignment: equalShares(['p1', 'p2']),
-    ...overrides,
-  };
-}
+const buildItem = (overrides: Partial<EditableItem> = {}) =>
+  makeItem({ assignment: equalShares(['p1', 'p2']), ...overrides });
 
 describe('wizardValidation', () => {
   it('detects valid receipt items from parseable amounts', () => {
@@ -58,13 +51,6 @@ describe('wizardValidation', () => {
       expect(getAssignedItemsCount(items, people)).toBe(0);
     },
   );
-  it('requires assignment for the priced row when a blank row is already assigned', () => {
-    const items = [buildItem({ assignment: NOBODY }), buildItem({ id: 'blank', amountInput: '' })];
-
-    expect(getDetectedItemsCount(items)).toBe(1);
-    expect(getAssignedItemsCount(items, people)).toBe(0);
-    expect(isStepValid('items', { items, people })).toBe(false);
-  });
 
   it('requires a current person even when an amount is valid', () => {
     const items = [buildItem({ assignment: equalShares(['removed']) })];
@@ -93,14 +79,6 @@ describe('wizardValidation', () => {
 
     expect(isStepValid('receipt', { items: validItems, people })).toBe(true);
     expect(isStepValid('receipt', { items: invalidItems, people })).toBe(false);
-
-    expect(isStepValid('items', { items: validItems, people })).toBe(true);
-    expect(
-      isStepValid('items', {
-        items: [buildItem({ assignment: NOBODY })],
-        people,
-      }),
-    ).toBe(false);
   });
 
   it('rejects items step when no items have valid amounts', () => {

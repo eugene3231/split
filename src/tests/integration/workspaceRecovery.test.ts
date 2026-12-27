@@ -13,6 +13,7 @@ import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import {
   makeItem,
+  makeOcrResponse,
   makePerson,
   makeReceipt,
   reloadWorkspace,
@@ -67,30 +68,10 @@ function renderWorkspaceHooks() {
   });
 }
 
-function scannedBill(): OcrResponse {
-  return {
-    items: [{ description: 'Old scan meal', amount: 12 }],
-    subtotal: 12,
-    total: 12,
-    detected: {
-      serviceCharge: {
-        enabled: false,
-        amount: null,
-        percent: null,
-        confidence: null,
-        source: 'none',
-      },
-      gst: { enabled: false, amount: null, percent: null, confidence: null, source: 'none' },
-    },
-    warnings: ['Old scan warning'],
-  };
-}
-
 describe('workspace recovery', () => {
   beforeEach(() => {
     resetAllStores();
     window.localStorage.clear();
-    window.sessionStorage.clear();
     scanApiMock.mockReset();
   });
 
@@ -157,7 +138,12 @@ describe('workspace recovery', () => {
     expect(useGeminiStore.getState().geminiModel).toBe(DEFAULT_GEMINI_MODEL);
 
     await act(async () => {
-      deferred.resolve(scannedBill());
+      deferred.resolve(
+        makeOcrResponse({
+          items: [{ description: 'Old scan meal', amount: 12 }],
+          warnings: ['Old scan warning'],
+        }),
+      );
       await scanPromise;
     });
 

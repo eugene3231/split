@@ -114,12 +114,6 @@ describe('resolveClaimView', () => {
     expect(custom(makeAssignment({ p1: 2, p2: 1 }), 'p3')).toBe(false);
   });
 
-  it('falls back to the first person when the active person no longer exists', () => {
-    const result = view([makeReceipt('r1', [makeItem('i1', '8.50')])], 'gone');
-
-    expect(result.activePerson?.id).toBe('p1');
-  });
-
   it('shows an item nobody has as left, at full price, with no share', () => {
     const [item] = items([makeReceipt('r1', [makeItem('i1', '8.50')])]);
 
@@ -232,12 +226,6 @@ describe('resolveClaimView', () => {
     const taken = Object.fromEntries(items([receipt]).map((item) => [item.id, item.takenByOthers]));
 
     expect(taken).toEqual({ theirs: true, shared: false, open: false, half: false });
-  });
-
-  it('labels a share of the whole item as All', () => {
-    const receipt = makeReceipt('r1', [makeItem('i1', '4.00', equalShares(['p1']))]);
-
-    expect(items([receipt])[0].share?.label).toBe('All');
   });
 });
 

@@ -98,10 +98,6 @@ export function splitUnassignedItemsEqually(
   items: EditableItem[],
   people: Person[],
 ): EditableItem[] {
-  if (people.length === 0) {
-    return items;
-  }
-
   const personIds = people.map((person) => person.id);
   const validPeopleSet = new Set(personIds);
 

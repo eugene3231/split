@@ -36,7 +36,6 @@ export interface ClaimItemShare extends PersonShare {
 
 interface ClaimItemBase {
   id: string;
-  receiptId: string;
   name: string;
   priceLabel: string;
   isLeft: boolean;
@@ -73,7 +72,6 @@ interface PricedClaimItem {
 interface ReceiptClaims<Item> {
   receiptId: string;
   name: string;
-  currency: CurrencyCode;
   items: Item[];
   /** Items on the receipt that nobody has yet, or that still have an unassigned share. */
   leftCount: number;
@@ -132,32 +130,19 @@ export function resolveActivePersonId(personId: string, people: Person[]): strin
   return people.some((person) => person.id === personId) ? personId : (people[0]?.id ?? '');
 }
 
-export interface ItemLeft {
-  id: string;
+export interface ItemLeft extends Pick<ClaimItemBase, 'id' | 'name' | 'priceLabel' | 'leftLabel'> {
   receiptName: string;
-  name: string;
-  priceLabel: string;
-  /** "1/2 left" when someone already has part of it; null when nobody is on it. */
-  leftLabel: string | null;
 }
 
 /** Every priced item that the last person's "Split n left evenly" would share out. */
 export function listItemsLeft(receipts: Receipt[], people: Person[]): ItemLeft[] {
-  const validIds = new Set(people.map((person) => person.id));
+  const claimPeople = resolveClaimPeople(people, {}, null);
   return receipts.flatMap((receipt) =>
     receipt.items.flatMap((item) => {
-      const priceCents = resolveDiscountedAmountCents(item);
-      if (priceCents === null || isItemAssigned(item, validIds)) return [];
-      const claimants = people.filter((person) => Object.hasOwn(item.assignment.shares, person.id));
-      return [
-        {
-          id: item.id,
-          receiptName: receipt.name,
-          name: item.name.trim() || 'Untitled item',
-          priceLabel: formatCurrencyFromCents(priceCents, receipt.currency),
-          leftLabel: describeLeftShare(item, claimants),
-        },
-      ];
+      const base = resolvePricedClaimItem(item, receipt, claimPeople)?.base;
+      if (!base?.isLeft) return [];
+      const { id, name, priceLabel, leftLabel } = base;
+      return [{ id, receiptName: receipt.name, name, priceLabel, leftLabel }];
     }),
   );
 }
@@ -171,8 +156,7 @@ export function countItemsLeft(receipts: Receipt[], people: Person[]): number {
 }
 
 export function resolveClaimView(args: ClaimViewArgs & { activePersonId: string }): ClaimView {
-  const { receipts, people, totalByPersonCents, totalsCurrency } = args;
-  const activePersonId = resolveActivePersonId(args.activePersonId, people);
+  const { receipts, people, totalByPersonCents, totalsCurrency, activePersonId } = args;
   const claimPeople = resolveClaimPeople(people, totalByPersonCents, activePersonId);
 
   const sections = receipts.map((receipt): ClaimSection => {
@@ -183,7 +167,6 @@ export function resolveClaimView(args: ClaimViewArgs & { activePersonId: string 
     return {
       receiptId: receipt.id,
       name: receipt.name,
-      currency: receipt.currency,
       items,
       leftCount: items.filter((item) => item.isLeft).length,
       activeSelection: resolveSelection(items),
@@ -218,7 +201,6 @@ export function resolveItemClaimView({
       return {
         receiptId: receipt.id,
         name: receipt.name,
-        currency: receipt.currency,
         items,
         leftCount: items.filter((item) => item.isLeft).length,
       };
@@ -296,7 +278,6 @@ function resolvePricedClaimItem(
   return {
     base: {
       id: item.id,
-      receiptId: receipt.id,
       name: item.name.trim() || 'Untitled item',
       priceLabel: formatCurrencyFromCents(priceCents, receipt.currency),
       isLeft: !isItemAssigned(item, validIds),

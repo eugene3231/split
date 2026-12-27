@@ -1,6 +1,8 @@
 import type {
+  ChargeDetection,
   ChargeState,
   EditableItem,
+  OcrResponse,
   Person,
   Receipt,
   SplitLine,
@@ -25,35 +27,21 @@ export const disabledCharge: ChargeState = {
 };
 
 export function percentCharge(percent: string): ChargeState {
-  return {
-    enabled: true,
-    mode: 'percent',
-    amountInput: '',
-    percentInput: percent,
-    detectedConfidence: null,
-    detectedSource: null,
-  };
+  return { ...disabledCharge, enabled: true, percentInput: percent };
 }
 
 export function amountCharge(amount: string): ChargeState {
-  return {
-    enabled: true,
-    mode: 'amount',
-    amountInput: amount,
-    percentInput: '',
-    detectedConfidence: null,
-    detectedSource: null,
-  };
+  return { ...disabledCharge, enabled: true, mode: 'amount', amountInput: amount };
 }
 
 let personIdCounter = 0;
 
-export function makePerson(name?: string): Person {
+export function makePerson(name: string): Person {
   personIdCounter += 1;
-  return { id: `p${personIdCounter}`, name: name ?? `Person ${personIdCounter}` };
+  return { id: `p${personIdCounter}`, name };
 }
 
-export function makeItem(overrides: Partial<EditableItem> & { id?: string }): EditableItem {
+export function makeItem(overrides: Partial<EditableItem>): EditableItem {
   return {
     id: overrides.id ?? `i-${Math.random().toString(36).slice(2, 8)}`,
     name: overrides.name ?? 'Item',
@@ -63,7 +51,7 @@ export function makeItem(overrides: Partial<EditableItem> & { id?: string }): Ed
   };
 }
 
-export function makeReceipt(overrides: Partial<Receipt> & { id?: string }): Receipt {
+export function makeReceipt(overrides: Partial<Receipt>): Receipt {
   return {
     id: overrides.id ?? `r-${Math.random().toString(36).slice(2, 8)}`,
     name: overrides.name ?? 'Receipt 1',
@@ -75,6 +63,26 @@ export function makeReceipt(overrides: Partial<Receipt> & { id?: string }): Rece
     roundingInput: overrides.roundingInput ?? '',
     currency: overrides.currency ?? 'SGD',
     exchangeRateOverride: overrides.exchangeRateOverride ?? null,
+  };
+}
+
+const undetectedCharge: ChargeDetection = {
+  enabled: false,
+  amount: null,
+  percent: null,
+  confidence: null,
+  source: 'none',
+};
+
+/** What a scan reads from a receipt with one $12 item and no charges. */
+export function makeOcrResponse(overrides: Partial<OcrResponse> = {}): OcrResponse {
+  return {
+    items: [{ description: 'Scanned meal', amount: 12 }],
+    subtotal: 12,
+    total: 12,
+    detected: { serviceCharge: undetectedCharge, gst: undetectedCharge },
+    warnings: [],
+    ...overrides,
   };
 }
 

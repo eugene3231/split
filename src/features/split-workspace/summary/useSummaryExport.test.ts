@@ -133,6 +133,9 @@ describe('useSummaryExport', () => {
     rerender({ activeTab: 'r2', showBaseCurrency: true });
     expect(result.current.text).toBe('Drinks total: $27.00\n\nAlice: $27.00');
     expect(result.current.exportState.kind).toBe('manual-copy');
+
+    rerender({ activeTab: 'total', showBaseCurrency: false });
+    expect(result.current.text).toContain('Alice: $37.00');
   });
 
   it('leaves cancellation silent and does not attempt clipboard fallback', async () => {

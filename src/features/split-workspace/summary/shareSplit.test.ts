@@ -38,7 +38,7 @@ describe('buildDownloadFilename', () => {
 });
 
 describe('buildSplitShareText', () => {
-  it('formats a compact chat summary with the grand total and each person total', () => {
+  it('formats a compact chat summary of the grand total and each person total, charges included', () => {
     expect(
       buildSplitShareText({
         people: [
@@ -46,10 +46,13 @@ describe('buildSplitShareText', () => {
           { id: 'p2', name: 'Ben' },
         ],
         receiptName: 'Split',
-        split: makeSplit({ p1: { subtotalCents: 1250 }, p2: { subtotalCents: 2500 } }),
+        split: makeSplit({
+          p1: { subtotalCents: 1250, service: 125 },
+          p2: { subtotalCents: 2500, service: 250 },
+        }),
         currency: 'SGD',
       }),
-    ).toBe('Split total: $37.50\n\nAlice: $12.50\nBen: $25.00');
+    ).toBe('Split total: $41.25\n\nAlice: $13.75\nBen: $27.50');
   });
 });
 

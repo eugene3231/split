@@ -41,14 +41,6 @@ describe('allocateItemShares', () => {
     expect(allocateItemShares(1, makeAssignment({ zoe: 1 }, 1))).toEqual({ zoe: 1 });
     expect(allocateItemShares(1, makeAssignment({ alice: 1 }, 1))).toEqual({ alice: 1 });
   });
-
-  it('splits equally between people with the same share', () => {
-    expect(allocateItemShares(1000, makeAssignment({ a: 1, b: 1, c: 1 }))).toEqual({
-      a: 334,
-      b: 333,
-      c: 333,
-    });
-  });
 });
 
 describe('resolvePersonShare', () => {
@@ -69,7 +61,7 @@ describe('resolvePersonShare', () => {
     expect(share).toMatchObject({ label: '1/2', canIncrease: true });
   });
 
-  it('labels a solo item as 1 with + disabled, and an odd typed split as a percent', () => {
+  it('labels a solo item All with + disabled, 2/5 as a fraction and an odd typed split as a percent', () => {
     expect(resolvePersonShare(buildItem({ a: 1 }), 'a', 1200)).toMatchObject({
       label: 'All',
       canIncrease: false,

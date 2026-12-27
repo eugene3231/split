@@ -3,6 +3,7 @@ import { allocate, allocateCents } from '@features/split-workspace/logic/split/a
 import { redistributeOnChange } from '@features/split-workspace/logic/weightRedistribution';
 import {
   equalShares,
+  gcd,
   makeAssignment,
   totalShare,
 } from '@features/split-workspace/logic/assignment';
@@ -125,15 +126,8 @@ export function formatShareFraction(part: number, total: number): string {
 
 function stepTarget(assignment: ItemAssignment, personId: string, step: ShareStep): number | null {
   const exact = totalShare(assignment) / assignment.shares[personId];
-  // n when this person holds exactly 1/n of the item, otherwise null.
-  const current = Number.isInteger(exact) ? exact : null;
-  const target =
-    step === 'decrease'
-      ? (current ?? Math.floor(exact)) + 1
-      : current !== null
-        ? current - 1
-        : Math.floor(exact);
-
+  // The nearest 1/n below or above this slice, never the slice itself.
+  const target = step === 'decrease' ? Math.floor(exact) + 1 : Math.ceil(exact) - 1;
   return target >= 1 ? target : null;
 }
 
@@ -188,8 +182,4 @@ function setShareAmount(
 
   // The cents become the new weights; anyone typed down to nothing drops off the item.
   return { ...item, assignment: makeAssignment(centsByPerson, unassignedCents) };
-}
-
-function gcd(a: number, b: number): number {
-  return b === 0 ? a : gcd(b, a % b);
 }
