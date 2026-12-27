@@ -12,6 +12,7 @@ import { healthRoute } from './routes/health';
 import { scanRoute } from './routes/scan';
 
 const MAX_SCANS_IN_FLIGHT = 4;
+const HEALTH_PATH = '/api/v1/health';
 
 export interface RequestLog {
   kind?: ScanErrorKind;
@@ -66,6 +67,7 @@ export function createApp(deps: AppDeps): Hono<AppContext> {
     const started = performance.now();
     c.set('requestLog', {});
     await next();
+    if (c.req.path === HEALTH_PATH && c.res.ok) return;
     const { requestLog } = c.var;
     writeLog(
       JSON.stringify({
@@ -81,7 +83,7 @@ export function createApp(deps: AppDeps): Hono<AppContext> {
     );
   });
 
-  app.route('/api/v1/health', healthRoute(services));
+  app.route(HEALTH_PATH, healthRoute(services));
   app.route('/api/v1/devices', devicesRoute(services));
   app.route('/api/v1/scan', scanRoute(services));
 
