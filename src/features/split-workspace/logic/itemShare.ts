@@ -1,5 +1,6 @@
 import { parseCurrencyToCents } from '@shared/logic/core/money';
 import { allocate, allocateCents } from '@features/split-workspace/logic/split/allocation';
+import { resolveDiscountedAmountCents } from '@features/split-workspace/logic/split/pricing';
 import { redistributeOnChange } from '@features/split-workspace/logic/weightRedistribution';
 import {
   equalShares,
@@ -86,7 +87,7 @@ export function setPersonShare(
     return divisor >= 1 ? setShareFraction(item, personId, divisor) : item;
   }
 
-  const priceCents = parseCurrencyToCents(item.amountInput);
+  const priceCents = resolveDiscountedAmountCents(item);
   if (priceCents === null || priceCents <= 0) return item;
 
   const cents =
