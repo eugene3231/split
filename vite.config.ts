@@ -24,6 +24,14 @@ export default defineConfig({
       '@pages': path.resolve(import.meta.dirname, 'src/pages'),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // A deploy that only changes app code leaves this file in the browser cache.
+        codeSplitting: { groups: [{ name: 'vendor', test: /node_modules/ }] },
+      },
+    },
+  },
   test: {
     // Only to catch a hang. The default 5s fails good tests while other checkouts use the CPU.
     testTimeout: 30_000,
