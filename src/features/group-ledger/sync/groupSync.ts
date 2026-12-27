@@ -241,7 +241,7 @@ export function createGroupSync({
     return drained?.promise ?? Promise.resolve();
   }
 
-  const onPoke = () => deliver({ type: 'poked' });
+  const onPoke = (seq: number | null) => deliver({ type: 'poked', seq });
   const onOnline = () => deliver({ type: 'online' });
   const onVisibility = () =>
     deliver({ type: 'visibility', visible: document.visibilityState === 'visible' });

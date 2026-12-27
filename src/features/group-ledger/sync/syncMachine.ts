@@ -69,6 +69,8 @@ export interface SyncMachine {
    * only a stale write by another tab makes it shorter, so finding it shorter means pull again.
    */
   heldHead: number;
+  /** The highest `seq` poked during this run. A run that leaves the stored log short of it goes again. */
+  pokedSeq: number;
   lastSyncedAt: string | null;
   rejected: OpId[];
   outboxStuck: boolean;
@@ -77,8 +79,8 @@ export interface SyncMachine {
 export type SyncEvent =
   /** `syncNow()`, or a change submitted on this tab. */
   | { type: 'sync-asked' }
-  /** The server says the group may have new ops. */
-  | { type: 'poked' }
+  /** The server says the group has a new op at `seq`, or, when null, that it may have new ops. */
+  | { type: 'poked'; seq: number | null }
   | { type: 'online' }
   | { type: 'visibility'; visible: boolean }
   /**
@@ -133,6 +135,7 @@ export const initialSyncMachine: SyncMachine = {
   retryMs: FIRST_RETRY_MS,
   rereadUnreadable: true,
   heldHead: 0,
+  pokedSeq: 0,
   lastSyncedAt: null,
   rejected: [],
   outboxStuck: false,
@@ -175,17 +178,39 @@ function ask(machine: SyncMachine): SyncStep {
       return stay({ ...machine, phase: { ...phase, again: true } });
     case 'waiting':
       return {
-        machine: { ...machine, phase: running() },
+        machine: started(machine),
         effects: [{ type: 'clear-retry' }, { type: 'ask-session' }],
       };
     case 'idle':
     case 'locked-out':
-      return { machine: { ...machine, phase: running() }, effects: [{ type: 'ask-session' }] };
+      return { machine: started(machine), effects: [{ type: 'ask-session' }] };
   }
 }
 
-function running(): SyncPhase {
-  return { kind: 'running', again: false, step: { at: 'session' } };
+/**
+ * A new run pulls after every poke heard so far, so it starts owing none of them. Without the
+ * reset, a phone too full to store the poked op would run for ever.
+ */
+function started(machine: SyncMachine): SyncMachine {
+  const phase: SyncPhase = { kind: 'running', again: false, step: { at: 'session' } };
+  return { ...machine, pokedSeq: 0, phase };
+}
+
+/**
+ * A poke for an op already stored needs no run: `seq` is commit order and the stored log has no
+ * gaps. It asks the stored log, which another tab can cut short, and not `heldHead`. Only an idle
+ * engine skips; one that is waiting or locked out may still have changes to send.
+ */
+function poke(machine: SyncMachine, seq: number | null, reads: SyncReads): SyncStep {
+  if (seq === null) return ask(machine);
+  if (machine.phase.kind === 'running') {
+    return stay({ ...machine, pokedSeq: Math.max(machine.pokedSeq, seq) });
+  }
+  if (machine.phase.kind === 'idle' && reads.confirmed().length >= seq) {
+    // Another tab may have stored it. Counting it as seen makes a later cut below it pull again.
+    return stay({ ...machine, heldHead: Math.max(machine.heldHead, seq) });
+  }
+  return ask(machine);
 }
 
 function withStep(machine: SyncMachine, again: boolean, step: RunStep): SyncMachine {
@@ -203,9 +228,8 @@ function settle(
   const lastSyncedAt = reachedHead ? reads.now() : machine.lastSyncedAt;
   const ended = { ...machine, lastSyncedAt, outboxStuck };
   if (failure === null) {
-    const reset = { ...ended, retryMs: FIRST_RETRY_MS };
-    if (again) return ask({ ...reset, phase: { kind: 'idle' } });
-    return stay({ ...reset, phase: { kind: 'idle' } });
+    const rested: SyncMachine = { ...ended, retryMs: FIRST_RETRY_MS, phase: { kind: 'idle' } };
+    return again ? ask(rested) : poke(rested, rested.pokedSeq, reads);
   }
   if (failure.kind === 'not-a-member' || failure.kind === 'invite-not-found') {
     return stay({ ...ended, phase: { kind: 'locked-out' } });
@@ -409,8 +433,9 @@ export function stepSync(machine: SyncMachine, event: SyncEvent, reads: SyncRead
         machine: { ...machine, phase: { kind: 'disposed' } },
         effects: phase.kind === 'waiting' ? [{ type: 'clear-retry' }] : [],
       };
-    case 'sync-asked':
     case 'poked':
+      return poke(machine, event.seq, reads);
+    case 'sync-asked':
     case 'online':
     case 'retry-due':
       return ask(machine);

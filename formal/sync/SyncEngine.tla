@@ -26,7 +26,7 @@ CONSTANTS
     Bad,         \* ops the server rejects for good (too large)
     BatchSize,   \* PUSH_BATCH_SIZE (50 in backend/limits.ts)
     PageSize,    \* PULL_PAGE_SIZE (500 in backend/limits.ts)
-    MaxFaults,   \* lost requests, lost replies and failed pushes, in all
+    MaxFaults,   \* lost requests, lost replies, failed pushes and pokes without a seq, in all
     MaxCrashes,  \* tabs closed at any point (a crash, a reload, dispose)
     FriendOps,   \* ops a phone outside the model writes to the server, at any time once the group exists
     Variant      \* "code", or a broken variant: formal/sync/README.md lists them
@@ -57,28 +57,47 @@ Send(kind, batch, after, publish) ==
     [NoNet EXCEPT !.st = "sent", !.kind = kind, !.batch = batch, !.after = after,
                   !.publish = publish]
 
+\* Only the broken variant reads snapLen. It stays 0 otherwise, so it adds no states.
+SnapLen(len) == IF Variant = "snapshot-shrink-check" THEN len ELSE 0
+
 (* syncMachine.ts SyncPhase and RunStep, plus groupSync.ts's snapshot and storage-event queue. *)
 Fresh(p) ==
     [phase |-> "running", step |-> "session", again |-> FALSE,
      batches |-> <<>>, pushFailed |-> FALSE, net |-> NoNet,
-     snapLen |-> Len(confirmed[p]), snapPending |-> Cardinality(outbox[p]),
-     heldHead |-> 0, events |-> <<>>, poked |-> FALSE]
+     snapLen |-> SnapLen(Len(confirmed[p])), snapPending |-> Cardinality(outbox[p]),
+     heldHead |-> 0, pokedSeq |-> 0, events |-> <<>>, pokes |-> {}]
 
 -----------------------------------------------------------------------------
 (* syncMachine.ts *)
 
-\* ask(): start a run, or mark the running one to go again.
+\* ask(): start a run, or mark the running one to go again. The code puts pokedSeq back to 0 when a
+\* run starts, and never reads it once `again` is set or `again` once the run ends. The model puts
+\* each back as soon as nothing reads it, so states that differ only there count once.
 Ask(r) ==
-    CASE r.phase = "running" -> [r EXCEPT !.again = TRUE]
+    CASE r.phase = "running" -> [r EXCEPT !.again = TRUE, !.pokedSeq = 0]
       [] r.phase \in {"idle", "waiting", "lockedout"} ->
             [r EXCEPT !.phase = "running", !.step = "session", !.again = FALSE, !.net = NoNet]
       [] OTHER -> r
 
+Max(a, b) == IF a > b THEN a ELSE b
+
+\* poke() with a seq. `stored` is how long the stored confirmed log is now. An idle engine skips
+\* an op the log holds, and counts it in heldHead; a running one leaves it for Settle.
+PokeAt(r, seq, stored) ==
+    CASE r.phase = "running" ->
+            IF r.again \/ Variant = "forget-mid-run-poke" THEN r
+            ELSE [r EXCEPT !.pokedSeq = Max(@, seq)]
+      [] r.phase = "idle" /\ stored >= seq -> [r EXCEPT !.heldHead = Max(@, seq)]
+      [] OTHER -> Ask(r)
+
 \* settle(): outcome is "ok" | "lockout" | "retry" (offline or failed: both arm the timer).
-Settle(r, outcome) ==
-    LET ended == [r EXCEPT !.net = NoNet, !.step = "none", !.batches = <<>>, !.pushFailed = FALSE]
-    IN CASE outcome = "ok" /\ r.again -> Ask([ended EXCEPT !.phase = "idle"])
-         [] outcome = "ok" -> [ended EXCEPT !.phase = "idle"]
+\* A run that worked goes again when asked to, or when it left the stored log short of a poke.
+Settle(r, outcome, stored) ==
+    LET ended == [r EXCEPT !.net = NoNet, !.step = "none", !.batches = <<>>, !.pushFailed = FALSE,
+                           !.pokedSeq = 0, !.again = FALSE]
+        rested == [ended EXCEPT !.phase = "idle"]
+    IN CASE outcome = "ok" /\ r.again -> Ask(rested)
+         [] outcome = "ok" -> PokeAt(rested, r.pokedSeq, stored)
          [] outcome = "lockout" -> [ended EXCEPT !.phase = "lockedout"]
          [] OTHER -> IF Variant = "no-retry-timer"
                      THEN [ended EXCEPT !.phase = "idle"]
@@ -125,13 +144,14 @@ Hear(tabs, t, removed) ==
         THEN [tabs[u] EXCEPT !.events = Append(@, removed)]
         ELSE tabs[u]]
 
-\* Realtime: an insert pokes every open tab of every member phone, the sender's too.
-Poke(tabs) ==
+\* Realtime: each insert pokes every open tab of every member phone, the sender's too, with its
+\* seq. The ops from `from` + 1 to `to` were just inserted.
+Poke(tabs, from, to) ==
     [u \in Tabs |->
         IF PhoneOf[u] \in members /\ tabs[u].phase # "closed"
-        THEN [tabs[u] EXCEPT !.poked = TRUE] ELSE tabs[u]]
+        THEN [tabs[u] EXCEPT !.pokes = @ \cup ((from + 1)..to)] ELSE tabs[u]]
 
-Reloaded(r, p, len, pending) == [r EXCEPT !.snapLen = len, !.snapPending = pending]
+Reloaded(r, p, len, pending) == [r EXCEPT !.snapLen = SnapLen(len), !.snapPending = pending]
 
 -----------------------------------------------------------------------------
 Init ==
@@ -201,7 +221,7 @@ FriendWrites ==
     /\ exists /\ friendWrote < Len(FriendOps)
     /\ serverLog' = Append(serverLog, FriendOps[friendWrote + 1])
     /\ friendWrote' = friendWrote + 1
-    /\ tab' = Poke(tab)
+    /\ tab' = Poke(tab, Len(serverLog), Len(serverLog) + 1)
     /\ UNCHANGED <<exists, members, outbox, confirmed, memberAs, submitted, faults, crashes>>
 
 \* append_ops: under the group row lock, each op is rejected, already held, or gets head + 1.
@@ -221,7 +241,7 @@ ServerPush(t) ==
        /\ serverLog' = after
        /\ LET replied == [tab EXCEPT ![t].net.st = "replied",
                                      ![t].net.rejected = {op \in Range(batch) : op \in Bad}]
-          IN tab' = IF Len(after) > Len(serverLog) THEN Poke(replied) ELSE replied
+          IN tab' = Poke(replied, Len(serverLog), Len(after))
        /\ UNCHANGED <<exists, members, outbox, confirmed, memberAs, submitted, faults, crashes, friendWrote>>
 
 \* opsAfter, one page: ops with seq > after, and whether more remain.
@@ -262,7 +282,7 @@ EnterReplied(t) ==
        /\ IF r.net.st = "replied" /\ r.net.ok
           THEN /\ memberAs' = [memberAs EXCEPT ![p] = TRUE]
                /\ LET heard == Hear(tab, t, FALSE) IN tab' = [heard EXCEPT ![t] = StartPush(r, p)]
-          ELSE /\ tab' = [tab EXCEPT ![t] = Settle(r, IF r.net.st = "lost" THEN "retry" ELSE "lockout")]
+          ELSE /\ tab' = [tab EXCEPT ![t] = Settle(r, IF r.net.st = "lost" THEN "retry" ELSE "lockout", Len(confirmed[p]))]
                /\ UNCHANGED memberAs
        /\ UNCHANGED <<serverLog, exists, members, outbox, confirmed, submitted, faults, crashes, friendWrote>>
 
@@ -286,7 +306,7 @@ PushReplied(t) ==
                 /\ UNCHANGED outbox
             [] OTHER ->
                 /\ outbox' = [outbox EXCEPT ![p] = @ \ lostOps]
-                /\ tab' = [tab EXCEPT ![t] = Settle(r, "retry")]
+                /\ tab' = [tab EXCEPT ![t] = Settle(r, "retry", Len(confirmed[p]))]
        /\ UNCHANGED <<serverLog, exists, members, confirmed, memberAs, submitted, faults, crashes, friendWrote>>
 
 \* stepSync 'pulled'. With ops, the confirm effect's read of the stored log is this step and
@@ -295,8 +315,8 @@ PullReplied(t) ==
     LET r == tab[t]  p == PhoneOf[t]
     IN /\ r.net.kind = "pull" /\ r.net.st \in {"replied", "lost"}
        /\ tab' = [tab EXCEPT ![t] =
-             CASE r.net.st = "lost" -> Settle(r, "retry")
-               [] Len(r.net.ops) = 0 -> Settle(r, IF r.pushFailed THEN "retry" ELSE "ok")
+             CASE r.net.st = "lost" -> Settle(r, "retry", Len(confirmed[p]))
+               [] Len(r.net.ops) = 0 -> Settle(r, IF r.pushFailed THEN "retry" ELSE "ok", Len(confirmed[p]))
                [] OTHER -> [r EXCEPT !.net.st = "confirming", !.net.readBuf = confirmed[p]]]
        /\ UNCHANGED <<serverLog, exists, members, outbox, confirmed, memberAs, submitted, faults, crashes, friendWrote>>
 
@@ -315,10 +335,10 @@ ConfirmWrite(t) ==
         full == short /\ held = Len(r.net.readBuf)
         cut == short /\ ~full /\ Variant # "snapshot-shrink-check"
         kept == [r EXCEPT !.heldHead = IF held > @ THEN held ELSE @]
-        next == CASE full -> Settle(kept, IF r.pushFailed THEN "retry" ELSE "ok")
+        next == CASE full -> Settle(kept, IF r.pushFailed THEN "retry" ELSE "ok", held)
                   [] cut -> [kept EXCEPT !.net = Send("pull", <<>>, held, FALSE)]
                   [] r.net.more -> [kept EXCEPT !.net = Send("pull", <<>>, last, FALSE)]
-                  [] OTHER -> Settle(kept, IF r.pushFailed THEN "retry" ELSE "ok")
+                  [] OTHER -> Settle(kept, IF r.pushFailed THEN "retry" ELSE "ok", held)
         wrote == Hear(tab, t, FALSE)
         heard == IF retired \cap outbox[p] = {} THEN wrote ELSE Hear(wrote, t, TRUE)
     IN /\ r.net.st = "confirming"
@@ -334,11 +354,22 @@ RetryDue(t) ==
     /\ tab' = [tab EXCEPT ![t] = Ask(@)]
     /\ UNCHANGED <<serverLog, exists, members, outbox, confirmed, memberAs, submitted, faults, crashes, friendWrote>>
 
+\* A poke arrives, in any order.
 Poked(t) ==
-    /\ Open(t) /\ tab[t].poked
-    /\ tab' = [tab EXCEPT ![t] = IF Variant = "ignore-pokes" THEN [@ EXCEPT !.poked = FALSE]
-                                 ELSE Ask([@ EXCEPT !.poked = FALSE])]
+    /\ Open(t)
+    /\ \E seq \in tab[t].pokes :
+         LET r == [tab[t] EXCEPT !.pokes = @ \ {seq}]
+         IN tab' = [tab EXCEPT ![t] = IF Variant = "ignore-pokes" THEN r
+                                      ELSE PokeAt(r, seq, Len(confirmed[PhoneOf[t]]))]
     /\ UNCHANGED <<serverLog, exists, members, outbox, confirmed, memberAs, submitted, faults, crashes, friendWrote>>
+
+\* A poke arrives without its seq, so it always asks: an error payload, or the poke a reconnect
+\* sends in place of the ones a dropped socket lost.
+PokedWithoutSeq(t) ==
+    /\ faults < MaxFaults /\ Open(t) /\ Variant # "ignore-pokes"
+    /\ \E seq \in tab[t].pokes : tab' = [tab EXCEPT ![t] = Ask([@ EXCEPT !.pokes = @ \ {seq}])]
+    /\ faults' = faults + 1
+    /\ UNCHANGED <<serverLog, exists, members, outbox, confirmed, memberAs, submitted, crashes, friendWrote>>
 
 \* groupSync.ts onStorage: reload, then 'other-tab-wrote' with what the reload showed.
 StorageEvent(t) ==
@@ -365,7 +396,7 @@ UserReturns(t) ==
 Crash(t) ==
     /\ crashes < MaxCrashes /\ Open(t)
     /\ tab' = [tab EXCEPT ![t] = [@ EXCEPT !.phase = "closed", !.net = NoNet, !.events = <<>>,
-                                          !.poked = FALSE, !.step = "none", !.again = FALSE]]
+                                          !.pokes = {}, !.pokedSeq = 0, !.step = "none", !.again = FALSE]]
     /\ crashes' = crashes + 1
     /\ UNCHANGED <<serverLog, exists, members, outbox, confirmed, memberAs, submitted, faults, friendWrote>>
 
@@ -382,7 +413,7 @@ Engine(t) ==
     \/ RetryDue(t) \/ Poked(t) \/ StorageEvent(t) \/ UserReturns(t) \/ Reopen(t)
 
 Next ==
-    \/ \E t \in Tabs : Engine(t) \/ Submit(t) \/ Lose(t) \/ FailPush(t) \/ Crash(t)
+    \/ \E t \in Tabs : Engine(t) \/ Submit(t) \/ Lose(t) \/ FailPush(t) \/ PokedWithoutSeq(t) \/ Crash(t)
     \/ ServerLateFirstOp \/ FriendWrites
 
 Spec == Init /\ [][Next]_vars

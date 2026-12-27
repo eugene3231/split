@@ -47,7 +47,7 @@ describe('the fake server in localStorage', () => {
     expect(all.ok && all.value.map((op) => op.seq)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
-  it('pokes the subscribers of the group that changed, until they unsubscribe', async () => {
+  it('pokes the subscribers of the group that changed with the seq of each new op, until they unsubscribe', async () => {
     const group = newGroup();
     const other = newGroup();
     const server = createLocalStorageServer();
@@ -58,16 +58,16 @@ describe('the fake server in localStorage', () => {
     server.subscribe(other.groupId, onOtherPoke);
 
     const op = pendingOp();
-    await server.appendOps('u-ana', group.groupId, [op]);
-    await vi.waitFor(() => expect(onPoke).toHaveBeenCalledTimes(1));
+    await server.appendOps('u-ana', group.groupId, [op, pendingOp()]);
+    await vi.waitFor(() => expect(onPoke.mock.calls).toEqual([[2], [3]]));
     await server.appendOps('u-ana', group.groupId, [op]);
     await Promise.resolve();
-    expect(onPoke).toHaveBeenCalledTimes(1);
+    expect(onPoke).toHaveBeenCalledTimes(2);
     unsubscribe();
     await server.appendOps('u-ana', group.groupId, [pendingOp()]);
     await Promise.resolve();
 
-    expect(onPoke).toHaveBeenCalledTimes(1);
+    expect(onPoke).toHaveBeenCalledTimes(2);
     expect(onOtherPoke).not.toHaveBeenCalled();
   });
 

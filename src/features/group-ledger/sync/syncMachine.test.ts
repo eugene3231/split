@@ -61,6 +61,7 @@ function drive(events: SyncEvent[], world = reads(), from: SyncMachine = initial
 }
 
 const asked: SyncEvent = { type: 'sync-asked' };
+const poked = (seq: number | null): SyncEvent => ({ type: 'poked', seq });
 const sessionOk: SyncEvent = { type: 'session-replied', result: { ok: true, value: session } };
 const pushedOk = (rejected: OpId[] = []): SyncEvent => ({
   type: 'pushed',
@@ -98,7 +99,7 @@ describe('sync machine', () => {
   });
 
   it('marks a running run to go again rather than starting a second one', () => {
-    const { machine, effects } = drive([asked, { type: 'poked' }, { type: 'online' }]);
+    const { machine, effects } = drive([asked, poked(null), { type: 'online' }]);
 
     expect(machine.phase).toMatchObject({ kind: 'running', again: true });
     expect(effects).toEqual([{ type: 'ask-session' }]);
@@ -297,7 +298,7 @@ describe('sync machine', () => {
   it('arms no timer when the invite opens nothing, and runs again when asked', () => {
     const lockedOut = drive(failedRun({ kind: 'invite-not-found' }));
 
-    const asked2 = drive([{ type: 'poked' }], reads(), lockedOut.machine);
+    const asked2 = drive([poked(1)], reads({ confirmed: confirmedOf(1) }), lockedOut.machine);
 
     expect(lockedOut.state).toBe('not-a-member');
     expect(lockedOut.effects.some((effect) => effect.type === 'arm-retry')).toBe(false);
@@ -309,6 +310,76 @@ describe('sync machine', () => {
 
     expect(machine.phase).toEqual({ kind: 'running', again: false, step: { at: 'session' } });
     expect(effects.at(-1)).toEqual({ type: 'ask-session' });
+  });
+
+  it('stays idle when poked for an op it holds, and runs for one past its log or with no seq', () => {
+    const holding3 = reads({ confirmed: confirmedOf(3) });
+
+    expect(drive([poked(3)], holding3)).toMatchObject({ state: 'idle', effects: [] });
+    expect(drive([poked(4)], holding3).effects).toEqual([{ type: 'ask-session' }]);
+    expect(drive([poked(null)], holding3).effects).toEqual([{ type: 'ask-session' }]);
+  });
+
+  it('settles after a run poked for ops its pull brought, in any order', () => {
+    const holding3 = reads({ confirmed: confirmedOf(3) });
+
+    const { state, effects } = drive([asked, poked(3), sessionOk, poked(2), pulled([])], holding3);
+
+    expect(state).toBe('idle');
+    expect(effects.filter((effect) => effect.type === 'ask-session')).toHaveLength(1);
+  });
+
+  it('goes again after a run poked for an op past what its pull brought, even when a lower poke came last', () => {
+    const holding3 = reads({ confirmed: confirmedOf(3) });
+
+    const { state, effects } = drive([asked, sessionOk, poked(4), poked(3), pulled([])], holding3);
+
+    expect(state).toBe('syncing');
+    expect(effects.at(-1)).toEqual({ type: 'ask-session' });
+  });
+
+  it('goes again after a run asked for a sync, or poked with no seq, whatever it holds', () => {
+    const holding3 = reads({ confirmed: confirmedOf(3) });
+    const during = (event: SyncEvent) =>
+      drive([asked, sessionOk, poked(3), event, pulled([])], holding3).state;
+
+    expect(during(asked)).toBe('syncing');
+    expect(during(poked(null))).toBe('syncing');
+  });
+
+  it('goes again only once for a poked op the phone has no room to store', () => {
+    const full = reads({ confirmed: confirmedOf(3) });
+    const run = [sessionOk, pulled(confirmedOf(4).slice(3)), stored(3)];
+
+    const first = drive([asked, poked(4), ...run], full);
+    const second = drive(run, full, first.machine);
+
+    expect(first.state).toBe('syncing');
+    expect(second.state).toBe('idle');
+  });
+
+  it('compares a poke with the stored log, not the longest it has seen, when another tab cut it short', () => {
+    const synced = drive([asked, sessionOk, pulled(confirmedOf(3)), stored(3)]).machine;
+
+    const { state } = drive([poked(3)], reads({ confirmed: confirmedOf(2) }), synced);
+
+    expect(state).toBe('syncing');
+  });
+
+  it('pulls again when another tab cuts out an op it skipped a poke for', () => {
+    const holding3 = reads({ confirmed: confirmedOf(3) });
+    const cut: SyncEvent = {
+      type: 'other-tab-wrote',
+      forgotten: false,
+      held: 2,
+      outboxGrew: false,
+    };
+
+    const whileIdle = drive([poked(3), cut], holding3);
+    const duringRun = drive([asked, sessionOk, poked(3), pulled([]), cut], holding3);
+
+    expect(whileIdle.state).toBe('syncing');
+    expect(duringRun.state).toBe('syncing');
   });
 
   it('forgets a request made during a run that failed, and leaves it to the timer', () => {
