@@ -5,7 +5,7 @@ The Items step is where a user says who had what. By person, they pick a person 
 ## Sub-features
 
 - `assign-by-person` ticks items for one person, then moves to the next with `Next: <name>`. **Proven by `manual-split` and `test-split-summary`.**
-- `assign-active-person` keeps the active person's name and avatar on screen while the list is scrolled, in the sticky receipt header and the bottom bar. **Proven by `items-active-person`.**
+- `assign-active-person` keeps the active person's name and avatar on screen while the list is scrolled, in the sticky receipt header and the bottom bar. **Proven by `items-active-person` and `items-long-names`.**
 - `assign-by-item` opens an item and ticks everyone who shared it. **Not yet driven.**
 - `assign-shares` sets an uneven share with the stepper or by typing an amount or percent. **Not yet driven.**
 - `assign-split-all` splits every item on one receipt evenly with `Split all evenly`, after a confirm dialog that warns when it replaces earlier choices. **Proven by `confirm-destructive`.**
