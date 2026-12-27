@@ -20,28 +20,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Set up the project
+        uses: ./.github/actions/setup
 
       - name: Run lint
-        run: pnpm lint
+        run: node --run lint
 
       - name: Run build
-        run: pnpm build
+        run: node --run build
 
       - name: Run tests
-        run: pnpm test:coverage
+        run: node --run test:coverage
 
       - name: Upload results to Codecov
         uses: codecov/codecov-action@v5
