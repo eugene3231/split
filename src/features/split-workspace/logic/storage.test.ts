@@ -949,12 +949,11 @@ describe('loadExchangeRates', () => {
     expect(loadExchangeRates()).toBeNull();
   });
 
-  it('filters out non-finite and nonpositive cached rates', () => {
+  it('ignores a cache with a rate that is not a positive number', () => {
     window.localStorage.setItem(
       LOCAL_STORAGE_EXCHANGE_RATES_KEY,
-      JSON.stringify({ rates: { USD: 1.35, BAD: Infinity, WORSE: NaN, ZERO: 0, EUR: -1 } }),
+      JSON.stringify({ rates: { USD: 1.35, EUR: 0 } }),
     );
-    const rates = loadExchangeRates();
-    expect(rates).toEqual({ USD: 1.35 });
+    expect(loadExchangeRates()).toBeNull();
   });
 });

@@ -3,7 +3,6 @@ import { equalShares, hasEqualShares } from '@features/split-workspace/logic/ass
 import { hasAnyValidReceiptItem } from '@features/split-workspace/logic/wizardValidation';
 
 export function assignEveryItemEqually(items: EditableItem[], people: Person[]): EditableItem[] {
-  if (people.length === 0) return items;
   const assignment = equalShares(people.map((person) => person.id));
   return items.map((item) => ({ ...item, assignment }));
 }

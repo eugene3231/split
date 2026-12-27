@@ -21,31 +21,12 @@ function tlv(id: string, value: string): string {
 /** Takes `+6591234567`, `6591234567` or `91234567`; null for anything but a Singapore mobile. */
 export function normalizeMobile(raw: string): string | null {
   const stripped = raw.replace(/[\s\-()]/g, '');
-
-  let digits: string;
-
-  if (stripped.startsWith('+65')) {
-    digits = stripped.slice(3);
-  } else if (stripped.startsWith('65') && stripped.length === 10) {
-    digits = stripped.slice(2);
-  } else {
-    digits = stripped;
-  }
-
-  if (!/^[89]\d{7}$/.test(digits)) {
-    return null;
-  }
-
-  return `+65${digits}`;
+  const match = /^(?:\+?65)?([89]\d{7})$/.exec(stripped);
+  return match ? `+65${match[1]}` : null;
 }
 
-/** `amountCents` is in SGD. */
+/** `mobile` comes from `normalizeMobile`, and `amountCents` is in SGD. */
 export function buildPaynowString(mobile: string, amountCents: number): string {
-  const normalised = normalizeMobile(mobile);
-  if (!normalised) {
-    throw new Error(`Invalid PayNow mobile number: "${mobile}"`);
-  }
-
   const amount = (amountCents / 100).toFixed(2);
 
   // ID 26 — Merchant Account Information (PayNow-specific sub-TLVs)
@@ -53,7 +34,7 @@ export function buildPaynowString(mobile: string, amountCents: number): string {
     '26',
     tlv('00', 'SG.PAYNOW') + // GUID
       tlv('01', '0') + // Proxy type: 0 = mobile
-      tlv('02', normalised) + // Proxy value
+      tlv('02', mobile) + // Proxy value
       tlv('03', '0'), // Amount editable: 0 = fixed
   );
 

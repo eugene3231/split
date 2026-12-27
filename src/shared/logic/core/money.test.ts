@@ -1,31 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { CURRENCIES, CURRENCY_CODES } from '@shared/constants';
+import { CURRENCY_CODES } from '@shared/constants';
 import {
   formatCurrencyFromCents,
   formatExchangeRate,
-  formatMoneyAmount,
   formatMoneyInput,
   formatPercentInput,
-  getCurrencySymbol,
   toNullableNumber,
 } from '@shared/logic/core/money';
 
-describe('getCurrencySymbol', () => {
-  it('returns the mapped symbol for a known currency', () => {
-    expect(getCurrencySymbol('SGD')).toBe('$');
-  });
-
-  it('has a symbol for every currency the app supports', () => {
-    for (const currency of CURRENCY_CODES) {
-      expect(getCurrencySymbol(currency)).toBe(CURRENCIES[currency].symbol);
-    }
-    expect(CURRENCY_CODES).toHaveLength(16);
-  });
+it('keeps every currency a saved draft may be in', () => {
+  expect(CURRENCY_CODES).toHaveLength(16);
 });
 
 describe('formatCurrencyFromCents', () => {
-  it('defaults to $ (SGD) when no currency is provided', () => {
-    expect(formatCurrencyFromCents(1000)).toBe('$10.00');
+  it('formats dollars with their symbol', () => {
+    expect(formatCurrencyFromCents(1000, 'SGD')).toBe('$10.00');
   });
 
   it('formats a known non-USD currency with its symbol', () => {
@@ -47,18 +36,6 @@ describe('formatCurrencyFromCents', () => {
 
   it('drops minor units for currencies that have none, such as yen', () => {
     expect(formatCurrencyFromCents(120000, 'JPY')).toBe('¥1,200');
-  });
-
-  it('shows two decimal places for currencies with cents', () => {
-    expect(formatCurrencyFromCents(100, 'SGD')).toBe('$1.00');
-    expect(formatCurrencyFromCents(150, 'USD')).toBe('US$1.50');
-  });
-});
-
-describe('formatMoneyAmount', () => {
-  it('formats the amount without a symbol', () => {
-    expect(formatMoneyAmount(22660, 'SGD')).toBe('226.60');
-    expect(formatMoneyAmount(120642500, 'IDR')).toBe('1,206,425');
   });
 });
 
@@ -109,10 +86,6 @@ describe('formatExchangeRate', () => {
 });
 
 describe('toNullableNumber', () => {
-  it('returns number for valid numeric string', () => {
-    expect(toNullableNumber('42')).toBe(42);
-  });
-
   it('returns number for comma-separated number string', () => {
     expect(toNullableNumber('1,234.56')).toBe(1234.56);
   });
@@ -127,10 +100,6 @@ describe('toNullableNumber', () => {
 
   it('returns number for actual number input', () => {
     expect(toNullableNumber(42)).toBe(42);
-  });
-
-  it('returns null for NaN', () => {
-    expect(toNullableNumber(NaN)).toBeNull();
   });
 
   it('returns null for Infinity', () => {

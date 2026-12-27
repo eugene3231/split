@@ -117,7 +117,6 @@ export function resetAllStores() {
   useReceiptStore.getState().resetSplit();
   useCurrencyStore.setState({
     exchangeRates: { SGD: 1 },
-    exchangeRatesLastFetched: null,
   });
   useScanStore.setState({ scanStateByReceipt: {} });
   useGeminiStore.setState({

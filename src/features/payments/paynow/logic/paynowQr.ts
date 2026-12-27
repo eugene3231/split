@@ -1,13 +1,13 @@
+import QRCode from 'qrcode';
 import type { Person } from '@shared/types';
 import { formatMoneyAmount } from '@shared/logic/core/money';
 import { loadImage } from '@shared/utils/loadImage';
-import { renderQrCanvas } from '@features/payments/qr/logic/renderQrCanvas';
 import { buildPaynowString, normalizeMobile } from './paynow';
 
 function overlayLogo(canvas: HTMLCanvasElement, logo: HTMLImageElement, canvasSize: number) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  // Logo height = 22% of canvas, width maintains the PayNow wordmark's 40:26 aspect ratio.
+  // Width keeps the PayNow logo's 40:26 aspect ratio.
   // All sizes are in canvas pixels, so they scale correctly with canvasSize.
   const logoH = canvasSize * 0.25;
   const logoW = logoH * (40 / 26);
@@ -108,12 +108,12 @@ export async function generatePaynowQrDataUrls(
         // Render at device pixel density so the data URL is sharp on retina screens.
         const scale = Math.ceil(window.devicePixelRatio ?? 2);
         const internalSize = qrSize * scale;
-        const canvas = await renderQrCanvas(paynowStr, {
-          canvas: document.createElement('canvas'),
+        const canvas = document.createElement('canvas');
+        await QRCode.toCanvas(canvas, paynowStr, {
           errorCorrectionLevel: 'Q',
-          size: internalSize,
+          width: internalSize,
           margin: 1,
-          darkColor: '#7E197E',
+          color: { dark: '#7E197E' },
         });
         if (logo) overlayLogo(canvas, logo, internalSize);
         const final = appendCaption(canvas, normalised, amountCents, scale);

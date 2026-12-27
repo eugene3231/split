@@ -1,4 +1,4 @@
-import { CURRENCY_CODES, currencyInfo, type CurrencyCode } from '@shared/constants';
+import { currencyInfo, type CurrencyCode } from '@shared/constants';
 import { CHARGE_KINDS } from '@shared/types';
 import type { Amounts, ChargeKind, SplitLine, SplitResult } from '@shared/types';
 import { allocate, allocateCents } from '@features/split-workspace/logic/split/allocation';
@@ -7,11 +7,6 @@ import {
   mapCharges,
   signedCharge,
 } from '@features/split-workspace/logic/split/amounts';
-
-/** A rate for every currency, used until live rates have loaded. */
-export const FALLBACK_RATES: Record<string, number> = Object.fromEntries(
-  CURRENCY_CODES.map((code) => [code, currencyInfo(code).fallbackRate]),
-);
 
 /**
  * What one unit of `currency` is worth in the base currency. A rate the user typed for the
@@ -22,22 +17,20 @@ export function getEffectiveRate(
   rates: Record<string, number>,
   override: number | null,
 ): number {
-  if (override !== null && override > 0) return override;
-  return rates[currency] ?? currencyInfo(currency).fallbackRate;
+  return override ?? rates[currency] ?? currencyInfo(currency).fallbackRate;
 }
 
 /**
  * Converts an integer cent amount from one currency to another. `rates` maps a currency code
  * to its value in the base currency, and `override` replaces the rate of `fromCurrency`.
  */
-export function convertCents(
+function convertCents(
   amountCents: number,
   fromCurrency: CurrencyCode,
   toCurrency: CurrencyCode,
   rates: Record<string, number>,
-  override: number | null = null,
+  override: number | null,
 ): number {
-  if (fromCurrency === toCurrency) return amountCents;
   const toBase = getEffectiveRate(fromCurrency, rates, override);
   const fromBase = getEffectiveRate(toCurrency, rates, null);
   return Math.round((amountCents * toBase) / fromBase);

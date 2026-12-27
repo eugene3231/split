@@ -55,13 +55,16 @@ describe('generatePaynowQrDataUrls', () => {
     expect(result.p2).toBe('data:image/png;base64,mockqr');
   });
 
-  it('returns data URLs for people with positive amounts', async () => {
-    const result = await generatePaynowQrDataUrls(
-      makePeople(['Alice']),
-      { p1: 1000 },
-      '+6591234567',
+  it('puts the full number in the code when the payer typed only eight digits', async () => {
+    const { default: QRCode } = await import('qrcode');
+
+    await generatePaynowQrDataUrls(makePeople(['Alice']), { p1: 1000 }, '91234567');
+
+    expect(QRCode.toCanvas).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.stringContaining('+6591234567'),
+      expect.anything(),
     );
-    expect(result.p1).toBe('data:image/png;base64,mockqr');
   });
 
   it('still returns a QR data URL when the logo image fails to load', async () => {

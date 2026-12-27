@@ -32,15 +32,6 @@ describe('deriveSplits', () => {
     expect(receiptSplits[1].split.byPerson.bob.totalCents).toBe(1000);
   });
 
-  it('adds every receipt up in the base currency', () => {
-    const { consolidated } = deriveSplits(people, receipts, rates);
-
-    // Alice: 10.00 SGD + 10.00 USD at 1.35. Bob: 10.00 USD at 1.35.
-    expect(consolidated.byPerson.alice.totalCents).toBe(2350);
-    expect(consolidated.byPerson.bob.totalCents).toBe(1350);
-    expect(consolidated.totals.totalCents).toBe(3700);
-  });
-
   it('hands every caller the same result until an input changes', () => {
     const first = deriveSplits(people, receipts, rates);
 

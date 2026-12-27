@@ -9,18 +9,9 @@ export function redistributeOnChange(
   personId: string,
   rawNewValue: number,
   total: number,
-  selectedIds: string[],
 ): Record<string, number> {
-  const others = selectedIds.filter((id) => id !== personId);
-  const selfCurrent = prev[personId] ?? 0;
+  const others = Object.keys(prev).filter((id) => id !== personId);
   const newSelf = Math.max(0, Math.min(total, rawNewValue));
-  const actualDelta = newSelf - selfCurrent;
-  if (actualDelta === 0) return prev;
 
-  const currentOthersSum = others.reduce((sum, id) => sum + (prev[id] ?? 0), 0);
-  const remainingForOthers = Math.max(0, currentOthersSum - actualDelta);
-  const othersWeights = Object.fromEntries(others.map((id) => [id, prev[id] ?? 0]));
-  const allocated = allocateCents(remainingForOthers, others, othersWeights);
-
-  return { ...prev, [personId]: newSelf, ...allocated };
+  return { ...prev, [personId]: newSelf, ...allocateCents(total - newSelf, others, prev) };
 }

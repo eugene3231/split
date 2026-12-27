@@ -5,7 +5,6 @@ import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { useCurrencyStore } from '@features/split-workspace/stores/currencyStore';
 import { formatExchangeRate } from '@shared/logic/core/money';
 import {
-  computeReverseRate,
   flipRateDirection,
   parseRateInput,
   resolveReadableRateDirection,
@@ -25,28 +24,22 @@ export function ExchangeRateDisplay({ receiptId, currency, exchangeRateOverride 
   const [editingField, setEditingField] = useState<RateDirection | null>(null);
   const [inputValue, setInputValue] = useState('');
 
-  const autoRate = getEffectiveRate(currency, exchangeRates, null);
-  const effectiveRate = exchangeRateOverride ?? autoRate;
+  const effectiveRate = getEffectiveRate(currency, exchangeRates, exchangeRateOverride);
   const isOverridden = exchangeRateOverride !== null;
-  const reverseRate = computeReverseRate(effectiveRate);
   const readableDirection = resolveReadableRateDirection(effectiveRate);
   const direction = isFlipped ? flipRateDirection(readableDirection) : readableDirection;
   const [fromCurrency, toCurrency, shownRate] =
     direction === 'forward'
       ? [currency, BASE_CURRENCY, effectiveRate]
-      : [BASE_CURRENCY, currency, reverseRate];
+      : [BASE_CURRENCY, currency, 1 / effectiveRate];
 
-  const startEditing = (field: RateDirection) => {
-    setInputValue(
-      field === 'forward'
-        ? effectiveRate.toFixed(6).replace(/\.?0+$/, '')
-        : reverseRate.toFixed(6).replace(/\.?0+$/, ''),
-    );
-    setEditingField(field);
+  const startEditing = () => {
+    setInputValue(shownRate.toFixed(6).replace(/\.?0+$/, ''));
+    setEditingField(direction);
   };
 
   const commitEdit = () => {
-    const forwardRate = parseRateInput(inputValue, editingField);
+    const forwardRate = parseRateInput(inputValue, direction);
     if (forwardRate !== null) {
       patchReceipt(receiptId, { exchangeRateOverride: forwardRate });
     }
@@ -91,7 +84,7 @@ export function ExchangeRateDisplay({ receiptId, currency, exchangeRateOverride 
             autoFocus
           />
         ) : (
-          <button type="button" onClick={() => startEditing(direction)} className={buttonClass}>
+          <button type="button" onClick={startEditing} className={buttonClass}>
             {formatExchangeRate(shownRate)} {toCurrency}
           </button>
         )}

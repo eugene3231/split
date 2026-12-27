@@ -4,25 +4,20 @@ import {
   saveExchangeRates,
 } from '@features/split-workspace/logic/exchangeRateStorage';
 import { fetchExchangeRates } from '@features/split-workspace/api/exchangeRateApi';
-import { FALLBACK_RATES } from '@features/split-workspace/logic/exchangeRates';
 
 type CurrencyStore = {
   exchangeRates: Record<string, number>;
-  exchangeRatesLastFetched: number | null;
   fetchAndSetExchangeRates: () => Promise<void>;
 };
 
-const initialRates = loadExchangeRates() ?? FALLBACK_RATES;
-
 export const useCurrencyStore = create<CurrencyStore>((set) => ({
-  exchangeRates: initialRates,
-  exchangeRatesLastFetched: null,
+  exchangeRates: loadExchangeRates() ?? {},
 
   fetchAndSetExchangeRates: async () => {
     const fetched = await fetchExchangeRates();
     if (fetched) {
       saveExchangeRates(fetched);
-      set({ exchangeRates: fetched, exchangeRatesLastFetched: Date.now() });
+      set({ exchangeRates: fetched });
     }
   },
 }));

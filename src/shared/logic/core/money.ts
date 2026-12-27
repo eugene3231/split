@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, currencyInfo, type CurrencyCode } from '@shared/constants';
+import { currencyInfo, type CurrencyCode } from '@shared/constants';
 
 export function toNullableNumber(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) {
@@ -76,10 +76,7 @@ export function formatPercentInput(input: string): string {
   );
 }
 
-export function formatCurrencyFromCents(
-  cents: number,
-  currency: CurrencyCode = BASE_CURRENCY,
-): string {
+export function formatCurrencyFromCents(cents: number, currency: CurrencyCode): string {
   return `${getCurrencySymbol(currency)}${formatMoneyAmount(cents, currency)}`;
 }
 
