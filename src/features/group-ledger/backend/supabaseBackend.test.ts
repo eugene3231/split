@@ -295,7 +295,7 @@ describe('supabase backend replies', () => {
 describe('supabase backend pokes', () => {
   const groupId = 'g-1' as GroupId;
 
-  it('listens for new ops of the group and pokes with the seq of each, and with none on every (re)connect', async () => {
+  it('asks for only the seq of new ops, and pokes with it whether the seq or the whole row arrives, and with none on every (re)connect', async () => {
     const { channel, client, backend } = fakeClient();
     const onPoke = vi.fn();
 
@@ -309,15 +309,22 @@ describe('supabase backend pokes', () => {
     const onStatus = channel.subscribe.mock.calls[0][0];
     onStatus('SUBSCRIBED');
     onStatus('CHANNEL_ERROR');
-    onInsert[2]({ new: { id: 'op-7', seq: 7 }, errors: null });
+    onInsert[2]({ new: { seq: 7 }, errors: null });
+    onInsert[2]({ new: { id: 'op-8', seq: 8, change: {} }, errors: null });
     onInsert[2]({ new: {}, errors: ['Error 401: Unauthorized'] });
 
     expect(client.channel).toHaveBeenCalledWith('ops:g-1');
     expect(onInsert.slice(0, 2)).toEqual([
       'postgres_changes',
-      { event: 'INSERT', schema: 'public', table: 'ops', filter: 'group_id=eq.g-1' },
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'ops',
+        filter: 'group_id=eq.g-1',
+        select: ['seq'],
+      },
     ]);
-    expect(onPoke.mock.calls).toEqual([[null], [7], [null]]);
+    expect(onPoke.mock.calls).toEqual([[null], [7], [8], [null]]);
   });
 
   it('never joins a channel it was told to drop before the phone had signed in', async () => {
