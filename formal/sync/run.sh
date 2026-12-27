@@ -20,8 +20,8 @@ if [[ ! -f "$jar" ]]; then
   exit 2
 fi
 
-# The three models the code must pass, and how long each takes on a 10-core laptop.
-models=(TwoTabs TwoPhones Liveness) # about 2 min, 30 s, 90 s
+# The three models the code must pass. README.md says how many states each has and how long it took.
+models=(TwoTabs TwoPhones Liveness)
 
 # variant:model:property. Each variant breaks the code the way its name says (see README.md),
 # and checking only `property` on `model` must find the break.
@@ -33,6 +33,7 @@ variants=(
   "snapshot-shrink-check:TwoTabs:QuietMeansConverged"
   "no-retry-timer:Liveness:Delivered"
   "ignore-pokes:Liveness:Converges"
+  "forget-mid-run-poke:TwoTabs:QuietMeansConverged"
 )
 temporal=" Delivered Converges "
 

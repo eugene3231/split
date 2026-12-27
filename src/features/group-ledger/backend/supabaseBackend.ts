@@ -87,6 +87,9 @@ const opRowsSchema = z.array(
   z.preprocess((row) => (isRecord(row) ? { ...row, userId: row.user_id } : row), confirmedOpSchema),
 );
 
+/** The part of an inserted row a poke needs. An error payload has none of it. */
+const pokedRowSchema = z.object({ seq: z.number() });
+
 /**
  * An op as `append_ops` and `create_group` take it. The change goes as text, so the server counts
  * the bytes this phone counted rather than those of its own jsonb rendering, which spaces things apart.
@@ -274,7 +277,10 @@ export function createSupabaseBackend(client: SupabaseClient): LedgerBackend {
         .on(
           'postgres_changes',
           { event: 'INSERT', schema: 'public', table: 'ops', filter: `group_id=eq.${groupId}` },
-          () => onPoke(),
+          (insert) => {
+            const row = pokedRowSchema.safeParse(insert.new);
+            onPoke(row.success ? row.data.seq : null);
+          },
         );
       let stopped = false;
       // Joined only once signed in, so the channel carries this user's token. Every (re)join
@@ -282,7 +288,7 @@ export function createSupabaseBackend(client: SupabaseClient): LedgerBackend {
       void session().then(() => {
         if (stopped) return;
         channel.subscribe((status) => {
-          if (status === 'SUBSCRIBED') onPoke();
+          if (status === 'SUBSCRIBED') onPoke(null);
         });
       });
       return () => {

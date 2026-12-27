@@ -18,18 +18,18 @@ A TLA+ model of how group changes travel between phones: each tab's sync engine,
 
 ## Models and bounds
 
-| Model       | What it holds                                                                                                         | Faults                                            | Distinct states | Time   |
-| ----------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | --------------- | ------ |
-| `TwoTabs`   | Ana's phone with two tabs of the group open; ops `created`, `a1`; a friend outside the model writes `f1` at any time. | none                                              | 3.8 M           | ~1.5 m |
-| `TwoPhones` | Ana and Ben, one tab each; Ben's `bTooBig` is rejected; Ben may open the link before the group exists.                | 2 lost requests/replies or failed pushes, 1 crash | 2.2 M           | ~25 s  |
-| `Liveness`  | Ana (`created`, `a1`) and Ben (`b1`), one tab each, weak fairness for every engine.                                   | 1 fault, 1 crash                                  | 0.27 M          | ~1.3 m |
+| Model       | What it holds                                                                                                         | Faults                                                                 | Distinct states | Time |
+| ----------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------- | ---- |
+| `TwoTabs`   | Ana's phone with two tabs of the group open; ops `created`, `a1`; a friend outside the model writes `f1` at any time. | none                                                                   | 6.4 M           | 60 m |
+| `TwoPhones` | Ana and Ben, one tab each; Ben's `bTooBig` is rejected; Ben may open the link before the group exists.                | 2 lost requests/replies, failed pushes or pokes with no `seq`, 1 crash | 8.2 M           | 41 m |
+| `Liveness`  | Ana (`created`, `a1`) and Ben (`b1`), one tab each, weak fairness for every engine.                                   | 1 fault, 1 crash                                                       | 0.91 M          | 74 m |
 
-`PUSH_BATCH_SIZE` is 2 and `PULL_PAGE_SIZE` is 1 in every model, so multi-batch pushes and multi-page pulls happen. Times are on a 10-core laptop.
+`PUSH_BATCH_SIZE` is 2 and `PULL_PAGE_SIZE` is 1 in every model, so multi-batch pushes and multi-page pulls happen. Times are from one or two workers on a busy 6-core server. The smaller models before pokes carried a `seq` took under 2 minutes each on a 10-core laptop. The two tabs in `TwoTabs` are interchangeable, so it counts each mirrored pair of states once.
 
 ## Assumptions
 
 - Each tab's synchronous JavaScript between two awaits is one step. Two tabs are two processes, so `deviceLog.confirm`'s read of the stored log and its write are two steps: another tab may write in between.
-- Every insert pokes every open tab of every member phone, the sender's included. Supabase pokes again on every resubscribe, so a dropped socket delays a poke rather than losing it.
+- Every insert pokes every open tab of every member phone, the sender's included, with the op's `seq`. Pokes arrive in any order. Supabase pokes again on every resubscribe, so a dropped socket delays a poke rather than losing it. That poke, and one from an error payload, has no `seq`; the model counts each as a fault.
 - A storage write reaches every other open tab of the phone as a `storage` event, in order.
 - A locked-out tab (invite opens nothing) is eventually shown again or comes back online.
 - One user per phone, never switching account; so the `reentering` step never runs.
@@ -44,10 +44,11 @@ A TLA+ model of how group changes travel between phones: each tab's sync engine,
 | `create-then-insert`    | `create_group` makes the group and its first op in two transactions.                      | `ServerOrder`         | 8 states            |
 | `no-gap-cut`            | `deviceLog.confirm` keeps ops past a gap.                                                 | `ConfirmedIsPrefix`   | 23 states           |
 | `drop-on-lost-reply`    | The engine drops a batch whose push reply was lost.                                       | `NothingDropped`      | 7 states            |
-| `snapshot-shrink-check` | The engine before e215b90: a tab pulls again only if its last reload showed a longer log. | `QuietMeansConverged` | 39 states           |
-| `no-retry-timer`        | A failed run arms no retry timer.                                                         | `Delivered`           | 10 states (a cycle) |
-| `ignore-pokes`          | The engine ignores realtime pokes.                                                        | `Converges`           | 36 states (a cycle) |
+| `snapshot-shrink-check` | The engine before e215b90: a tab pulls again only if its last reload showed a longer log. | `QuietMeansConverged` | 40 states           |
+| `no-retry-timer`        | A failed run arms no retry timer.                                                         | `Delivered`           | 12 states (a cycle) |
+| `ignore-pokes`          | The engine ignores realtime pokes.                                                        | `Converges`           | 24 states (a cycle) |
+| `forget-mid-run-poke`   | A poke that lands during a run is not remembered.                                         | `QuietMeansConverged` | 21 states           |
 
 ## Not covered
 
-Op contents and the fold, sessions and account switches (`reentering`), the unreadable-op reread, ops kept only in memory when storage is full, `forgetGroup`, retry wait lengths, more than two tabs or two phones, more than three ops per model.
+Op contents and the fold, sessions and account switches (`reentering`), the unreadable-op reread, a phone too full to store the confirmed log or its own ops (`syncMachine.test.ts` checks that a poke does not make it run for ever), `forgetGroup`, retry wait lengths, more than two tabs or two phones, more than three ops per model.

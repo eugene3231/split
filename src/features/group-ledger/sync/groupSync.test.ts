@@ -610,6 +610,66 @@ describe('group sync', () => {
     );
   });
 
+  it('pushes and pulls once for its own change, and pulls once on a phone watching five land', async () => {
+    const server = createMemoryServer();
+    const group = await foundedGroup(server);
+    const calls: string[] = [];
+    const counted = (name: string) =>
+      phone(server, name, (backend) => ({
+        ...backend,
+        push: (...args) => {
+          calls.push(`${name} push`);
+          return backend.push(...args);
+        },
+        pull: (...args) => {
+          calls.push(`${name} pull`);
+          return backend.pull(...args);
+        },
+      })).open(group, false);
+    const ana = counted('ana');
+    const ben = counted('ben');
+    await Promise.all([ana.syncNow(), ben.syncNow()]);
+    const callsFor = async (names: string[], head: number) => {
+      calls.length = 0;
+      for (const name of names) ana.submit(rename(name));
+      await vi.waitFor(() => {
+        for (const { log, sync } of [ana.getSnapshot(), ben.getSnapshot()]) {
+          expect([log.confirmed.length, sync.state]).toEqual([head, 'idle']);
+        }
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return [...calls].sort();
+    };
+
+    const forOne = await callsFor(['one'], 2);
+    const forFive = await callsFor(['a', 'b', 'c', 'd', 'e'], 7);
+
+    expect(forOne).toEqual(['ana pull', 'ana push', 'ben pull']);
+    expect(forFive.filter((call) => call.startsWith('ben'))).toEqual(['ben pull']);
+  });
+
+  it('pulls a change that lands after its pull was answered but before the run ends', async () => {
+    const server = createMemoryServer();
+    const group = await foundedGroup(server);
+    const ben = phone(server, 'ben').backend;
+    await ben.joinGroup(group.inviteCode);
+    let landLate = true;
+    const ana = phone(server, 'ana', (backend) => ({
+      ...backend,
+      async pull(groupId, afterSeq) {
+        const reply = await backend.pull(groupId, afterSeq);
+        if (landLate) await ben.push(groupId, [pendingOp(rename('late'))]);
+        landLate = false;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return reply;
+      },
+    })).open(group, false);
+
+    await ana.syncNow();
+
+    expect(names(ana.getSnapshot().log.confirmed)).toEqual(['group.created', 'late']);
+  });
+
   it('syncs when the phone comes back online and when the tab is shown again', async () => {
     const server = createMemoryServer();
     const anaPhone = phone(server, 'ana');

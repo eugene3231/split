@@ -202,10 +202,13 @@ function normaliseEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+type OnPoke = (seq: number) => void;
+
 export interface ServerStore {
   transact<T>(rule: (state: ServerState) => Step<T>): Promise<Result<T>>;
-  announce(groupId: string): void;
-  subscribe(groupId: string, onPoke: () => void): () => void;
+  /** Pokes the group's subscribers once for each new op, as Postgres does. */
+  announce(groupId: string, seqs: number[]): void;
+  subscribe(groupId: string, onPoke: OnPoke): () => void;
 }
 
 export interface FakeServer {
@@ -230,7 +233,7 @@ export interface FakeServer {
   myGroups(caller: string): Promise<Result<Array<{ groupId: string; inviteCode: string }>>>;
   emailOwner(email: string): Promise<Result<string | null>>;
   claimEmail(email: string, userId: string): Promise<Result<string>>;
-  subscribe(groupId: string, onPoke: () => void): () => void;
+  subscribe(groupId: string, onPoke: OnPoke): () => void;
 }
 
 function createFakeServer(store: ServerStore): FakeServer {
@@ -240,13 +243,15 @@ function createFakeServer(store: ServerStore): FakeServer {
     joinGroup: (caller, inviteCode) =>
       store.transact((state) => joinGroup(state, caller, inviteCode)),
     async appendOps(caller, groupId, ops) {
-      let inserted = false;
+      let inserted: number[] = [];
       const reply = await store.transact((state) => {
         const step = appendOps(state, caller, groupId, ops);
-        inserted = step.state.groups[groupId]?.head !== state.groups[groupId]?.head;
+        const headBefore = state.groups[groupId]?.head ?? 0;
+        const seqs = step.state.groups[groupId]?.ops.map((op) => op.seq) ?? [];
+        inserted = seqs.filter((seq) => seq > headBefore);
         return step;
       });
-      if (inserted) store.announce(groupId);
+      if (inserted.length > 0) store.announce(groupId, inserted);
       return reply;
     },
     opsAfter: (caller, groupId, afterSeq, limit) =>
@@ -258,13 +263,18 @@ function createFakeServer(store: ServerStore): FakeServer {
   };
 }
 
+const announcementSchema = z.object({ groupId: z.string(), seqs: z.array(z.number()) });
+type Announcement = z.infer<typeof announcementSchema>;
+
 function createListeners() {
-  const listeners = new Map<string, Set<() => void>>();
+  const listeners = new Map<string, Set<OnPoke>>();
   return {
-    notify(groupId: string) {
-      for (const onPoke of listeners.get(groupId) ?? []) onPoke();
+    notify({ groupId, seqs }: Announcement) {
+      for (const seq of seqs) {
+        for (const onPoke of listeners.get(groupId) ?? []) onPoke(seq);
+      }
     },
-    subscribe(groupId: string, onPoke: () => void) {
+    subscribe(groupId: string, onPoke: OnPoke) {
       const group = listeners.get(groupId) ?? new Set();
       listeners.set(groupId, group);
       group.add(onPoke);
@@ -285,7 +295,7 @@ export function createMemoryServer(): FakeServer {
       state = step.state;
       return step.reply;
     },
-    announce: (groupId) => queueMicrotask(() => listeners.notify(groupId)),
+    announce: (groupId, seqs) => queueMicrotask(() => listeners.notify({ groupId, seqs })),
     subscribe: listeners.subscribe,
   });
 }
@@ -299,7 +309,8 @@ export function createLocalStorageServer(): FakeServer {
   const channel =
     typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL_NAME);
   channel?.addEventListener('message', (event: MessageEvent<unknown>) => {
-    if (typeof event.data === 'string') listeners.notify(event.data);
+    const announced = announcementSchema.safeParse(event.data);
+    if (announced.success) listeners.notify(announced.data);
   });
 
   let queue: Promise<unknown> = Promise.resolve();
@@ -330,10 +341,10 @@ export function createLocalStorageServer(): FakeServer {
           };
         }
       }),
-    announce(groupId) {
+    announce(groupId, seqs) {
       // A channel does not deliver to the tab that posted.
-      queueMicrotask(() => listeners.notify(groupId));
-      channel?.postMessage(groupId);
+      queueMicrotask(() => listeners.notify({ groupId, seqs }));
+      channel?.postMessage({ groupId, seqs });
     },
     subscribe: listeners.subscribe,
   });

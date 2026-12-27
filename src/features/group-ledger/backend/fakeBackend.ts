@@ -156,8 +156,8 @@ export function createFakeBackend({
       }),
 
     subscribe: (groupId, onPoke) =>
-      server.subscribe(groupId, () => {
-        if (isOnline()) onPoke();
+      server.subscribe(groupId, (seq) => {
+        if (isOnline()) onPoke(seq);
       }),
   };
 }

@@ -28,30 +28,31 @@ Move the commit forward only after you have read each change, updated the model 
 
 Each model action is one step in the code that runs without an `await` in it, or one server transaction.
 
-| Code                                                                     | Model                                                          |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| `syncMachine.ts` `ask`                                                   | `Ask`                                                          |
-| `syncMachine.ts` `settle`                                                | `Settle` (retry wait lengths and `rejected` abstracted)        |
-| `syncMachine.ts` `startPush`, `startPull`, `pushFailed`                  | `StartPush`, `StartPull`, the `failed` branch of `PushReplied` |
-| `syncMachine.ts` `stepRun` `session-replied`                             | `SessionReplied`                                               |
-| `syncMachine.ts` `stepRun` `entered` (step `entering`)                   | `EnterReplied`                                                 |
-| `syncMachine.ts` `stepRun` `pushed`                                      | `PushReplied`                                                  |
-| `syncMachine.ts` `stepRun` `pulled`                                      | `PullReplied`                                                  |
-| `syncMachine.ts` `stepRun` `confirmed`, `heldHead`                       | the end of `ConfirmWrite`                                      |
-| `syncMachine.ts` `stepSync` `other-tab-wrote`                            | `StorageEvent`                                                 |
-| `syncMachine.ts` `stepSync` `poked`, `retry-due`, `visibility`, `online` | `Poked`, `RetryDue`, `UserReturns` (locked-out tabs only)      |
-| `groupSync.ts` `submit`                                                  | `Submit`                                                       |
-| `groupSync.ts` `enter` (publish or join)                                 | the `publish` flag in `SessionReplied`                         |
-| `groupSync.ts` `onStorage`, `reload`                                     | `StorageEvent`, `Reloaded`, `Hear`                             |
-| `groupSync.ts` `dispose`, `groupSyncFor`                                 | `Crash`, `Reopen`                                              |
-| `deviceLog.ts` `confirm`, `withoutGaps`                                  | `PullReplied` (the read), `ConfirmWrite` (the write), `Merge`  |
-| `deviceLog.ts` `outbox`, `appendPending`, `drop`, `setMemberAs`          | `Ordered`, `Submit`, `PushReplied`, `EnterReplied`             |
-| `fakeServer.ts` `createGroup`, SQL `create_group`                        | `ServerEnter` with `publish`                                   |
-| `fakeServer.ts` `joinGroup`, SQL `join_group`                            | `ServerEnter` without `publish`                                |
-| `fakeServer.ts` `appendOps`, SQL `append_ops`, `insert_op`               | `ServerPush`, `Append_`                                        |
-| `fakeServer.ts` `opsAfter`, `fakeBackend.ts` `pull`                      | `ServerPull`                                                   |
-| `fakeServer.ts` `announce`, `supabaseBackend.ts` `subscribe`             | `Poke`                                                         |
-| `port.ts` `LedgerBackend` failures                                       | `Lose` (offline), `FailPush` (`failed`)                        |
+| Code                                                                     | Model                                                                        |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `syncMachine.ts` `ask`                                                   | `Ask`                                                                        |
+| `syncMachine.ts` `settle`                                                | `Settle` (retry wait lengths and `rejected` abstracted)                      |
+| `syncMachine.ts` `poke`, `pokedSeq`                                      | `PokeAt`, called by `Poked` and `Settle`                                     |
+| `syncMachine.ts` `startPush`, `startPull`, `pushFailed`                  | `StartPush`, `StartPull`, the `failed` branch of `PushReplied`               |
+| `syncMachine.ts` `stepRun` `session-replied`                             | `SessionReplied`                                                             |
+| `syncMachine.ts` `stepRun` `entered` (step `entering`)                   | `EnterReplied`                                                               |
+| `syncMachine.ts` `stepRun` `pushed`                                      | `PushReplied`                                                                |
+| `syncMachine.ts` `stepRun` `pulled`                                      | `PullReplied`                                                                |
+| `syncMachine.ts` `stepRun` `confirmed`, `heldHead`                       | the end of `ConfirmWrite`                                                    |
+| `syncMachine.ts` `stepSync` `other-tab-wrote`                            | `StorageEvent`                                                               |
+| `syncMachine.ts` `stepSync` `poked`, `retry-due`, `visibility`, `online` | `Poked`, `PokedWithoutSeq`, `RetryDue`, `UserReturns` (locked-out tabs only) |
+| `groupSync.ts` `submit`                                                  | `Submit`                                                                     |
+| `groupSync.ts` `enter` (publish or join)                                 | the `publish` flag in `SessionReplied`                                       |
+| `groupSync.ts` `onStorage`, `reload`                                     | `StorageEvent`, `Reloaded`, `Hear`                                           |
+| `groupSync.ts` `dispose`, `groupSyncFor`                                 | `Crash`, `Reopen`                                                            |
+| `deviceLog.ts` `confirm`, `withoutGaps`                                  | `PullReplied` (the read), `ConfirmWrite` (the write), `Merge`                |
+| `deviceLog.ts` `outbox`, `appendPending`, `drop`, `setMemberAs`          | `Ordered`, `Submit`, `PushReplied`, `EnterReplied`                           |
+| `fakeServer.ts` `createGroup`, SQL `create_group`                        | `ServerEnter` with `publish`                                                 |
+| `fakeServer.ts` `joinGroup`, SQL `join_group`                            | `ServerEnter` without `publish`                                              |
+| `fakeServer.ts` `appendOps`, SQL `append_ops`, `insert_op`               | `ServerPush`, `Append_`                                                      |
+| `fakeServer.ts` `opsAfter`, `fakeBackend.ts` `pull`                      | `ServerPull`                                                                 |
+| `fakeServer.ts` `announce`, `supabaseBackend.ts` `subscribe`             | `Poke`                                                                       |
+| `port.ts` `LedgerBackend` failures                                       | `Lose` (offline), `FailPush` (`failed`)                                      |
 
 Not covered: `reentering` (an account switch mid-push), `rereadUnreadable`, ops held only in memory (`unstored`), `forgetGroup` and the `forgotten` flag, `syncNow`'s promise, `outboxStuck` and `lastSyncedAt`.
 
@@ -62,8 +63,8 @@ Not covered: `reentering` (an account switch mid-push), `rereadUnreadable`, ops 
 3. Run it:
 
    ```bash
-   pnpm formal:sync                    # the three models, about 3 minutes; exit 0 when every property holds
-   formal/sync/run.sh --variants       # each broken variant must print `caught`, about 1 minute
+   pnpm formal:sync                    # the three models, up to 3 hours on a busy machine; exit 0 when every property holds
+   formal/sync/run.sh --variants       # each broken variant must print `caught`
    ```
 
    It needs `java` and `tla2tools.jar` 1.7.4. With mise: `mise use -g java@temurin-25 http:tla2tools@1.7.4`. Otherwise set `JAVA` and `TLA2TOOLS_JAR`.
@@ -80,4 +81,4 @@ Not covered: `reentering` (an account switch mid-push), `rereadUnreadable`, ops 
 ## Known results
 
 - Commit e215b90 fixed a bug this model found (variant `snapshot-shrink-check` is the code before it). Two tabs confirm at once; tab 2 writes back a stale, shorter log; tab 1's next `confirm` merges its page onto that shorter log, `withoutGaps` cuts it, and tab 1 reloads the cut log. When tab 2's `storage` event arrives, tab 1's last reload already shows the shorter log, so it sees no shrink and never pulls. Ana's own `a1` was then neither pending nor confirmed on her phone until the next poke, visibility change, or submit.
-- The fix has two halves: a page whose write landed shorter than where the page starts pulls again at once, and a `storage` event that leaves the log shorter than the longest this tab has seen (`heldHead`) pulls again. With reliable pokes each half alone passes the model; the code keeps both.
+- The fix has two halves: a page whose write landed shorter than where the page starts pulls again at once, and a `storage` event that leaves the log shorter than the longest this tab has seen (`heldHead`) pulls again. With reliable pokes each half alone passed the model, checked before a poke carried its `seq`; the code keeps both.
