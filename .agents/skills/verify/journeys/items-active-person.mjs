@@ -9,9 +9,12 @@ export default async function itemsActivePerson({ page, step, assert, evidenceDi
   });
   const hasSidePanel = viewport.width >= 1280;
 
-  await step('scroll Dinner for 12 as Alice', async () => {
+  await step('load Dinner for 12 over Lunch for 3 and scroll as Alice', async () => {
+    await page.getByTestId('workspace-menu-btn').click();
+    await page.getByTestId('workspace-preset-lunch-for-three').click();
     await page.getByTestId('workspace-menu-btn').click();
     await page.getByTestId('workspace-preset-dinner-for-twelve').click();
+    await page.getByRole('button', { name: 'Replace split' }).click();
     await section('Dinner').waitFor();
     await page.getByTestId('claim-all-assigned').waitFor({ state: 'detached' });
     await scroll();

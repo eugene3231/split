@@ -52,7 +52,7 @@ It always runs `--offline`, prints one line per journey and the full log of any 
 Shipped journeys, all proven:
 
 - `manual-split` adds two people, types two receipt items, assigns them By person, and checks the summary totals and the saved draft.
-- `items-active-person` scrolls the Items step of Dinner for 12, changes person, and checks that the active person stays on screen.
+- `items-active-person` replaces Lunch for 3 with Dinner for 12, scrolls the Items step, changes person, and checks that the active person stays on screen.
 - `items-long-names` checks at seven widths that long person and receipt names fit the Items header and stay on screen while it scrolls.
 - `test-split-summary` loads `Lunch for 3` from the header menu, walks to the summary, checks each card's total, copies the text summary, saves the PNG, and reloads to prove persistence.
 - `foreign-totals` bills one receipt in MYR beside a blank SGD one, and checks that the Items rail, the bottom bar, the summary, the copied text and both PNGs stay in MYR.
