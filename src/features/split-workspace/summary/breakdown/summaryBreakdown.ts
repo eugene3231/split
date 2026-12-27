@@ -24,7 +24,7 @@ import type {
 
 const NO_ITEMS = 'No items assigned.';
 
-export interface ResolveSummaryBreakdownInput {
+interface ResolveSummaryBreakdownInput {
   people: Person[];
   view: SummaryView;
   qrDataUrls?: Record<string, string>;

@@ -88,6 +88,18 @@ describe('Persistence integration', () => {
     expect(restored.payerMobile).toBe('91234567');
   });
 
+  it('names a receipt saved without a name by its position', () => {
+    const draft = importDraftFromJson(
+      JSON.stringify({
+        version: 3,
+        people: [],
+        receipts: [makeReceipt({ name: 'Lunch' }), makeReceipt({ name: '  ' })],
+      }),
+    );
+
+    expect(draft?.receipts.map((receipt) => receipt.name)).toEqual(['Lunch', 'Receipt 2']);
+  });
+
   it('gives a receipt with no items one blank item after import', () => {
     const alice = makePerson('Alice');
     seedStore([alice], [makeReceipt({ id: 'empty', items: [] })]);

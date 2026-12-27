@@ -244,7 +244,7 @@ describe('SummaryStep', () => {
     seedStore(
       [alice],
       [
-        makeReceipt({ id: 'r1', name: '' }),
+        makeReceipt({ id: 'r1' }),
         makeReceipt({
           id: 'r2',
           name: 'KL',
@@ -424,6 +424,7 @@ describe('SummaryStep', () => {
     const onAddReceipt = vi.fn();
     render(<SummaryStep onAddReceipt={onAddReceipt} onResetSplit={vi.fn()} />);
 
+    expect(screen.queryByRole('tablist')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Add receipt' }));
 
     expect(onAddReceipt).toHaveBeenCalledOnce();

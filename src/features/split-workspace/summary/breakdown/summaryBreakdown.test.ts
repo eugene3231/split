@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChargeState, Person, SplitLine, SplitResult } from '@shared/types';
+import type { Person, SplitLine, SplitResult } from '@shared/types';
 import type {
   BreakdownRow,
   PersonBreakdown,
@@ -13,19 +13,13 @@ import {
   type ViewAmounts,
 } from '@features/split-workspace/summary/summaryView';
 import { deriveSplits } from '@features/split-workspace/logic/split/deriveSplits';
-import { makeItem, makeReceipt, makeSplit } from '../../../../tests/integration/testHelpers';
+import {
+  makeItem,
+  makeReceipt,
+  makeSplit,
+  percentCharge,
+} from '../../../../tests/integration/testHelpers';
 import { equalShares } from '@features/split-workspace/logic/assignment';
-
-function percentCharge(percentInput: string): ChargeState {
-  return {
-    enabled: true,
-    mode: 'percent',
-    amountInput: '',
-    percentInput,
-    detectedConfidence: null,
-    detectedSource: null,
-  };
-}
 
 const alice: Person = { id: 'alice', name: 'Alice' };
 const bob: Person = { id: 'bob', name: 'Bob' };
@@ -177,6 +171,7 @@ describe('resolveSummaryBreakdown', () => {
         },
       ],
       consolidated: split(),
+      totals: { currency: 'USD', split: split() },
       exchangeRates: { USD: 1.35 },
       activeTab: 'total',
       showBaseCurrency: false,

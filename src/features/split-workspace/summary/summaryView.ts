@@ -1,11 +1,11 @@
 import type { Receipt, ReceiptSplit, SplitResult } from '@shared/types';
 import { BASE_CURRENCY, type CurrencyCode } from '@shared/constants';
-import { consolidateSplits } from '@features/split-workspace/logic/split/split';
+import type { Splits } from '@features/split-workspace/logic/split/deriveSplits';
 import {
   convertSplitResult,
   getEffectiveRate,
 } from '@features/split-workspace/logic/exchangeRates';
-import { resolveTotalsCurrency, selectBilled } from '@features/split-workspace/logic/split/billed';
+import { selectBilled } from '@features/split-workspace/logic/split/billed';
 import { mapNonEmpty, type NonEmptyArray } from '@features/split-workspace/logic/nonEmpty';
 
 /** Amounts as the summary shows them, beside the same amounts in the base currency. */
@@ -24,7 +24,6 @@ export interface ViewAmounts {
 
 export interface ReceiptView extends ViewAmounts {
   receipt: Receipt;
-  /** The receipt's name, or "Receipt 2" for one that has none. */
   name: string;
 }
 
@@ -38,10 +37,7 @@ export interface SummaryView {
   billedCurrencies: CurrencyCode[];
 }
 
-export interface ResolveSummaryViewInput {
-  receiptSplits: NonEmptyArray<ReceiptSplit>;
-  /** Every receipt added up in the base currency. */
-  consolidated: SplitResult;
+export interface ResolveSummaryViewInput extends Splits {
   exchangeRates: Record<string, number>;
   /** A receipt id, or anything else (by convention `'total'`) for every receipt combined. */
   activeTab: string;
@@ -51,16 +47,17 @@ export interface ResolveSummaryViewInput {
 export function resolveSummaryView({
   receiptSplits,
   consolidated,
+  totals,
   exchangeRates,
   activeTab,
   showBaseCurrency,
 }: ResolveSummaryViewInput): SummaryView {
-  const resolve = (receiptSplit: ReceiptSplit, index: number) =>
-    resolveReceiptView(receiptSplit, index, exchangeRates, showBaseCurrency);
+  const resolve = (receiptSplit: ReceiptSplit) =>
+    resolveReceiptView(receiptSplit, exchangeRates, showBaseCurrency);
 
-  const activeIndex = receiptSplits.findIndex(({ receipt }) => receipt.id === activeTab);
-  if (activeIndex !== -1) {
-    const only = resolve(receiptSplits[activeIndex], activeIndex);
+  const active = receiptSplits.find(({ receipt }) => receipt.id === activeTab);
+  if (active) {
+    const only = resolve(active);
     return {
       scope: 'one',
       receipts: [only],
@@ -73,7 +70,6 @@ export function resolveSummaryView({
   // A blank receipt is listed like any other, but has no say in the currency.
   const billed = selectBilled(receiptSplits);
   const billedCurrencies = [...new Set(billed.map(({ receipt }) => receipt.currency))];
-  const currency = showBaseCurrency ? BASE_CURRENCY : resolveTotalsCurrency(billed);
   const billedRates = receipts
     .filter((_, index) => billed.includes(receiptSplits[index]))
     .map(({ rate }) => rate);
@@ -83,12 +79,9 @@ export function resolveSummaryView({
     scope: 'all',
     receipts,
     total: {
-      split:
-        currency === BASE_CURRENCY
-          ? consolidated
-          : consolidateSplits(billed, exchangeRates, currency),
+      split: showBaseCurrency ? consolidated : totals.split,
       baseSplit: consolidated,
-      currency,
+      currency: showBaseCurrency ? BASE_CURRENCY : totals.currency,
       rate: sharesOneRate ? billedRates[0] : null,
     },
     billedCurrencies,
@@ -102,7 +95,6 @@ export function soleReceipt(view: SummaryView): Receipt | null {
 
 function resolveReceiptView(
   { receipt, split }: ReceiptSplit,
-  index: number,
   exchangeRates: Record<string, number>,
   showBaseCurrency: boolean,
 ): ReceiptView {
@@ -115,7 +107,7 @@ function resolveReceiptView(
   );
   return {
     receipt,
-    name: receipt.name || `Receipt ${index + 1}`,
+    name: receipt.name,
     split: showBaseCurrency ? baseSplit : split,
     baseSplit,
     currency: showBaseCurrency ? BASE_CURRENCY : receipt.currency,

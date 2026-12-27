@@ -140,7 +140,7 @@ export function OverviewTable({ overview }: Props) {
           ))}
           <tfoot>
             <tr className="border-t-2 border-on-surface/70 font-bold text-on-surface tabular-nums">
-              <StickyCell as="th" scope="row" className="py-3">
+              <StickyCell className="py-3">
                 <span className="block">Owes</span>
                 <span className="block text-xs font-medium text-on-surface-variant">
                   of {formatCurrencyFromCents(overview.totalCents, overview.currency)}
@@ -162,24 +162,22 @@ export function OverviewTable({ overview }: Props) {
 }
 
 interface StickyCellProps {
-  as: 'th' | 'td';
-  scope?: 'row' | 'col';
   className?: string;
   children: ReactNode;
 }
 
-function StickyCell({ as: Cell, scope, className, children }: StickyCellProps) {
+function StickyCell({ className, children }: StickyCellProps) {
   return (
-    <Cell
-      scope={scope}
+    <th
+      scope="row"
       className={cn(
-        'sticky left-0 z-10 w-36 min-w-36 bg-surface-container-lowest px-4 text-left shadow-[inset_-1px_0_0_var(--color-surface-container-high)] sm:w-56 sm:min-w-56 sm:px-6 sm:shadow-none',
+        'sticky left-0 z-10 min-w-36 bg-surface-container-lowest px-4 text-left shadow-[inset_-1px_0_0_var(--color-surface-container-high)] sm:min-w-56 sm:px-6 sm:shadow-none',
         ITEM_COLUMN,
         className,
       )}
     >
       {children}
-    </Cell>
+    </th>
   );
 }
 
@@ -240,11 +238,7 @@ function SectionTitle({ className, children }: { className?: string; children: R
 function ItemRow({ row, people }: { row: OverviewItemRow; people: Person[] }) {
   return (
     <tr className="border-b border-surface-container-high">
-      <StickyCell
-        as="th"
-        scope="row"
-        className="border-l-2 border-transparent py-2.5 font-medium text-on-surface"
-      >
+      <StickyCell className="border-l-2 border-transparent py-2.5 font-medium text-on-surface">
         {/* React only: a long name is clamped on a phone; the PNG cuts it to one line. */}
         <span className="line-clamp-2 text-[13px] sm:line-clamp-none sm:text-sm">{row.name}</span>
         <span className="block text-xs font-normal text-on-surface-variant tabular-nums">
@@ -294,7 +288,7 @@ function ChargeRow({ row, people }: { row: OverviewChargeRow; people: Person[] }
   const sign = row.sign === 'minus' ? '−' : '';
   return (
     <tr className="border-b border-surface-container-high text-on-surface-variant">
-      <StickyCell as="th" scope="row" className="py-2 font-normal">
+      <StickyCell className="py-2 font-normal">
         <span className="block text-xs sm:text-sm">{row.label}</span>
         <span className="block text-xs tabular-nums">
           {sign}
@@ -316,7 +310,7 @@ function ChargeRow({ row, people }: { row: OverviewChargeRow; people: Person[] }
 function SectionTotalRow({ row, people }: { row: OverviewSectionTotalRow; people: Person[] }) {
   return (
     <tr className="border-b border-surface-container-high font-semibold text-on-surface tabular-nums">
-      <StickyCell as="th" scope="row" className="py-2.5 text-xs">
+      <StickyCell className="py-2.5 text-xs">
         {row.label}
         <span className="block font-medium text-on-surface-variant">
           {formatCurrencyFromCents(row.totalCents, row.currency)}

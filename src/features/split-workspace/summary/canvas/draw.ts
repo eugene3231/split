@@ -68,7 +68,7 @@ export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   });
 }
 
-export function formatGeneratedAt(date: Date): string {
+function formatGeneratedAt(date: Date): string {
   return date.toLocaleString(undefined, {
     year: 'numeric',
     month: 'short',
@@ -76,27 +76,6 @@ export function formatGeneratedAt(date: Date): string {
     hour: '2-digit',
     minute: '2-digit',
   });
-}
-
-export function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  radius: number,
-): void {
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + w - radius, y);
-  ctx.arcTo(x + w, y, x + w, y + radius, radius);
-  ctx.lineTo(x + w, y + h - radius);
-  ctx.arcTo(x + w, y + h, x + w - radius, y + h, radius);
-  ctx.lineTo(x + radius, y + h);
-  ctx.arcTo(x, y + h, x, y + h - radius, radius);
-  ctx.lineTo(x, y + radius);
-  ctx.arcTo(x, y, x + radius, y, radius);
-  ctx.closePath();
 }
 
 export function drawCardShell(
@@ -108,11 +87,13 @@ export function drawCardShell(
 ): void {
   // Like `surface-card` on screen: white with a hairline.
   ctx.fillStyle = '#ffffff';
-  drawRoundedRect(ctx, x, y, w, h, 24);
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 24);
   ctx.fill();
   ctx.strokeStyle = '#e0e4e9';
   ctx.lineWidth = 2;
-  drawRoundedRect(ctx, x + 1, y + 1, w - 2, h - 2, 23);
+  ctx.beginPath();
+  ctx.roundRect(x + 1, y + 1, w - 2, h - 2, 23);
   ctx.stroke();
 }
 
@@ -160,7 +141,7 @@ export async function loadHeadlineFont(): Promise<void> {
   await document.fonts.load(`700 48px ${HEADLINE_FONT}`).catch(() => []);
 }
 
-export interface PersonAvatarArgs {
+interface PersonAvatarArgs {
   cx: number;
   cy: number;
   radius: number;

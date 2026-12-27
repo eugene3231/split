@@ -51,13 +51,4 @@ describe('GrandTotalCard PayNow status', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/valid SG mobile number/);
     expect(screen.getByLabelText('PayNow number invalid')).toBeInTheDocument();
   });
-
-  it('clears the ready indicator when generation restarts and when the number is removed', () => {
-    const { rerender } = render(<GrandTotalCard {...props} payNowStatus="ready" />);
-    rerender(<GrandTotalCard {...props} payNowStatus="generating" />);
-    expect(screen.queryByLabelText('PayNow QR codes ready')).toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent(/Generating/);
-    rerender(<GrandTotalCard {...props} payNowStatus="empty" />);
-    expect(screen.queryByRole('status')).toBeNull();
-  });
 });

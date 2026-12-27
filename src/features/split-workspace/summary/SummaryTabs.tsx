@@ -33,18 +33,16 @@ export function SummaryTabs({
         )
       }
     >
-      {receipts.length > 1 && (
-        <ReceiptTab
-          value="total"
-          label={`All ${receipts.length} receipts`}
-          data-testid="summary-tab-total"
-        />
-      )}
+      <ReceiptTab
+        value="total"
+        label={`All ${receipts.length} receipts`}
+        data-testid="summary-tab-total"
+      />
       {receipts.map((receipt, index) => (
         <ReceiptTab
           key={receipt.id}
           value={receipt.id}
-          label={receipt.name || `Receipt ${index + 1}`}
+          label={receipt.name}
           onRename={(name) => onRenameReceipt(receipt.id, name)}
           data-testid={`summary-tab-receipt-${index}`}
         />

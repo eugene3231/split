@@ -81,11 +81,10 @@ export function useSummaryModel({
   const renameReceipt = useReceiptStore((s) => s.renameReceipt);
   const payerMobile = useReceiptStore((s) => s.payerMobile);
   const exchangeRates = useCurrencyStore((s) => s.exchangeRates);
-  const { receiptSplits, consolidated } = useSplits();
+  const splits = useSplits();
 
   const view = resolveSummaryView({
-    receiptSplits,
-    consolidated,
+    ...splits,
     exchangeRates,
     activeTab,
     showBaseCurrency,

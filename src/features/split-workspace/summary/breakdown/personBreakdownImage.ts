@@ -275,8 +275,7 @@ function drawSection(
   y: number,
 ): void {
   // A hairline above each receipt, like the screen card, instead of a filled panel.
-  ctx.fillStyle = RULE;
-  ctx.fillRect(x, Math.round(y), INNER_WIDTH, 1);
+  drawRule(ctx, x, y);
 
   const innerX = x;
   for (const row of rows) drawRow(ctx, row.item, innerX, y + row.y, row.height);
@@ -316,7 +315,7 @@ function drawRow(
       drawItemRow(ctx, row, x, y);
       return;
     case 'rule':
-      drawRule(ctx, x, y + height / 2, { dashed: true });
+      drawDashedRule(ctx, x, y + height / 2);
       return;
     case 'charge':
       drawChargeRow(ctx, row, x, y);
@@ -370,7 +369,6 @@ interface AmountRowArgs {
   value: string;
   font: string;
   valueFont: string;
-  labelColor?: string;
   valueColor?: string;
 }
 
@@ -383,7 +381,7 @@ function drawAmountRow(ctx: CanvasRenderingContext2D, args: AmountRowArgs): void
   ctx.textAlign = 'left';
 
   ctx.font = args.font;
-  ctx.fillStyle = args.labelColor ?? MUTED;
+  ctx.fillStyle = MUTED;
   ctx.fillText(ellipsizeText(ctx, args.label, args.width - valueWidth - 20), args.x, args.y);
 }
 
@@ -393,18 +391,13 @@ function drawEmptyMessage(ctx: CanvasRenderingContext2D, message: string, x: num
   ctx.fillText(message, x, y + 28);
 }
 
+function drawRule(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.fillStyle = RULE;
+  ctx.fillRect(x, Math.round(y), SECTION_INNER_WIDTH, 1);
+}
+
 /** The rule above a card's charges is dashed, like the screen's. */
-function drawRule(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  { dashed = false } = {},
-): void {
-  if (!dashed) {
-    ctx.fillStyle = RULE;
-    ctx.fillRect(x, Math.round(y), SECTION_INNER_WIDTH, 1);
-    return;
-  }
+function drawDashedRule(ctx: CanvasRenderingContext2D, x: number, y: number): void {
   ctx.save();
   ctx.strokeStyle = DASHED_RULE;
   ctx.lineWidth = 2;

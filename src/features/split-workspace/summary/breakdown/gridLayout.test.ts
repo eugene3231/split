@@ -17,10 +17,6 @@ describe('layoutGrid', () => {
     const layout = layoutGrid([300, 300, 300], 2, 10);
     expect(layout.placements[2]).toEqual({ column: 0, y: 310, height: 300 });
   });
-
-  it('has no height without cards', () => {
-    expect(layoutGrid([], 1, 10).height).toBe(0);
-  });
 });
 
 describe('chooseGridLayout', () => {

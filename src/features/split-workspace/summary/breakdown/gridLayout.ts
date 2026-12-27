@@ -1,11 +1,11 @@
-export interface GridPlacement {
+interface GridPlacement {
   column: number;
   y: number;
   /** The row's height, so every card in a row lines up top and bottom. */
   height: number;
 }
 
-export interface GridLayout {
+interface GridLayout {
   columns: number;
   placements: GridPlacement[];
   height: number;
@@ -21,12 +21,12 @@ export function layoutGrid(heights: number[], columns: number, gap: number): Gri
     row.forEach((_, column) => placements.push({ column, y, height: rowHeight }));
     y += rowHeight + gap;
   }
-  return { columns, placements, height: Math.max(0, y - gap) };
+  return { columns, placements, height: y - gap };
 }
 
 const MIN_GAIN = 0.9;
 
-export interface ColumnChoiceArgs {
+interface ColumnChoiceArgs {
   heights: number[];
   maxColumns: number;
   gap: number;
