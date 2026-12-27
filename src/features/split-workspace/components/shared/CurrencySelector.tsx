@@ -1,16 +1,14 @@
 import { CURRENCY_CODES, isCurrencyCode, type CurrencyCode } from '@shared/constants';
 import { getCurrencySymbol } from '@shared/logic/core/money';
-import { cn } from '@shared/utils/cn';
 
 interface Props {
   value: CurrencyCode;
   onChange: (currency: CurrencyCode) => void;
-  className?: string;
 }
 
-export function CurrencySelector({ value, onChange, className }: Props) {
+export function CurrencySelector({ value, onChange }: Props) {
   return (
-    <div className={cn('relative inline-flex items-center field', className)}>
+    <div className="relative inline-flex items-center field">
       <select
         aria-label="Receipt currency"
         value={value}

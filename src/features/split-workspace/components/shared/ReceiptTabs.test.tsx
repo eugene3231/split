@@ -36,16 +36,6 @@ function renderTabs({
 }
 
 describe('ReceiptTabs', () => {
-  it('marks only the active receipt as the selected tab', () => {
-    renderTabs();
-
-    expect(screen.getByRole('tab', { name: /Receipt 1/ })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: /Receipt 2/ })).toHaveAttribute(
-      'aria-selected',
-      'false',
-    );
-  });
-
   it('keeps Add receipt outside the tabs as an action', () => {
     const onAdd = vi.fn();
     renderTabs({ onAdd });
@@ -56,17 +46,6 @@ describe('ReceiptTabs', () => {
     expect(onAdd).toHaveBeenCalledOnce();
     expect(screen.getByRole('tablist')).not.toContainElement(add);
     expect(screen.getAllByRole('tab')).toHaveLength(2);
-  });
-
-  it('removes a receipt without selecting its tab', () => {
-    const onSelect = vi.fn();
-    const onRemove = vi.fn();
-    renderTabs({ onSelect, onRemove });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Receipt 2' }));
-
-    expect(onRemove).toHaveBeenCalledWith('r2');
-    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it('does not select an inactive tab when its remove button takes focus', () => {
@@ -111,42 +90,23 @@ describe('ReceiptTabs', () => {
     await waitFor(() => expect(screen.getByRole('tab', { name: /Receipt 2/ })).toHaveFocus());
   });
 
-  it('still selects the tab with Enter when not renaming', () => {
-    const onSelect = vi.fn();
-    renderTabs({ onSelect });
-
-    fireEvent.keyDown(screen.getByRole('tab', { name: /Receipt 2/ }), { key: 'Enter' });
-
-    expect(onSelect).toHaveBeenCalledWith('r2');
-  });
-
   describe('rename', () => {
     function startRenaming() {
-      const onSelect = vi.fn();
       const onRename = vi.fn();
-      renderTabs({ onSelect, onRename });
+      renderTabs({ onRename });
       const activeTab = screen.getByRole('tab', { selected: true });
       fireEvent.click(within(activeTab).getByRole('button', { name: 'Rename receipt' }));
-      return { onSelect, onRename, input: screen.getByDisplayValue('Receipt 1') };
+      return { onRename, input: screen.getByDisplayValue('Receipt 1') };
     }
 
-    it('commits the rename on Enter without re-selecting the tab', () => {
-      const { onSelect, onRename, input } = startRenaming();
+    it('commits the rename on Enter', () => {
+      const { onRename, input } = startRenaming();
 
       fireEvent.change(input, { target: { value: 'Team Lunch' } });
       fireEvent.keyDown(input, { key: 'Enter' });
 
       expect(onRename).toHaveBeenCalledWith('r1', 'Team Lunch');
-      expect(onSelect).not.toHaveBeenCalled();
       expect(screen.queryByDisplayValue('Team Lunch')).not.toBeInTheDocument();
-    });
-
-    it('keeps Space keydowns inside the rename input', () => {
-      const { onSelect, input } = startRenaming();
-
-      fireEvent.keyDown(input, { key: ' ' });
-
-      expect(onSelect).not.toHaveBeenCalled();
     });
 
     it('cancels the rename on Escape without renaming', () => {

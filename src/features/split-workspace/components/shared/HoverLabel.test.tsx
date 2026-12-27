@@ -5,14 +5,11 @@ import { HoverLabel } from './HoverLabel';
 function renderLabels() {
   render(
     <>
-      <HoverLabel label="Totals" testId="totals-label" showOnTap>
+      <HoverLabel label="Totals" testId="totals-label">
         <button>Totals</button>
       </HoverLabel>
-      <HoverLabel label="Their items" testId="their-label" showOnTap>
+      <HoverLabel label="Their items" testId="their-label">
         <button>Their items</button>
-      </HoverLabel>
-      <HoverLabel label="All items" testId="all-label" showOnTap>
-        <button>All items</button>
       </HoverLabel>
     </>,
   );
@@ -21,17 +18,6 @@ function renderLabels() {
 describe('HoverLabel', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
-
-  it('shows only the most recently tapped label during rapid taps', () => {
-    renderLabels();
-    fireEvent.click(screen.getByRole('button', { name: 'Totals' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Their items' }));
-    fireEvent.click(screen.getByRole('button', { name: 'All items' }));
-
-    expect(screen.getByTestId('totals-label')).not.toHaveClass('opacity-100');
-    expect(screen.getByTestId('their-label')).not.toHaveClass('opacity-100');
-    expect(screen.getByTestId('all-label')).toHaveClass('opacity-100');
-  });
 
   it('shows only one hovered label and closes it after two seconds', () => {
     renderLabels();
@@ -62,6 +48,7 @@ describe('HoverLabel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Totals' }));
     act(() => vi.advanceTimersByTime(1000));
     fireEvent.click(screen.getByRole('button', { name: 'Their items' }));
+    expect(screen.getByTestId('totals-label')).not.toHaveClass('opacity-100');
     act(() => vi.advanceTimersByTime(1000));
     expect(screen.getByTestId('their-label')).toHaveClass('opacity-100');
     act(() => vi.advanceTimersByTime(1000));

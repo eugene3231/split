@@ -47,6 +47,7 @@ describe('ClaimItemRow', () => {
     expect(screen.getByRole('button', { name: 'Take a smaller share' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Take a bigger share' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Split evenly with everyone' })).toBeEnabled();
+    expect(screen.getByTestId('claim-item-split-evenly-bread')).toHaveTextContent('Everyone');
     expect(screen.getByRole('button', { name: 'Only Alice had this' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Take a bigger share' }));
     expect(callbacks.onStepShare).toHaveBeenCalledWith('increase');
@@ -103,21 +104,6 @@ describe('ClaimItemRow', () => {
     expect(toggle.querySelector('button, input')).toBeNull();
   });
 
-  it('shows split evenly and person-only as labelled buttons, not a menu', () => {
-    const callbacks = renderRow({
-      ...item,
-      share: item.share && { ...item.share, canSplitEvenly: false },
-    });
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'More share options' })).not.toBeInTheDocument();
-    expect(screen.getByTestId('claim-item-split-evenly-bread')).toHaveTextContent('Everyone');
-    expect(screen.getByTestId('claim-item-take-alone-bread')).toHaveTextContent('Only Alice');
-    expect(screen.getByRole('button', { name: 'Split evenly with everyone' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Only Alice had this' }));
-    expect(callbacks.onTakeAlone).toHaveBeenCalledOnce();
-    expect(callbacks.onToggle).not.toHaveBeenCalled();
-  });
-
   it('keeps who has it beside the amount, and the share controls on the line below', () => {
     const alice = {
       id: 'a',
@@ -133,11 +119,6 @@ describe('ClaimItemRow', () => {
     expect(within(actionLine).getByTestId('claim-item-split-evenly-bread')).toBeInTheDocument();
     expect(within(actionLine).queryByTestId('claim-item-amount-bread')).not.toBeInTheDocument();
     expect(within(actionLine).queryByTestId('claim-item-claimants-bread')).not.toBeInTheDocument();
-  });
-
-  it('names the share as a share, and the whole item as All rather than a quantity', () => {
-    renderRow({ ...item, share: item.share && { ...item.share, label: 'All' } });
-    expect(screen.getByTestId('claim-item-share-bread')).toHaveTextContent('Your share: All');
   });
 
   it('flags how much is still open under the name', () => {

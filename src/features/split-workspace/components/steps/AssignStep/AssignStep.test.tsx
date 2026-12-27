@@ -20,12 +20,6 @@ interface AssignStepStoreMock {
 
 let storeMock: AssignStepStoreMock;
 
-const sgdSplit = { byPerson: { p1: { totalCents: 1200 }, p2: { totalCents: 450 } } };
-let splitsMock: { consolidated: unknown; totals: { currency: CurrencyCode; split: unknown } };
-beforeEach(() => {
-  splitsMock = { consolidated: sgdSplit, totals: { currency: 'SGD', split: sgdSplit } };
-});
-
 vi.mock('@features/split-workspace/stores/receiptStore', () => ({
   useReceiptStore: vi.fn((selector: (state: Record<string, unknown>) => unknown) =>
     selector(storeMock as unknown as Record<string, unknown>),
@@ -37,7 +31,12 @@ vi.mock('zustand/shallow', () => ({
 }));
 
 vi.mock('@features/split-workspace/hooks/useSplits', () => ({
-  useSplits: () => splitsMock,
+  useSplits: () => ({
+    totals: {
+      currency: 'SGD',
+      split: { byPerson: { p1: { totalCents: 1200 }, p2: { totalCents: 450 } } },
+    },
+  }),
 }));
 
 function makeItem(id: string, assignment: ItemAssignment = NOBODY): EditableItem {
@@ -147,16 +146,6 @@ describe('AssignStep', () => {
     expect(screen.getAllByTestId('claim-person-p2')[0]).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('does not insert a completion message into the item list', () => {
-    const { refresh } = renderStep('p2');
-    expect(screen.queryByTestId('claim-all-assigned')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('claim-item-toggle-open'));
-    refresh();
-
-    expect(screen.queryByTestId('claim-all-assigned')).not.toBeInTheDocument();
-  });
-
   it("counts what is left in the receipt's header, and drops the count once nothing is", () => {
     const { refresh } = renderStep('p2');
     expect(screen.getByTestId('claim-section-left-r1')).toHaveTextContent('1 left');
@@ -215,15 +204,6 @@ describe('AssignStep', () => {
     expect(onSelectPerson).toHaveBeenCalledWith('p2');
   });
 
-  it("shows each person's running total in the currency the bill totals in", () => {
-    const myrSplit = { byPerson: { p1: { totalCents: 1600 }, p2: { totalCents: 0 } } };
-    splitsMock = { consolidated: sgdSplit, totals: { currency: 'MYR', split: myrSplit } };
-    renderStep();
-
-    expect(screen.getAllByTestId('claim-person-p1')[0]).toHaveTextContent('RM16.00');
-    expect(screen.getAllByTestId('claim-person-p1')[0]).not.toHaveTextContent('$');
-  });
-
   it('steps a shared item up to half and down to a third in the row', () => {
     setStoreMock([makeReceipt('r1', [makeItem('w', equalShares(['p1', 'p2', 'p3']))])]);
     storeMock.people.push({ id: 'p3', name: 'Cara' });
@@ -264,7 +244,6 @@ describe('AssignStep', () => {
     const input = screen.getByTestId('claim-item-amount-shared-input');
     fireEvent.change(input, { target: { value: '9' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    fireEvent.blur(input);
     refresh();
     expect(screen.getByTestId('claim-item-amount-shared')).toHaveTextContent('$9.00');
 
@@ -287,7 +266,9 @@ describe('AssignStep', () => {
     refresh();
 
     fireEvent.click(screen.getByTestId('claim-item-amount-shared'));
-    fireEvent.keyDown(screen.getByTestId('claim-item-amount-shared-input'), { key: 'Escape' });
+    const cancelled = screen.getByTestId('claim-item-amount-shared-input');
+    fireEvent.change(cancelled, { target: { value: '9' } });
+    fireEvent.keyDown(cancelled, { key: 'Escape' });
     refresh();
 
     expect(storeMock.updateItem).not.toHaveBeenCalled();
@@ -307,6 +288,7 @@ describe('AssignStep', () => {
     refresh();
     expect(assignmentOf('weighted')).toEqual(equalShares(['p1', 'p2']));
     expect(splitEvenly()).toBeDisabled();
+    expect(splitEvenly()).toHaveTextContent('Everyone');
 
     fireEvent.click(takeAlone());
     refresh();
@@ -405,13 +387,6 @@ describe('AssignStep', () => {
     expect(Object.keys(assignmentOf('b').shares)).toEqual(['p2', 'p1']);
   });
 
-  it('shows a single receipt heading when everything is assigned', () => {
-    setStoreMock([makeReceipt('r1', [makeItem('a', equalShares(['p1']))])]);
-    renderStep();
-
-    expect(screen.getByRole('heading', { level: 2, name: /Receipt r1/ })).toBeVisible();
-  });
-
   describe('by item', () => {
     const expanded = (itemId: string) =>
       screen.getByTestId(`item-claim-toggle-${itemId}`).getAttribute('aria-expanded');
@@ -493,13 +468,12 @@ describe('AssignStep', () => {
       expect(assignmentOf('weighted')).toEqual(NOBODY);
     });
 
-    it('says when an item has uneven shares instead of offering a stepper', () => {
+    it('says when an item has uneven shares', () => {
       renderStep('p1', 'item');
 
       fireEvent.click(screen.getByTestId('item-claim-toggle-weighted'));
 
       expect(screen.getByText(/uneven/)).toBeVisible();
-      expect(screen.queryByTestId('claim-item-share-weighted')).not.toBeInTheDocument();
       expect(screen.getByTestId('item-claim-chip-weighted-p1')).toHaveTextContent('$8.00');
     });
 

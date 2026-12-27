@@ -145,12 +145,7 @@ export function ReceiptTab({
   );
 }
 
-function TabIconButton({
-  icon,
-  onClick,
-  className,
-  ...props
-}: { icon: string; onClick: () => void } & Omit<ComponentProps<'button'>, 'onClick'>) {
+function TabIconButton({ icon, className, ...props }: { icon: string } & ComponentProps<'button'>) {
   return (
     <button
       type="button"
@@ -158,10 +153,6 @@ function TabIconButton({
       onMouseDown={(e) => e.stopPropagation()}
       onFocus={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
       className={cn(
         'flex flex-shrink-0 items-center opacity-40 transition-opacity hover:opacity-100',
         className,

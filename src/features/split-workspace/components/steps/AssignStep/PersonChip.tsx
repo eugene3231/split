@@ -39,11 +39,7 @@ export function PersonChip({ chip, onToggle, testId }: Props) {
       )}
       style={selected ? selectedStyle(color) : undefined}
     >
-      <PersonAvatar
-        name={person.name}
-        colorIndex={person.colorIndex}
-        className="h-8 w-8 shrink-0"
-      />
+      <PersonAvatar name={person.name} colorIndex={person.colorIndex} className="h-8 w-8" />
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block truncate text-sm font-semibold">{person.shortName}</span>
         {chip.selected && (

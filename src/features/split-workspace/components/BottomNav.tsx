@@ -108,25 +108,23 @@ export function BottomNav({
             </div>
           )}
           {!isFinalStep && (
-            <>
-              <button
-                type="button"
-                data-testid="wizard-continue-btn"
-                onClick={onNext}
-                disabled={!canContinue}
-                className={cn(
-                  'flex max-w-[60%] shrink-0 items-center justify-center gap-1 rounded-2xl px-5 py-3 text-sm font-semibold transition-all active:scale-95 max-[399px]:px-3.5',
-                  canContinue
-                    ? 'bg-white text-primary'
-                    : 'cursor-not-allowed bg-white/15 text-white/50',
-                )}
-              >
-                <span key={continueLabel} className="block truncate motion-safe:animate-nudge">
-                  {continueLabel}
-                </span>
-                <span className="material-symbols-outlined text-lg">arrow_forward</span>
-              </button>
-            </>
+            <button
+              type="button"
+              data-testid="wizard-continue-btn"
+              onClick={onNext}
+              disabled={!canContinue}
+              className={cn(
+                'flex max-w-[60%] shrink-0 items-center justify-center gap-1 rounded-2xl px-5 py-3 text-sm font-semibold transition-all active:scale-95 max-[399px]:px-3.5',
+                canContinue
+                  ? 'bg-white text-primary'
+                  : 'cursor-not-allowed bg-white/15 text-white/50',
+              )}
+            >
+              <span key={continueLabel} className="block truncate motion-safe:animate-nudge">
+                {continueLabel}
+              </span>
+              <span className="material-symbols-outlined text-lg">arrow_forward</span>
+            </button>
           )}
         </div>
       </div>
