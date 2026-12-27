@@ -214,7 +214,6 @@ async function launch(args) {
     root,
     head,
     logFile,
-    startedAt: new Date().toISOString(),
   };
   writeFileSync(instanceFile(name), JSON.stringify(instance, null, 2));
 

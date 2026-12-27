@@ -27,6 +27,7 @@ export default defineConfig({
   test: {
     // Only to catch a hang. The default 5s fails good tests while other checkouts use the CPU.
     testTimeout: 30_000,
+    setupFiles: ['./src/tests/setup.ts'],
     // No test imports the setup files, so `--changed` would not see an edit to them.
     forceRerunTriggers: [...configDefaults.forceRerunTriggers, '**/src/tests/setup*.ts'],
     projects: [
@@ -40,7 +41,6 @@ export default defineConfig({
           environment: 'node',
           // Each file still gets its own globals and modules, without booting a process for them.
           pool: 'vmThreads',
-          setupFiles: ['./src/tests/setup.ts'],
           include: ['src/**/logic/**/*.test.ts', 'scripts/**/*.test.mjs'],
           exclude: ['src/tests/integration/**'],
         },
@@ -54,7 +54,6 @@ export default defineConfig({
           },
           environment: 'jsdom',
           pool: 'vmThreads',
-          setupFiles: ['./src/tests/setup.ts'],
           include: ['src/**/*.test.{ts,tsx}'],
           exclude: ['src/**/logic/**/*.test.ts', 'src/tests/integration/**'],
         },
@@ -67,9 +66,7 @@ export default defineConfig({
             color: 'blue',
           },
           environment: 'jsdom',
-          setupFiles: ['./src/tests/setup.ts'],
           include: ['src/tests/integration/**/*.test.ts'],
-          exclude: ['**/node_modules/**', '.claude/**', '.worktrees/**'],
         },
       },
     ],

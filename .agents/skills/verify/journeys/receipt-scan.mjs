@@ -83,10 +83,7 @@ export default async function receiptScan({ page, step, aria, storage, assert })
     assert.ok(values.includes('Nasi Lemak') && values.includes('Teh Tarik'), values.join(', '));
     await page.getByText('Detected via SVC 10%').waitFor();
     await page.getByText('Detected via GST 9%').waitFor();
-    const motion = await page.evaluate(
-      () => matchMedia('(prefers-reduced-motion: no-preference)').matches,
-    );
-    if (motion) await page.waitForFunction(() => window.sawPrintOut === true);
+    await page.waitForFunction(() => window.sawPrintOut === true);
     await aria('receipt-after-scan', page.getByTestId('wizard-step-panel'));
   });
 

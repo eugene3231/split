@@ -1,6 +1,6 @@
-# React and TypeScript Conventions
+# React Conventions
 
-[AGENTS.md](../AGENTS.md) carries the rules that apply to every edit — derive rather than store, and the two `react-hooks` lint errors. This is the detail behind them, plus the component and TypeScript conventions.
+[AGENTS.md](../AGENTS.md) carries the rules. This file has the worked examples behind them.
 
 ## Components
 
@@ -20,11 +20,7 @@
 
 Small focused prop APIs are still fine — this is a heuristic, not a rule.
 
-Keep components small and single-purpose: if a component needs a long comment explaining what it does, split it. Use early returns for guard clauses. Avoid prop drilling beyond about two levels — reach for composition, context, or a feature store when data and actions crossing layers start obscuring ownership.
-
 ## State
-
-Derive rather than store, and collocate state as low as it will go. If only one component needs it, keep it there.
 
 ```tsx
 // ❌ Redundant state that must be kept in sync
@@ -72,18 +68,3 @@ useEffect(() => {
   };
 }, [previewUrl]);
 ```
-
-## Custom hooks
-
-Extract a hook when the same stateful logic is needed in two or more components, when a component's logic is complex enough to warrant its own test file, or when you're encapsulating a browser API or side effect. Name them `use[Noun]` — `useMediaQuery`, `useLocalStorage`.
-
-## TypeScript
-
-- `interface` for object shapes, `type` for unions and intersections
-- Avoid `any`; use `unknown` with narrowing when a type is genuinely dynamic
-- Type component props explicitly
-- `ComponentProps<typeof X>` to extend or wrap an existing component's types
-
-## General
-
-Delete dead code rather than commenting it out. Prefer named exports for components — easier to refactor and search.

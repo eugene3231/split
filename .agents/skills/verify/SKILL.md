@@ -57,7 +57,7 @@ Shipped journeys, all proven:
 - `foreign-totals` bills one receipt in MYR beside a blank SGD one, and checks that the Items rail, the bottom bar, the summary, the copied text and both PNGs stay in MYR.
 - `receipt-scan` saves a Gemini key, uploads a photo, answers Gemini with a fixture through `page.route`, and checks the request, the filled items, the detected charges, and the saved draft.
 - `receipt-tabs` adds three receipts, removes one that is not open with a real press and a confirm, and checks the open receipt stays open, focus lands on its tab, and the next new receipt gets an unused name and the open receipt's currency.
-- `confirm-destructive` proves `Remove all`, `Split all evenly` and removing a receipt each ask first, that Cancel changes nothing, and that the saved draft changes only after the confirm.
+- `confirm-destructive` proves `Remove all` and `Split all evenly` each ask first, that Cancel changes nothing, and that the saved draft changes only after the confirm.
 - `separate-profiles` opens a second browser profile beside the first and proves each keeps its own saved split. Copy it for any flow with two people on two devices.
 - `scan-next-step` adds a photo with and without a key, checks that scanning is the card's one solid action and clear of the bottom bar at phone widths, and that the emphasis goes away after a successful scan.
 - `confirm-scan-replace` scans an untouched receipt, then checks that scanning over entered items asks first, sends nothing on cancel, and sends one request on confirm.
@@ -150,8 +150,3 @@ Proof standards:
 ```
 
 Stops every Vite process group the kit started (by recorded pid, never by name), deletes the instance records and logs, and removes the base worktree. Evidence in `.verify/evidence/` is kept, and `.verify/` is gitignored. Run cleanup after a failed attempt too, so no port stays bound. Running it twice is safe. Browsers close at the end of every `run`.
-
-## Helpers
-
-- `scripts/verify.mjs` provides `launch`, `doctor`, `run`, `sweep`, and `cleanup`, as shown above. It is executable and needs Node 24 (`.nvmrc`), `pnpm`, and the repo's `playwright` dev dependency.
-- `journeys/*.mjs` are the proven journeys, to copy from when writing a new one.
