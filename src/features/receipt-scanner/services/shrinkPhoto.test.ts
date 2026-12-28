@@ -63,8 +63,10 @@ describe('shrinkPhoto', () => {
 
   it.each<[string, Answer]>([
     ['the worker leaves it alone', (worker) => worker.onmessage?.({ data: null })],
-    ['the worker fails to load', (worker) => worker.onerror?.(new Event('error'))],
-  ])('gives the picked photo back when %s', async (_, reply) => {
+    ['the worker cannot start', (worker) => worker.onerror?.(new Event('error'))],
+  ])('gives the picked photo back at once when %s', async (_, reply) => {
+    // Time stands still, so the time limit cannot be what ends the wait.
+    vi.useFakeTimers();
     answer = reply;
     const file = pick();
 
