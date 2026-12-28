@@ -45,7 +45,9 @@ export const geminiReceiptSchema = z.object({
 
 export type GeminiChargePayload = z.infer<typeof geminiChargeSchema>;
 
-// Gemini rejects a responseSchema that has `additionalProperties` or `$schema` in it.
-// Zod leaves the first out of an input schema, but always writes the second.
-export const GEMINI_RECEIPT_RESPONSE_SCHEMA = z.toJSONSchema(geminiReceiptSchema, { io: 'input' });
-delete GEMINI_RECEIPT_RESPONSE_SCHEMA.$schema;
+// Gemini rejects a responseSchema that has `additionalProperties`, or a list as a `type`.
+// Zod leaves the first out of an input schema, and writes `nullable` for the second in OpenAPI 3.0.
+export const GEMINI_RECEIPT_RESPONSE_SCHEMA = z.toJSONSchema(geminiReceiptSchema, {
+  io: 'input',
+  target: 'openapi-3.0',
+});
