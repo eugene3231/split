@@ -222,12 +222,15 @@ describe('parseShareInput', () => {
     expect(parseShareInput('$8.50')).toEqual({ kind: 'amount', cents: 850 });
     expect(parseShareInput(' 40 % ')).toEqual({ kind: 'percent', value: 40 });
     expect(parseShareInput('1/3')).toEqual({ kind: 'fraction', divisor: 3 });
+    expect(parseShareInput('8,50')).toEqual({ kind: 'amount', cents: 850 });
+    expect(parseShareInput('12,5%')).toEqual({ kind: 'percent', value: 12.5 });
   });
 
   it('rejects blank or unreadable input', () => {
     expect(parseShareInput('')).toBeNull();
     expect(parseShareInput('lots')).toBeNull();
     expect(parseShareInput('abc%')).toBeNull();
+    expect(parseShareInput('%')).toBeNull();
   });
 
   it('reads spaced fractions, longer currency prefixes and zero', () => {
