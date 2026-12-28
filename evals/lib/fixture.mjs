@@ -37,7 +37,7 @@ function extract(ref, dir, paths = []) {
 }
 
 /** The app at SOURCE with its packages installed, built once and copied for each run. */
-function template() {
+export function template() {
   const dir = join(cacheDir, `template-${SOURCE.slice(0, 8)}`);
   if (existsSync(dir)) return dir;
   const partial = `${dir}.${process.pid}`;

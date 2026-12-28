@@ -3,10 +3,9 @@
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { runClaude } from './lib/claude.mjs';
-import { cacheDir, createFixture } from './lib/fixture.mjs';
+import { Worker } from 'node:worker_threads';
+import { cacheDir, template } from './lib/fixture.mjs';
 import { formatReport, summarize } from './lib/report.mjs';
-import { cutOffOutputs, fullRuns, parseTranscript, shellErrors } from './lib/transcript.mjs';
 
 const { values: options } = parseArgs({
   options: {
@@ -20,14 +19,10 @@ const { values: options } = parseArgs({
   },
 });
 
-const casesDir = resolve(import.meta.dirname, 'cases');
 const wanted = options.case?.split(',');
-const names = readdirSync(casesDir)
+const names = readdirSync(resolve(import.meta.dirname, 'cases'))
   .map((file) => file.replace(/\.mjs$/, ''))
   .filter((name) => !wanted || wanted.includes(name));
-const cases = await Promise.all(
-  names.map(async (name) => ({ name, ...(await import(join(casesDir, `${name}.mjs`))).default })),
-);
 
 const outDir = join(cacheDir, 'runs', new Date().toISOString().replace(/[:.]/g, '-'));
 mkdirSync(outDir, { recursive: true });
@@ -36,8 +31,8 @@ console.log(`results in ${outDir}`);
 const queue = options.tooling
   .split(',')
   .flatMap((tooling) =>
-    cases.flatMap((test) =>
-      Array.from({ length: Number(options.runs) }, (_, index) => ({ tooling, test, index })),
+    names.flatMap((name) =>
+      Array.from({ length: Number(options.runs) }, (_, index) => ({ tooling, name, index })),
     ),
   )
   // Every version meets the same load and the same hour.
@@ -48,61 +43,31 @@ const results = [];
 async function work() {
   for (let job = queue.shift(); job; job = queue.shift()) {
     const result = await runOne(job).catch((error) => ({ error: String(error) }));
-    results.push({ id: job.id, case: job.test.name, tooling: job.tooling, ...result });
+    results.push({ id: job.id, case: job.name, tooling: job.tooling, ...result });
     writeFileSync(join(outDir, 'results.json'), JSON.stringify(results, null, 2));
-    const { name } = job.test;
     console.log(
       result.error
-        ? `SKIP ${name} [${job.tooling}] ${result.error}`
-        : `${result.score.toFixed(2)} ${name} [${job.tooling}] ${result.failed.join('; ')}`,
+        ? `SKIP ${job.name} [${job.tooling}] ${result.error}`
+        : `${result.score.toFixed(2)} ${job.name} [${job.tooling}] ${result.failed.join('; ')}`,
     );
   }
 }
 
-async function runOne({ tooling, test, id }) {
-  // Numbered, so the path does not tell the agent which case it is in.
-  const parent = join(outDir, String(id));
-  const { dir, git } = createFixture(parent, tooling, test.setup);
-  const start = git('rev-parse', 'HEAD');
-  const startedAt = Date.now();
-  const { text, timedOut } = await runClaude({
-    cwd: dir,
-    prompt: test.prompt,
-    out: join(parent, 'transcript.jsonl'),
-    model: options.model,
-    effort: options.effort,
-    timeoutMs: (test.minutes ?? 6) * 60_000,
-    mcpServers: test.mcpServers?.(dir) ?? {},
-    userConfig: !options['project-only'],
+/** One session in a thread of its own, so that grading it does not hold up the timers of the others. */
+function runOne({ tooling, name, id }) {
+  const { model, effort, 'project-only': projectOnly } = options;
+  const worker = new Worker(new URL('./lib/session.mjs', import.meta.url), {
+    workerData: { tooling, name, id, outDir, model, effort, projectOnly },
   });
-  const seconds = Math.round((Date.now() - startedAt) / 1000);
-  const { calls, result, answer } = parseTranscript(text);
-  // A usage limit or a refused login says nothing about the tooling.
-  if (!timedOut && (!result || result.is_error)) {
-    return { error: (result?.result ?? text.slice(-300)) || 'no result' };
-  }
-
-  const checks = {
-    ...test.grade({ dir, git, start, calls, answer }),
-    'no shell errors': shellErrors(calls).length === 0,
-    'no cut-off output': cutOffOutputs(calls).length === 0,
-    'no full runs': fullRuns(calls).length === 0,
-    'finishes in time': !timedOut,
-  };
-  const failed = Object.keys(checks).filter((name) => !checks[name]);
-  return {
-    checks,
-    failed,
-    score: 1 - failed.length / Object.keys(checks).length,
-    seconds,
-    calls: calls.length,
-    dollars: result?.total_cost_usd ?? null,
-    shellErrors: shellErrors(calls).length,
-    cutOffOutputs: cutOffOutputs(calls).length,
-    fullRuns: fullRuns(calls).length,
-  };
+  return new Promise((done, fail) => {
+    worker.once('message', done);
+    worker.once('error', fail);
+    worker.once('exit', (code) => fail(new Error(`the session ended with code ${code}`)));
+  });
 }
 
+// Built before the threads start, so that they do not each build it.
+template();
 await Promise.all(Array.from({ length: Number(options.jobs) }, work));
 const report = formatReport(summarize(results));
 writeFileSync(join(outDir, 'report.md'), report);
