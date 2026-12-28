@@ -83,7 +83,7 @@ export function PeopleStep({ onLoadWorkspace }: Props) {
       {people.length > 0 && (
         <section
           aria-labelledby="people-heading"
-          className="slip mb-8 slip-raised motion-safe:animate-rise-in"
+          className="slip slip-raised mb-8 motion-safe:animate-rise-in"
         >
           <h2
             id="people-heading"
