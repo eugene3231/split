@@ -56,6 +56,18 @@ describe('findReconciliationDiscount', () => {
     ).toBe(2500);
   });
 
+  it('offers no discount for a subtotal too large to count in exact cents', () => {
+    expect(
+      findReconciliationDiscount({
+        subtotalCents: 999999999999999900,
+        currentDiscountCents: 0,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+        targetTotalCents: 1000,
+      }),
+    ).toBeNull();
+  });
+
   it('keeps the existing discount when it ties for the closest total', () => {
     const input = {
       subtotalCents: 100,
