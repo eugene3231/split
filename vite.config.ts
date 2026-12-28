@@ -3,6 +3,8 @@ import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
+import { iconFont } from './scripts/iconFont.ts';
+import { ICON_NAMES } from './src/features/split-workspace/components/shared/iconNames.ts';
 
 // Several checkouts share one machine, and past two workers a run mostly gains memory and CPU use.
 // Setting `test.maxWorkers` instead would make Vitest ignore the --maxWorkers flag. CI keeps
@@ -16,7 +18,7 @@ const fewerTestWorkers: Plugin = {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), fewerTestWorkers],
+  plugins: [react(), tailwindcss(), iconFont(ICON_NAMES), fewerTestWorkers],
   resolve: {
     alias: {
       '@shared': path.resolve(import.meta.dirname, 'src/shared'),
