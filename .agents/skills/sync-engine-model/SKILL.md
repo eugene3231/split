@@ -13,10 +13,10 @@ The skill lives in `.agents/skills/sync-engine-model/` so any harness can read i
 
 ## Last synced
 
-The model describes the code at commit `e4b03893eb77846c2538cb6e9afb7d201aee6eaf`. To see what changed in covered code since:
+The model describes the code at commit `2e200d9bfacaf81f77261f053c4fe3db74101e38`. To see what changed in covered code since:
 
 ```bash
-git log --oneline e4b03893eb77846c2538cb6e9afb7d201aee6eaf..HEAD -- \
+git log --oneline 2e200d9bfacaf81f77261f053c4fe3db74101e38..HEAD -- \
   src/features/group-ledger/sync/syncMachine.ts src/features/group-ledger/sync/groupSync.ts \
   src/features/group-ledger/sync/deviceLog.ts src/features/group-ledger/backend/fakeServer.ts \
   src/features/group-ledger/backend/port.ts supabase/migrations/20261119120000_group_ledger.sql
@@ -45,8 +45,10 @@ Each model action is one step in the code that runs without an `await` in it, or
 | `groupSync.ts` `enter` (publish or join)                                 | the `publish` flag in `SessionReplied`                                       |
 | `groupSync.ts` `onStorage`, `reload`                                     | `StorageEvent`, `Reloaded`, `Hear`                                           |
 | `groupSync.ts` `dispose`, `groupSyncFor`                                 | `Crash`, `Reopen`                                                            |
-| `deviceLog.ts` `confirm`, `withoutGaps`                                  | `PullReplied` (the read), `ConfirmWrite` (the write), `Merge`                |
-| `deviceLog.ts` `outbox`, `appendPending`, `drop`, `setMemberAs`          | `Ordered`, `Submit`, `PushReplied`, `EnterReplied`                           |
+| `deviceLog.ts` `confirm`, `store`, `withoutGaps`                         | `PullReplied` (the read), `ConfirmWrite` (the write), `Merge`                |
+| `deviceLog.ts` `confirmed`, `logOver`, `overflow`                        | `View`, `Current`, `Read`                                                    |
+| `deviceLog.ts` `storeAgain`, `groupSync.ts` `roomFreed`                  | `StoreAgainRead`, `StoreAgainWrite`, `RoomFreed`, `HearRoomFreed`            |
+| `deviceLog.ts` `unsent`, `appendPending`, `drop`, `setMemberAs`          | `Unsent`, `Submit`, `PushReplied`, `EnterReplied`                            |
 | `fakeServer.ts` `createGroup`, SQL `create_group`                        | `ServerEnter` with `publish`                                                 |
 | `fakeServer.ts` `joinGroup`, SQL `join_group`                            | `ServerEnter` without `publish`                                              |
 | `fakeServer.ts` `appendOps`, SQL `append_ops`, `insert_op`               | `ServerPush`, `Append_`                                                      |
@@ -54,7 +56,7 @@ Each model action is one step in the code that runs without an `await` in it, or
 | `fakeServer.ts` `announce`, `supabaseBackend.ts` `subscribe`             | `Poke`                                                                       |
 | `port.ts` `LedgerBackend` failures                                       | `Lose` (offline), `FailPush` (`failed`)                                      |
 
-Not covered: `reentering` (an account switch mid-push), `rereadUnreadable`, ops held only in memory (`unstored`), `forgetGroup` and the `forgotten` flag, `syncNow`'s promise, `outboxStuck` and `lastSyncedAt`.
+Not covered: `reentering` (an account switch mid-push), `rereadUnreadable`, own ops held only in memory (`unstored`), `forgetGroup` and the `forgotten` flag, `syncNow`'s promise, `outboxStuck` and `lastSyncedAt`.
 
 ## Check a change
 
@@ -63,7 +65,7 @@ Not covered: `reentering` (an account switch mid-push), `rereadUnreadable`, ops 
 3. Run it:
 
    ```bash
-   pnpm formal:sync                    # the three models, up to 3 hours on a busy machine; exit 0 when every property holds
+   pnpm formal:sync                    # the five models, up to 5 hours on a busy machine; exit 0 when every property holds
    formal/sync/run.sh --variants       # each broken variant must print `caught`
    ```
 

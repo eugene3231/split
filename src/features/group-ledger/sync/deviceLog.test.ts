@@ -21,6 +21,12 @@ function confirmedOp(seq: number, id: string, name = `name ${seq}`): ConfirmedOp
   };
 }
 
+function fillStorage() {
+  return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+}
+
 beforeEach(() => {
   window.localStorage.clear();
 });
@@ -192,8 +198,101 @@ describe('device log', () => {
     log.confirm([confirmedOp(1, op.id, 'mine')]);
     setItem.mockRestore();
 
-    expect(log.confirmed()).toEqual([]);
+    expect(log.confirmed().map((confirmed) => confirmed.id)).toEqual([op.id]);
     expect(log.pending().map((pending) => pending.id)).toEqual([op.id]);
+  });
+
+  it('stores a log that did not fit once there is room, and only then retires the op in it', () => {
+    const log = openDeviceLog('ana', groupId);
+    const op = log.appendPending(rename('mine'));
+    const full = fillStorage();
+    log.confirm([confirmedOp(1, op.id, 'mine')]);
+    log.confirm([confirmedOp(2, 'op-theirs')]);
+
+    const whileFull = log.storeAgain();
+    full.mockRestore();
+    const queuedBefore = openDeviceLog('ana', groupId).pending().length;
+    const withRoom = log.storeAgain();
+
+    expect([whileFull, withRoom]).toEqual([false, true]);
+    expect(queuedBefore).toBe(1);
+    expect(log.pending()).toEqual([]);
+    expect(openDeviceLog('ana', groupId).confirmed()).toHaveLength(2);
+  });
+
+  it('neither sends nor warns about an op again while it only waits for room to store the log', () => {
+    const log = openDeviceLog('ana', groupId);
+    const full = fillStorage();
+    const op = log.appendPending(rename('mine'));
+    const later = log.appendPending(rename('later'));
+    const before = log.unstored();
+
+    log.confirm([confirmedOp(1, op.id, 'mine')]);
+    full.mockRestore();
+
+    expect(before).toBe(2);
+    expect(log.unstored()).toBe(1);
+    expect(log.unsent().map((unsent) => unsent.id)).toEqual([later.id]);
+    expect(log.outbox().map((queued) => queued.id)).toEqual([op.id, later.id]);
+  });
+
+  it('reads what another tab stored over the log it holds in memory, and never writes over it', () => {
+    const log = openDeviceLog('ana', groupId);
+    log.confirm([confirmedOp(1, 'op-1')]);
+    const full = fillStorage();
+    log.confirm([confirmedOp(2, 'op-2'), confirmedOp(3, 'op-3')]);
+    full.mockRestore();
+    const held = log.confirmed().length;
+
+    openDeviceLog('ana', groupId).confirm([confirmedOp(2, 'op-2')]);
+
+    expect(held).toBe(3);
+    expect(log.storeAgain()).toBe(false);
+    expect(log.confirmed().map((op) => op.seq)).toEqual([1, 2]);
+  });
+
+  it('reads what another tab stored between its own read and the write that did not fit', () => {
+    const log = openDeviceLog('ana', groupId);
+    const setItem = Storage.prototype.setItem;
+    const theirs = [1, 2, 3].map((seq) => confirmedOp(seq, `op-${seq}`));
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+    ) {
+      setItem.call(this, key, JSON.stringify(theirs));
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+
+    log.confirm([confirmedOp(1, 'op-1')]);
+    full.mockRestore();
+
+    expect(log.confirmed()).toEqual(theirs);
+  });
+
+  it('forgets a log held in memory for a group it never entered', () => {
+    const log = openDeviceLog('ana', groupId);
+    const full = fillStorage();
+    log.confirm([confirmedOp(1, 'op-1')]);
+    full.mockRestore();
+
+    log.clear();
+
+    expect(log.confirmed()).toEqual([]);
+  });
+
+  it('forgets a log held in memory with the group, in this tab and in another', () => {
+    const tabs = [openDeviceLog('ana', groupId), openDeviceLog('ana', groupId)];
+    tabs[0].setMemberAs('u-ana' as UserId);
+    const full = fillStorage();
+    for (const tab of tabs) tab.confirm([confirmedOp(1, 'op-1')]);
+    full.mockRestore();
+    const held = tabs.map((tab) => tab.confirmed().length);
+
+    tabs[0].clear();
+
+    expect(held).toEqual([1, 1]);
+    expect(tabs.map((tab) => tab.confirmed())).toEqual([[], []]);
+    expect(tabs.map((tab) => tab.storeAgain())).toEqual([false, false]);
   });
 
   it('remembers which user this phone entered the group as', () => {

@@ -55,6 +55,8 @@ export interface GroupSync {
   submit(change: Change): OpId;
   /** Resolves when the run it started, or joined, has ended, whether or not it worked. */
   syncNow(): Promise<void>;
+  /** Something else left this phone's storage: stores this group's log if it did not fit before. */
+  roomFreed(): void;
   dispose(): void;
 }
 
@@ -86,7 +88,7 @@ export function createGroupSync({
   const listeners = new Set<() => void>();
   const reads: SyncReads = {
     memberAs: () => log.memberAs(),
-    outbox: () => log.outbox(),
+    outbox: () => log.unsent(),
     confirmed: () => log.confirmed(),
     now,
   };
@@ -131,6 +133,10 @@ export function createGroupSync({
 
   function reload() {
     publish(readLog());
+  }
+
+  function roomFreed() {
+    if (log.storeAgain()) reload();
   }
 
   function publishIfShownChanged() {
@@ -203,6 +209,9 @@ export function createGroupSync({
         log.confirm(effect.ops);
         reload();
         return { type: 'confirmed', held: snapshot.log.confirmed.length };
+      case 'store-again':
+        roomFreed();
+        return;
     }
   }
 
@@ -247,7 +256,10 @@ export function createGroupSync({
     deliver({ type: 'visibility', visible: document.visibilityState === 'visible' });
   /** Another tab wrote this group's log. Pushing twice is safe: the server keeps one copy of each op. */
   const onStorage = (event: StorageEvent) => {
-    if (!log.owns(event.key)) return;
+    if (!log.owns(event.key)) {
+      if (event.newValue === null) roomFreed();
+      return;
+    }
     const queued = snapshot.sync.pending;
     reload();
     deliver({
@@ -282,6 +294,7 @@ export function createGroupSync({
     },
 
     syncNow,
+    roomFreed,
 
     dispose() {
       deliver({ type: 'disposed' });
@@ -364,5 +377,6 @@ export function forgetGroup(groupId: GroupId): void {
   engines.get(groupId)?.dispose();
   engines.delete(groupId);
   openDeviceLog(deviceProfile(), groupId).clear();
+  for (const engine of engines.values()) engine.roomFreed();
   useJoinedGroupsStore.getState().remove(groupId);
 }
