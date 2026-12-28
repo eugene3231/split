@@ -1,4 +1,5 @@
 import { scanMimeType } from '@features/receipt-scanner/logic/scanMimeType';
+import ShrinkWorker from './shrinkPhoto.worker?worker&inline';
 
 /** Far longer than a slow phone needs. A worker that dies for lack of memory may never say so. */
 const SHRINK_TIMEOUT_MS = 20_000;
@@ -24,9 +25,7 @@ async function shrink(file: File): Promise<File> {
 
 /** In a worker, because decoding and scaling a photo freezes an old phone for seconds. */
 async function shrinkInWorker(file: File): Promise<Blob | null> {
-  const worker = new Worker(new URL('./shrinkPhoto.worker.ts', import.meta.url), {
-    type: 'module',
-  });
+  const worker = new ShrinkWorker();
   try {
     return await new Promise((resolve, reject) => {
       worker.onmessage = ({ data }: MessageEvent<Blob | null>) => resolve(data);
