@@ -142,5 +142,15 @@ describe('WorkspaceMenu', () => {
 
       expect(onResetSplit).not.toHaveBeenCalled();
     });
+
+    it('keeps the split when the user cancels', () => {
+      seedWorkspaceWithPeople();
+      const { onResetSplit, dialog } = openResetConfirmation();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      expect(onResetSplit).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
   });
 });
