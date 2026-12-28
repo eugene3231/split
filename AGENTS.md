@@ -42,7 +42,7 @@ Keep it quiet: white paper, ink text, and a person's colour only in small things
 
 ## Reading code
 
-A shell command shows at most 30,000 characters. Print more and you get only the first 2 KB, then have to read it again. Before you print several files or a long diff, check the size with `wc -c`. Over 25,000 characters in all, split it into several calls and send them together.
+A shell command shows at most 30,000 characters. Print more and you get only the first 2 KB, then have to read it again. Before you print files or a diff, get the size with `wc -c`. Put at most 20,000 characters in one call, and send several calls together. When you can't tell how much a search will match, end it with `| head -c 20000` and narrow it if that cuts it off.
 
 ## Checking your work
 
