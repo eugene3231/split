@@ -58,7 +58,7 @@ On a phone with no room for the log, "holds" means that every open tab shows it,
 | `never-store-again`     | A log that did not fit is not stored when room is freed.                                  | `QuietMeansConverged` | 11 states           |
 | `retire-in-memory`      | An own op leaves the outbox although the log that holds it is only in memory.             | `OwnChangesStored`    | 9 states            |
 
-A tab that keeps its in-memory log after another tab wrote the stored one is not a variant: a later pull always repairs it, so no property fails. `deviceLog.test.ts` covers that rule.
+A tab that keeps its in-memory log after another tab wrote the stored one is not a variant: a later pull always repairs it, so no property fails. `deviceLog.test.ts` covers that rule by example, and `deviceLog.properties.test.ts` for random steps of two tabs.
 
 ## Not covered
 
