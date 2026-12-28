@@ -13,7 +13,7 @@ const REUSE_MS = 10_000;
 const HOUR_S = 3600;
 const group = { groupId: 'g-1' as GroupId, inviteCode: 'code' as InviteCode, createdHere: false };
 
-type Reply = 'ok' | 'reply-lost' | 'never' | number;
+type Reply = 'ok' | 'reply-lost' | 'never' | 'login-page' | number;
 
 /**
  * Supabase Auth's rules for a refresh token: it works once. Sent again within 10 s, or as the
@@ -70,6 +70,7 @@ function authServer() {
         const reply = server.replyToRefresh;
         if (reply === 'never') return await new Promise<Response>(() => {});
         await new Promise((resolve) => setTimeout(resolve, server.refreshMs));
+        if (reply === 'login-page') return new Response('<h1>Cafe Wifi</h1>', { status: 200 });
         if (typeof reply === 'number') return refused('unexpected_failure', reply);
         const rotated = server.rotate(body.refresh_token);
         if (reply === 'reply-lost') throw new TypeError('Failed to fetch');
@@ -333,6 +334,21 @@ describe('who the phone is after a refresh goes wrong', () => {
 
     expect(meanwhile).toBe('u-ana');
     expect(tries).toBeLessThanOrEqual(7);
+    expect(server.pushed).toEqual([opId]);
+    expect(server.signUps).toBe(0);
+    expect(storedUser()).toBe('u-ana');
+  });
+
+  it('stays the same user when a wifi login page answers instead of the server', async () => {
+    const server = authServer();
+    server.replyToRefresh = 'login-page';
+    const { engine } = openTab();
+    const opId = engine.submit({ kind: 'group.renamed', name: 'Japan 2026' });
+    await pass(30_000);
+
+    server.replyToRefresh = 'ok';
+    await pass(120_000);
+
     expect(server.pushed).toEqual([opId]);
     expect(server.signUps).toBe(0);
     expect(storedUser()).toBe('u-ana');
