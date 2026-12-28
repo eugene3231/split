@@ -13,13 +13,14 @@ The skill lives in `.agents/skills/sync-engine-model/` so any harness can read i
 
 ## Last synced
 
-The model describes the code at commit `e4b03893eb77846c2538cb6e9afb7d201aee6eaf`. To see what changed in covered code since:
+The model describes the code at commit `a46f0a75285013b6668fdb2d393af66a16b4b5c6`. To see what changed in covered code since:
 
 ```bash
-git log --oneline e4b03893eb77846c2538cb6e9afb7d201aee6eaf..HEAD -- \
+git log --oneline a46f0a75285013b6668fdb2d393af66a16b4b5c6..HEAD -- \
   src/features/group-ledger/sync/syncMachine.ts src/features/group-ledger/sync/groupSync.ts \
   src/features/group-ledger/sync/deviceLog.ts src/features/group-ledger/backend/fakeServer.ts \
-  src/features/group-ledger/backend/port.ts supabase/migrations/20261119120000_group_ledger.sql
+  src/features/group-ledger/backend/port.ts supabase/migrations/20261119120000_group_ledger.sql \
+  supabase/migrations/20261229000000_broadcast_pokes.sql
 ```
 
 Move the commit forward only after you have read each change, updated the model where it changed a covered step, and `pnpm formal:sync` passes.

@@ -20,9 +20,9 @@ A TLA+ model of how group changes travel between phones: each tab's sync engine,
 
 | Model       | What it holds                                                                                                         | Faults                                                                 | Distinct states | Time |
 | ----------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------- | ---- |
-| `TwoTabs`   | Ana's phone with two tabs of the group open; ops `created`, `a1`; a friend outside the model writes `f1` at any time. | none                                                                   | 6.4 M           | 60 m |
-| `TwoPhones` | Ana and Ben, one tab each; Ben's `bTooBig` is rejected; Ben may open the link before the group exists.                | 2 lost requests/replies, failed pushes or pokes with no `seq`, 1 crash | 8.2 M           | 41 m |
-| `Liveness`  | Ana (`created`, `a1`) and Ben (`b1`), one tab each, weak fairness for every engine.                                   | 1 fault, 1 crash                                                       | 0.91 M          | 74 m |
+| `TwoTabs`   | Ana's phone with two tabs of the group open; ops `created`, `a1`; a friend outside the model writes `f1` at any time. | none                                                                   | 6.4 M           | 50 m |
+| `TwoPhones` | Ana and Ben, one tab each; Ben's `bTooBig` is rejected; Ben may open the link before the group exists.                | 2 lost requests/replies, failed pushes or pokes with no `seq`, 1 crash | 8.2 M           | 57 m |
+| `Liveness`  | Ana (`created`, `a1`) and Ben (`b1`), one tab each, weak fairness for every engine.                                   | 1 fault, 1 crash                                                       | 0.91 M          | 75 m |
 
 `PUSH_BATCH_SIZE` is 2 and `PULL_PAGE_SIZE` is 1 in every model, so multi-batch pushes and multi-page pulls happen. Times are from one or two workers on a busy 6-core server. The smaller models before pokes carried a `seq` took under 2 minutes each on a 10-core laptop. The two tabs in `TwoTabs` are interchangeable, so it counts each mirrored pair of states once.
 
