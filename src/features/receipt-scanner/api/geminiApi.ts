@@ -6,6 +6,7 @@ import {
 } from '@features/receipt-scanner/logic/gemini-schema';
 import type { GeminiChargePayload } from '@features/receipt-scanner/logic/gemini-schema';
 import type { ChargeDetection } from '@shared/types';
+import { postToGemini } from '@features/receipt-scanner/api/postToGemini';
 
 interface GeminiGenerateContentResponse {
   candidates?: Array<{
@@ -22,6 +23,7 @@ export async function analyzeReceiptWithGemini(
   file: File,
   apiKey: string,
   selectedModel: string,
+  signal?: AbortSignal,
 ): Promise<OcrResponse> {
   const contentBase64 = await fileToBase64(file);
   const mimeType = file.type || 'image/jpeg';
@@ -33,8 +35,9 @@ export async function analyzeReceiptWithGemini(
   ].join('\n');
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
-  const response = await fetch(url, {
-    method: 'POST',
+  const response = await postToGemini({
+    url,
+    signal,
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey.trim() },
     body: JSON.stringify({
       contents: [
@@ -50,14 +53,13 @@ export async function analyzeReceiptWithGemini(
     }),
   });
 
-  const rawBody = await response.text();
-  if (!rawBody.trim()) {
+  if (!response.body.trim()) {
     throw new Error('Gemini returned an empty response.');
   }
 
   let geminiPayload: GeminiGenerateContentResponse;
   try {
-    geminiPayload = JSON.parse(rawBody) as GeminiGenerateContentResponse;
+    geminiPayload = JSON.parse(response.body) as GeminiGenerateContentResponse;
   } catch {
     throw new Error('Gemini returned non-JSON response.');
   }

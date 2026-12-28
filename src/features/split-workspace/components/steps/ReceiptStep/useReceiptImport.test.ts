@@ -120,6 +120,96 @@ describe('useReceiptImport', () => {
     expect(useScanStore.getState().scanStateByReceipt.r1?.isScanning ?? false).toBe(false);
   });
 
+  it.each<[string, (changePhoto: (file: File | null) => void) => void]>([
+    ['another photo is picked', (changePhoto) => changePhoto(new File(['b'], 'b.jpg'))],
+    ['the photo is removed', (changePhoto) => changePhoto(null)],
+    [
+      'the receipt is removed',
+      () => {
+        useReceiptStore.getState().addReceipt();
+        useReceiptStore.getState().removeReceipt('r1');
+      },
+    ],
+    ['the split is reset', () => useReceiptStore.getState().resetSplit()],
+    [
+      'another workspace is loaded',
+      () => useReceiptStore.getState().loadWorkspace(PRESET_WORKSPACES[0].build()),
+    ],
+  ])('stops the request when %s, and reports nothing', async (_, leave) => {
+    seedReceiptWithFile(new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
+    let signal: AbortSignal | undefined;
+    scanReceiptMock.mockImplementation((_file, _key, _model, scanSignal) => {
+      signal = scanSignal;
+      return new Promise((_resolve, reject) =>
+        scanSignal?.addEventListener('abort', () => reject(new Error('cancelled'))),
+      );
+    });
+    const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
+    let scanPromise: Promise<boolean> = Promise.resolve(true);
+    await act(async () => {
+      scanPromise = result.current.handleScanReceipt();
+    });
+    await vi.waitFor(() => expect(signal?.aborted).toBe(false));
+
+    act(() => leave(result.current.handleReceiptFileChange));
+
+    expect(signal?.aborted).toBe(true);
+    expect(await act(() => scanPromise)).toBe(false);
+    const scan = useScanStore.getState().scanStateByReceipt.r1;
+    expect(scan.isScanning).toBe(false);
+    expect(scan.scanError).toBeNull();
+  });
+
+  it('keeps the request when something else about the receipt changes', async () => {
+    seedReceiptWithFile(new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
+    const deferred = Promise.withResolvers<OcrResponse>();
+    scanReceiptMock.mockReturnValue(deferred.promise);
+    const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
+    let scanPromise: Promise<boolean> = Promise.resolve(false);
+    await act(async () => {
+      scanPromise = result.current.handleScanReceipt();
+    });
+    await vi.waitFor(() => expect(scanReceiptMock).toHaveBeenCalledOnce());
+
+    act(() => useReceiptStore.getState().renameReceipt('r1', 'Dinner'));
+
+    expect(scanReceiptMock.mock.calls[0][3]?.aborted).toBe(false);
+    deferred.resolve(makeOcrPayload());
+    await act(() => scanPromise);
+  });
+
+  it('scans a new photo at once, and an old scan that ends late does not touch it', async () => {
+    seedReceiptWithFile(new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
+    const [first, second] = [
+      Promise.withResolvers<OcrResponse>(),
+      Promise.withResolvers<OcrResponse>(),
+    ];
+    scanReceiptMock.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
+    const isScanning = () => useScanStore.getState().scanStateByReceipt.r1.isScanning;
+    let oldScan: Promise<boolean> = Promise.resolve(true);
+    let newScan: Promise<boolean> = Promise.resolve(false);
+    await act(async () => {
+      oldScan = result.current.handleScanReceipt();
+    });
+    await vi.waitFor(() => expect(scanReceiptMock).toHaveBeenCalledTimes(1));
+
+    act(() => result.current.handleReceiptFileChange(new File(['b'], 'b.jpg')));
+    expect(isScanning()).toBe(false);
+    await act(async () => {
+      newScan = result.current.handleScanReceipt();
+    });
+    first.resolve({ ...makeOcrPayload(), items: [{ description: 'Wrong receipt', amount: 1 }] });
+    expect(await act(() => oldScan)).toBe(false);
+    expect(isScanning()).toBe(true);
+    expect(useReceiptStore.getState().receipts[0].items[0].name).toBe('Old item');
+
+    second.resolve(makeOcrPayload());
+    expect(await act(() => newScan)).toBe(true);
+    expect(useReceiptStore.getState().receipts[0].items[0].name).toBe('Nasi Lemak');
+    expect(isScanning()).toBe(false);
+  });
+
   it('discards scan results when the receipt file was replaced mid-scan', async () => {
     const fileA = new File(['a'], 'a.jpg', { type: 'image/jpeg' });
     seedReceiptWithFile(fileA);
