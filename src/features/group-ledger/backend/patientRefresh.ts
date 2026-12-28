@@ -1,13 +1,21 @@
+import { z } from 'zod';
+import { parseJson } from '@shared/logic/jsonStorage';
+
 const REFRESH_LOCK = 'split.refresh';
 const FIRST_WAIT_MS = 200;
 const LAST_WAIT_MS = 10_000;
 /** How long to wait for another tab's refresh before asking anyway: that tab may be frozen. */
 const OTHER_TAB_MS = 10_000;
+const CLOCK_SLACK_S = 5;
 const TOO_MANY_REQUESTS = 429;
+/** How PostgREST and Auth word it. The code in the reply has changed between their versions. */
+const SIGN_IN_RAN_OUT = /JWT expired|token is expired/;
 
 export interface PatientRefresh {
   /** The `fetch` for the Supabase client. */
   fetch: typeof fetch;
+  /** Where auth-js keeps the session. Undefined when the browser has none, so it uses memory. */
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined;
   /** What `work` gives, or null once a refresh it is held up by has found no network. */
   unlessLost<T>(work: Promise<T>): Promise<T | null>;
   /** Runs `work` with auth-js hearing of a lost network at once, for a call that must end offline. */
@@ -53,6 +61,27 @@ async function fetchOnThisClock(input: RequestInfo | URL, init?: RequestInit): P
   return new Response(JSON.stringify({ ...body, expires_at: undefined }), reply);
 }
 
+const storedSignInSchema = z.looseObject({
+  access_token: z.string(),
+  expires_at: z.number(),
+  expires_in: z.number(),
+});
+
+/** More time left than a sign-in ever has: it was stored before this phone's clock was set back. */
+function storedOnAnotherClock(signIn: z.infer<typeof storedSignInSchema>): boolean {
+  return signIn.expires_at - Date.now() / 1000 > signIn.expires_in + CLOCK_SLACK_S;
+}
+
+function writableStorage(): Storage | undefined {
+  try {
+    localStorage.setItem('split.probe', '');
+    localStorage.removeItem('split.probe');
+    return localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 async function oneRefreshAtATime<T>(work: () => Promise<T>): Promise<T> {
   if (!navigator.locks) return work();
   const stuck = new AbortController();
@@ -82,6 +111,32 @@ export function createPatientRefresh(storageKey: string): PatientRefresh {
   /** The stored session a refresh began with. Null when the browser keeps none in storage. */
   let began: string | null = null;
   const onLost = new Set<() => void>();
+  /** The access token the server last called expired, whatever this phone's clock makes of it. */
+  let ranOut: string | null = null;
+  const local = writableStorage();
+
+  async function fetchAndNoteExpiry(
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> {
+    const reply = await fetchOnThisClock(input, init);
+    const refused = reply.status === 401 || reply.status === 403;
+    if (refused && SIGN_IN_RAN_OUT.test(await reply.clone().text())) {
+      ranOut = new Headers(init?.headers).get('Authorization')?.replace('Bearer ', '') ?? null;
+    }
+    return reply;
+  }
+
+  /** The stored session, marked expired when this phone's clock hides that it is. */
+  function readSignIn(key: string): string | null {
+    const raw = local?.getItem(key) ?? null;
+    if (key !== storageKey || raw === null) return raw;
+    const signIn = parseJson(raw, storedSignInSchema);
+    if (!signIn) return raw;
+    return signIn.access_token === ranOut || storedOnAnotherClock(signIn)
+      ? JSON.stringify({ ...signIn, expires_at: 1 })
+      : raw;
+  }
 
   /**
    * A tab that slept can hold a token another tab replaced long ago, and Supabase ends the whole
@@ -143,7 +198,13 @@ export function createPatientRefresh(storageKey: string): PatientRefresh {
     fetch: (input, init) =>
       String(input).includes('/token?grant_type=refresh_token')
         ? refresh(input, init)
-        : fetchOnThisClock(input, init),
+        : fetchAndNoteExpiry(input, init),
+
+    storage: local && {
+      getItem: readSignIn,
+      setItem: (key, value) => local.setItem(key, value),
+      removeItem: (key) => local.removeItem(key),
+    },
 
     unlessLost(work) {
       return new Promise((resolve, reject) => {

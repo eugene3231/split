@@ -34,6 +34,8 @@ function authServer() {
     refreshMs: 0,
     /** How far this phone's clock is ahead of the server's. */
     phoneAheadMs: 0,
+    /** What the database says to a call made with the access token of `token-0`. */
+    refusesFirstToken: null as string | null,
     rotate(token: string): Response {
       const used = parents.get(token);
       if (!used || server.ended) return refused('refresh_token_not_found');
@@ -84,6 +86,10 @@ function authServer() {
       parents.set('token-new', { parent: null, usedAt: null });
       server.active = 'token-new';
       return json(200, onServerClock(session('token-new', 'u-new')));
+    }
+    const bearer = new Headers(init?.headers).get('Authorization');
+    if (server.refusesFirstToken !== null && bearer === 'Bearer access-for-token-0') {
+      return json(401, { code: 'PGRST303', message: server.refusesFirstToken });
     }
     if (url.includes('/append_ops')) {
       const ids = body.p_ops.map((op: { id: string }) => op.id);
@@ -435,6 +441,68 @@ describe('a phone whose clock is wrong', () => {
     expect(server.refreshes).toEqual(['token-new']);
     expect(server.signUps).toBe(1);
   });
+});
+
+describe('a phone whose clock was set back after it signed in', () => {
+  const goodFor = (minutes: number) => ({
+    ...session('token-0', 'u-ana'),
+    expires_at: Math.floor(Date.now() / 1000) + minutes * 60,
+  });
+
+  it('refreshes by itself when the sign-in seems to last longer than any does', async () => {
+    const server = authServer();
+    store(goodFor(180));
+    openTab();
+    await pass(HOUR_S * 500);
+
+    expect(server.refreshes).toEqual(['token-0']);
+    expect([storedUser(), storedToken()]).toEqual(['u-ana', 'token-1']);
+  });
+
+  it('refreshes once and sends its change when the server says the sign-in ran out', async () => {
+    const server = authServer();
+    server.refusesFirstToken = 'JWT expired';
+    store(goodFor(35));
+    const { engine } = openTab();
+    const opId = engine.submit({ kind: 'group.renamed', name: 'Japan 2026' });
+    await pass(10_000);
+
+    expect(server.pushed).toEqual([opId]);
+    expect(server.refreshes).toEqual(['token-0']);
+    expect(server.signUps).toBe(0);
+    expect(storedUser()).toBe('u-ana');
+  });
+
+  it('ends the session when the server refuses to refresh it too', async () => {
+    const server = authServer();
+    server.refusesFirstToken = 'JWT expired';
+    server.ended = true;
+    store(goodFor(35));
+    openTab();
+    await pass(10_000);
+
+    expect(server.refreshes).toEqual(['token-0']);
+    expect(storedUser()).toBe('u-new');
+  });
+
+  it('does not refresh when the server refuses a call for another reason', async () => {
+    const server = authServer();
+    server.refusesFirstToken = 'permission denied';
+    store(goodFor(35));
+    openTab();
+    await pass(60_000);
+
+    expect(server.refreshes).toEqual([]);
+    expect([storedUser(), storedToken()]).toEqual(['u-ana', 'token-0']);
+  });
+});
+
+it('leaves auth-js to its own memory when the browser lets nothing be stored', () => {
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+
+  expect(createPatientRefresh(SESSION_KEY).storage).toBeUndefined();
 });
 
 describe('two tabs of a phone without signal', () => {

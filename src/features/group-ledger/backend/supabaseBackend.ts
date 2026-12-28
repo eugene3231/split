@@ -334,7 +334,13 @@ export function connectSupabaseBackend(url: string, anonKey: string): LedgerBack
   const storageKey = `sb-${new URL(url).hostname.split('.')[0]}-auth-token`;
   const refresh = createPatientRefresh(storageKey);
   const client = createClient(url, anonKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey },
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+      storageKey,
+      storage: refresh.storage,
+    },
     global: { fetch: refresh.fetch },
   });
   return createSupabaseBackend(client, refresh);
