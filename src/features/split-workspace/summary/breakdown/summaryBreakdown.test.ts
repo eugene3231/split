@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { Person, SplitLine, SplitResult } from '@shared/types';
 import type {

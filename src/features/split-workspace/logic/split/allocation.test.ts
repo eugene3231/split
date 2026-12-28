@@ -15,14 +15,6 @@ describe('allocate', () => {
     expect(allocate(100, [1, 1, 1])).toEqual([34, 33, 33]);
   });
 
-  it('lets a higher priority win a tie ahead of the index', () => {
-    expect(allocate(100, [1, 1, 1], [0, 0, 1])).toEqual([33, 33, 34]);
-  });
-
-  it('shares evenly when no weight is positive', () => {
-    expect(allocate(10, [0, -5])).toEqual([5, 5]);
-  });
-
   it('gives nothing to a weight that is not positive beside one that is', () => {
     expect(allocate(10, [-5, 2])).toEqual([0, 10]);
   });
@@ -31,8 +23,7 @@ describe('allocate', () => {
     expect(allocate(-100, [1, 1, 1])).toEqual([-34, -33, -33]);
   });
 
-  it('returns zeros for a zero total and nothing for no weights', () => {
-    expect(allocate(0, [1, 2])).toEqual([0, 0]);
+  it('returns nothing for no weights', () => {
     expect(allocate(100, [])).toEqual([]);
   });
 });

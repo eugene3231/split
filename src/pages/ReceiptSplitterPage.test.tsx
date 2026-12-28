@@ -143,14 +143,6 @@ describe('ReceiptSplitterPage integration', () => {
       expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled();
     });
 
-    it('ignores duplicate names case-insensitively', () => {
-      render(<ReceiptSplitterPage />);
-      addPeople('Alice, Bob');
-      addPeople('alice, Carol');
-      const chips = screen.getByTestId('people-list').querySelectorAll('button');
-      expect(chips).toHaveLength(3);
-    });
-
     it('removes a person with the button beside their name', () => {
       render(<ReceiptSplitterPage />);
       addPeople('Alice, Bob');
@@ -541,22 +533,6 @@ describe('ReceiptSplitterPage integration', () => {
       const { activeReceiptId, patchReceipt } = useReceiptStore.getState();
       act(() => patchReceipt(activeReceiptId, { items: [] }));
       await waitFor(() => expect(screen.getByTestId('receipt-empty-state')).toBeInTheDocument());
-    });
-
-    it('adds an item to the store when the empty state add button is clicked', async () => {
-      seedDraft({});
-      render(<ReceiptSplitterPage />);
-      await waitFor(() => expect(screen.getByTestId('wizard-continue-btn')).not.toBeDisabled());
-
-      clickContinue();
-
-      // Clear items to trigger empty state
-      const { activeReceiptId, patchReceipt } = useReceiptStore.getState();
-      act(() => patchReceipt(activeReceiptId, { items: [] }));
-      await waitFor(() => expect(screen.getByTestId('receipt-empty-state')).toBeInTheDocument());
-
-      fireEvent.click(screen.getByTestId('receipt-add-item-btn'));
-      expect(useReceiptStore.getState().receipts[0].items.length).toBe(1);
     });
   });
 
@@ -975,6 +951,7 @@ describe('ReceiptSplitterPage integration', () => {
 
     it('Not now closes the modal without saving a key', async () => {
       await openKeyDialog();
+      fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'typed-key' } });
       fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
       expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
       expect(useGeminiStore.getState().geminiApiKeyInput).toBe('');

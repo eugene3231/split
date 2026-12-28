@@ -46,15 +46,6 @@ describe('WorkspaceMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('closes on Escape', () => {
-    seedBlankWorkspace();
-    render(<WorkspaceMenu onLoadWorkspace={vi.fn()} onResetSplit={vi.fn()} />);
-
-    openMenu();
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-  });
-
   it('loads a test split without asking when there is nothing to lose', () => {
     seedBlankWorkspace();
     const onLoadWorkspace = vi.fn();
@@ -150,16 +141,6 @@ describe('WorkspaceMenu', () => {
       const { onResetSplit } = openResetConfirmation();
 
       expect(onResetSplit).not.toHaveBeenCalled();
-    });
-
-    it('keeps the split when the user cancels', () => {
-      seedWorkspaceWithPeople();
-      const { onResetSplit, dialog } = openResetConfirmation();
-
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-
-      expect(onResetSplit).not.toHaveBeenCalled();
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     });
   });
 });

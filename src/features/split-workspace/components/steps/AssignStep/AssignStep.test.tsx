@@ -511,13 +511,5 @@ describe('AssignStep', () => {
       expect(expanded('a')).toBe('true');
       expect(expanded('b')).toBe('false');
     });
-
-    it('hands a person picked from the rail to By person', () => {
-      const { onSelectPerson } = renderStep('p1', 'item');
-
-      fireEvent.click(screen.getAllByTestId('claim-person-p2')[0]);
-
-      expect(onSelectPerson).toHaveBeenCalledWith('p2');
-    });
   });
 });

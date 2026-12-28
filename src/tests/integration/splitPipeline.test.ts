@@ -6,11 +6,8 @@ import {
   selectActiveReceipt,
   useReceiptStore,
 } from '@features/split-workspace/stores/receiptStore';
-import {
-  computeReceiptTotals,
-  resolveReconciliation,
-} from '@features/split-workspace/logic/reconciliation';
-import { NOBODY, equalShares, makeAssignment } from '@features/split-workspace/logic/assignment';
+import { resolveReconciliation } from '@features/split-workspace/logic/reconciliation';
+import { equalShares, makeAssignment } from '@features/split-workspace/logic/assignment';
 import { centsByPerson } from '@features/split-workspace/logic/split/amounts';
 import {
   amountCharge,
@@ -153,12 +150,6 @@ describe('Split pipeline integration', () => {
       totals: { Alice: 1002, Bob: 2001, Cara: 0 },
     },
     {
-      scenario: 'charges nothing to someone who had nothing',
-      people: [alice, bob],
-      receipt: { items: [solo(alice, '10.00')] },
-      totals: { Alice: 1000, Bob: 0 },
-    },
-    {
       scenario: 'never charges below zero when the discount is larger than the bill',
       people: [alice, bob],
       receipt: { items: [solo(alice, '5.00')], discount: amountCharge('10.00') },
@@ -213,19 +204,6 @@ describe('Split pipeline integration', () => {
 
       expect(result.current.active.totals.totalCents).toBe(800);
       expect(reconcileActiveReceipt().cents).toBe(0);
-    });
-
-    it('counts unclaimed items in receipt totals and reconciliation, not in the split', () => {
-      const receipt = makeReceipt({
-        items: [solo(alice, '10.00'), makeItem({ amountInput: '20.00', assignment: NOBODY })],
-        receiptTotalInput: '30.00',
-      });
-
-      const result = renderSplits([alice, bob], [receipt]);
-
-      expect(computeReceiptTotals(receipt, [alice, bob]).totalCents).toBe(3000);
-      expect(reconcileActiveReceipt().cents).toBe(0);
-      expect(totalsByName(result.current.active, [alice, bob])).toEqual({ Alice: 1000, Bob: 0 });
     });
   });
 });

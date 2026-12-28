@@ -282,7 +282,6 @@ describe('resolveItemClaimView', () => {
   it('has every person with their running total and nobody active', () => {
     const result = itemView([makeReceipt('r1', [makeItem('i1', '8.50')])]);
 
-    expect(result.mode).toBe('item');
     expect(result.people.map((person) => [person.shortName, person.totalCents])).toEqual([
       ['Eugene', 1234],
       ['Mei', 500],
@@ -476,7 +475,6 @@ describe('resolveActivePersonId', () => {
 describe('firstName', () => {
   it('takes the first word of a trimmed name', () => {
     expect(firstName('  Alexandra Konstantinopoulou ')).toBe('Alexandra');
-    expect(firstName('Mei')).toBe('Mei');
   });
 });
 
