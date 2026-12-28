@@ -118,9 +118,8 @@
   font-family: 'Material Symbols Outlined';
   font-style: normal;
   font-weight: 100 700;
-  font-display: swap;
-  src: url('@fontsource-variable/material-symbols-outlined/files/material-symbols-outlined-latin-fill-normal.woff2')
-    format('woff2-variations');
+  font-display: block;
+  src: url('@icon-font/material-symbols-outlined.woff2') format('woff2-variations');
 }
 
 @theme {
@@ -530,11 +529,7 @@ p {
   direction: ltr;
   -webkit-font-feature-settings: 'liga';
   -webkit-font-smoothing: antialiased;
-  font-variation-settings:
-    'FILL' 0,
-    'wght' 400,
-    'GRAD' 0,
-    'opsz' 24;
+  font-variation-settings: 'FILL' 0;
 }
 
 /* Light theme scrollbar */
