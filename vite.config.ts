@@ -2,22 +2,23 @@ import { defineConfig, type Plugin } from 'vite';
 import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { assetCacheHeaders } from './scripts/assetCacheHeaders.ts';
 
 // Several checkouts share one machine, and past two workers a run mostly gains memory and CPU use.
-// Setting `test.maxWorkers` instead would make Vitest ignore the --maxWorkers flag. CI keeps
-// Vitest's own default, one worker fewer than it has cores.
-const fewerTestWorkers: Plugin = {
-  name: 'fewer-test-workers',
+// CI has its machine to itself, so it uses every core; Vitest's own default leaves one free.
+// Setting `test.maxWorkers` instead would make Vitest ignore the --maxWorkers flag.
+const testWorkers: Plugin = {
+  name: 'test-workers',
   configureVitest({ vitest }) {
-    if (!process.env.CI) vitest.config.maxWorkers ??= 2;
+    vitest.config.maxWorkers ??= process.env.CI ? availableParallelism() : 2;
   },
 };
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), assetCacheHeaders, fewerTestWorkers],
+  plugins: [react(), tailwindcss(), assetCacheHeaders, testWorkers],
   resolve: {
     alias: {
       '@shared': path.resolve(import.meta.dirname, 'src/shared'),
