@@ -75,6 +75,9 @@ export default async function scanLargePhoto({ page, step, assert }) {
     await page
       .getByTestId('receipt-file-input')
       .setInputFiles({ name: 'IMG_0042.jpg', mimeType: 'image/jpeg', buffer: photo });
+    // The page shows the smaller photo too, so it never holds the full one.
+    const preview = page.getByAltText('Receipt preview');
+    assert.equal(await preview.evaluate((img) => img.decode().then(() => img.naturalHeight)), 3072);
     await page.getByTestId('scan-receipt-btn').click();
     await page.getByText('Items filled in. Check them below.').first().waitFor();
   });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
 import { hasAnyValidReceiptItem } from '@features/split-workspace/logic/wizardValidation';
@@ -15,6 +15,7 @@ import { cn } from '@shared/utils/cn';
 import { OUTLINED_BUTTON, SOLID_BUTTON } from './buttonStyles';
 import { FilePicker } from './FilePicker';
 import { ScanButton } from './ScanButton';
+import { useReceiptPreview } from './useReceiptPreview';
 
 interface Props {
   onReceiptFileSelected: (file: File | null) => void;
@@ -38,16 +39,8 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
   const scan = useScanStore((s) => getScanState(s.scanStateByReceipt, activeReceiptId));
   const setShowApiKeyModal = useGeminiStore((s) => s.setShowApiKeyModal);
 
-  const previewUrl = useMemo(
-    () => (receiptFile?.type.startsWith('image/') ? URL.createObjectURL(receiptFile) : null),
-    [receiptFile],
-  );
-
-  useEffect(() => {
-    return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-    };
-  }, [previewUrl]);
+  const previewUrl = useReceiptPreview(receiptFile);
+  const isPhoto = receiptFile?.type.startsWith('image/') ?? false;
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const input = e.currentTarget;
@@ -84,7 +77,7 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
   const fileNote = () => {
     if (scan.isScanning && scan.photo) return 'Reading the items and charges.';
     if (isScanned) return 'Items filled in. Check them below.';
-    return `${previewUrl ? 'Photo' : 'File'} added. Scan it to fill in the items.`;
+    return `${isPhoto ? 'Photo' : 'File'} added. Scan it to fill in the items.`;
   };
 
   const pickers = (
@@ -173,9 +166,10 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
           className={cn('space-y-3', !isScanned && 'border-t border-surface-container-high pt-4')}
         >
           <div className={cn('flex gap-3', isScanned ? 'items-center' : 'items-start sm:gap-4')}>
-            {previewUrl ? (
+            {isPhoto ? (
               <button
                 type="button"
+                aria-label="Receipt preview"
                 onClick={() => setIsFullscreen(true)}
                 className={cn(
                   'flex-shrink-0 cursor-pointer overflow-hidden rounded-lg bg-surface-container ring-1 ring-outline-variant transition-all hover:ring-2 hover:ring-primary',
@@ -183,11 +177,13 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
                   isScanned ? 'h-14 w-11' : 'h-36 w-28 sm:h-44 sm:w-36',
                 )}
               >
-                <img
-                  src={previewUrl}
-                  alt="Receipt preview"
-                  className="h-full w-full object-cover object-top"
-                />
+                {previewUrl && (
+                  <img
+                    src={previewUrl}
+                    alt="Receipt preview"
+                    className="h-full w-full object-cover object-top"
+                  />
+                )}
               </button>
             ) : (
               <span
@@ -198,7 +194,7 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
               </span>
             )}
             <div className={cn('min-w-0 flex-1 space-y-1', !isScanned && 'pt-1')}>
-              {previewUrl ? (
+              {isPhoto ? (
                 <button
                   type="button"
                   onClick={() => setIsFullscreen(true)}
