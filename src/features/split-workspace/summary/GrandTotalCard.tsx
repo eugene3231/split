@@ -6,12 +6,15 @@ import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { cn } from '@shared/utils/cn';
 import { PayNowField } from './PayNowField';
 import { SlipTotal } from './SlipTotal';
-import type { PayNowStatus } from './useSummaryModel';
+import type { PayNowCodesStatus } from './useSummaryModel';
 import { CheckIcon } from '@features/split-workspace/components/shared/CheckIcon';
 import type { CurrencyCode } from '@shared/constants';
 
+type PayNowStatus = 'empty' | 'invalid' | PayNowCodesStatus;
+
 interface Props {
-  payNowStatus: PayNowStatus;
+  /** Null until the PayNow number is a complete one. */
+  payNowStatus: PayNowCodesStatus | null;
   totalLabel: string;
   grandTotal: number;
   displayCurrency: CurrencyCode;
@@ -23,7 +26,7 @@ interface Props {
 }
 
 export function GrandTotalCard({
-  payNowStatus,
+  payNowStatus: codesStatus,
   totalLabel,
   grandTotal,
   displayCurrency,
@@ -33,9 +36,10 @@ export function GrandTotalCard({
   onRenameReceipt,
 }: Props) {
   const [showPayNow, setShowPayNow] = useState(false);
+  const hasPayNowNumber = useReceiptStore((s) => s.payerMobile.trim() !== '');
+  const payNowStatus = codesStatus ?? (hasPayNowNumber ? 'invalid' : 'empty');
   const statusMessage = getPayNowStatusMessage(payNowStatus, showsPersonCards);
   const hasPayNowError = payNowStatus === 'invalid' || payNowStatus === 'failed';
-  const hasPayNowNumber = useReceiptStore((s) => s.payerMobile.trim() !== '');
 
   return (
     <div

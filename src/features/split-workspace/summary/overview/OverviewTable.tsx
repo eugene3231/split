@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import type { CSSProperties, ReactElement, ReactNode } from 'react';
+import type { CSSProperties, ReactElement, ReactNode, RefObject } from 'react';
 import { formatCurrencyFromCents } from '@shared/logic/core/money';
 import type { Person } from '@shared/types';
 import { cn } from '@shared/utils/cn';
@@ -48,7 +48,6 @@ export function OverviewTable({ overview }: Props) {
   const { people, sections } = overview;
   const headerRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
-  const pinnedSectionTitle = usePinnedSectionTitle(tableRef, headerRef);
 
   return (
     <section
@@ -100,11 +99,7 @@ export function OverviewTable({ overview }: Props) {
             ))}
           </div>
         </div>
-        {pinnedSectionTitle && (
-          <SectionTitle className="absolute inset-x-0 top-full border-b border-surface-container-high bg-surface-container-low">
-            {pinnedSectionTitle}
-          </SectionTitle>
-        )}
+        <PinnedSectionTitle tableRef={tableRef} pinnedRef={headerRef} />
       </div>
       <div
         data-testid="overview-table-scroll"
@@ -158,6 +153,22 @@ export function OverviewTable({ overview }: Props) {
         </table>
       </div>
     </section>
+  );
+}
+
+interface PinnedSectionTitleProps {
+  tableRef: RefObject<HTMLElement | null>;
+  pinnedRef: RefObject<HTMLElement | null>;
+}
+
+// Holds the title itself, so a heading scrolled past redraws this and not the table.
+function PinnedSectionTitle({ tableRef, pinnedRef }: PinnedSectionTitleProps) {
+  const title = usePinnedSectionTitle(tableRef, pinnedRef);
+  if (!title) return null;
+  return (
+    <SectionTitle className="absolute inset-x-0 top-full border-b border-surface-container-high bg-surface-container-low">
+      {title}
+    </SectionTitle>
   );
 }
 

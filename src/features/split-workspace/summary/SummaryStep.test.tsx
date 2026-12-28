@@ -10,6 +10,7 @@ import {
   resetAllStores,
   seedStore,
 } from '../../../tests/integration/testHelpers';
+import { formatItemAmount } from '@features/split-workspace/summary/breakdown/breakdownFormat';
 import { equalShares } from '@features/split-workspace/logic/assignment';
 import type { CurrencyCode } from '@shared/constants';
 
@@ -18,6 +19,8 @@ vi.mock('@features/payments', async (importActual) => ({
   ...(await importActual<typeof import('@features/payments')>()),
   generatePaynowQrDataUrls,
 }));
+// Every row of a card writes its amount through this, so its calls count the rows drawn.
+vi.mock('@features/split-workspace/summary/breakdown/breakdownFormat', { spy: true });
 beforeEach(() => {
   resetAllStores();
   generatePaynowQrDataUrls.mockReset().mockResolvedValue({});
@@ -498,6 +501,33 @@ describe('SummaryStep', () => {
     expect(payNow).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByLabelText('PayNow number')).toBeNull();
   });
+
+  it('draws no card again while the PayNow number is typed, until it is complete', async () => {
+    seedDinner();
+    const aliceId = useReceiptStore.getState().people[0].id;
+    generatePaynowQrDataUrls.mockImplementation(async (_people, _owedCents, mobile) =>
+      mobile ? { [aliceId]: `data:${mobile}` } : {},
+    );
+    render(<SummaryStep onAddReceipt={vi.fn()} onResetSplit={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'PayNow' }));
+    await act(async () => {});
+    const field = screen.getByLabelText('PayNow number');
+    const type = (value: string) =>
+      act(async () => void fireEvent.change(field, { target: { value } }));
+    vi.mocked(formatItemAmount).mockClear();
+
+    for (const typed of ['9', '91', '912', '9123', '9123 4', '9123 45', '9123 456']) {
+      await type(typed);
+      expect(field).toHaveValue(typed);
+      expect(screen.getByRole('status')).toHaveTextContent(/valid SG mobile number/);
+    }
+    expect(formatItemAmount).not.toHaveBeenCalled();
+
+    await type('9123 4567');
+    expect(screen.getByAltText('PayNow QR for Alice')).toHaveAttribute('src', 'data:+6591234567');
+    expect(formatItemAmount).toHaveBeenCalled();
+  });
+
   it('shows QR readiness only after generation and replaces it when the number changes', async () => {
     seedDinner();
     const aliceId = useReceiptStore.getState().people[0].id;

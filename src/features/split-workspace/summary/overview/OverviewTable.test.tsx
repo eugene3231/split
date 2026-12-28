@@ -4,7 +4,11 @@ import type {
   OverviewReceiptSection,
   SummaryOverview,
 } from '@features/split-workspace/summary/overview/types';
+import { formatCurrencyFromCents } from '@shared/logic/core/money';
 import { OverviewTable } from './OverviewTable';
+
+// Every row of the table writes its amounts through this, so its calls count the rows drawn.
+vi.mock('@shared/logic/core/money', { spy: true });
 
 const alice = { id: 'alice', name: 'Alice Tan' };
 const bob = { id: 'bob', name: 'Bob' };
@@ -100,7 +104,7 @@ describe('OverviewTable', () => {
     expect(pinnedRow?.scrollLeft).toBe(40);
   });
 
-  it('pins the receipt being scrolled through under the people row', () => {
+  it('pins the receipt being scrolled through under the people row, without drawing the table again', () => {
     render(<OverviewTable overview={twoReceipts()} />);
     const tops: Record<string, number> = { Dinner: -200, Drinks: 400 };
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
@@ -111,6 +115,7 @@ describe('OverviewTable', () => {
     });
     const pinned = () => screen.getByTestId('overview-pinned-people').parentElement;
 
+    vi.mocked(formatCurrencyFromCents).mockClear();
     fireEvent.scroll(window);
     expect(pinned()).toHaveTextContent('Dinner');
 
@@ -122,5 +127,6 @@ describe('OverviewTable', () => {
     tops.Drinks = 600;
     fireEvent.scroll(window);
     expect(pinned()).not.toHaveTextContent('Dinner');
+    expect(formatCurrencyFromCents).not.toHaveBeenCalled();
   });
 });

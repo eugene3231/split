@@ -276,4 +276,26 @@ describe('useSummaryModel', () => {
     await act(async () => {});
     expect(result.current.payNowStatus).toBe('failed');
   });
+
+  it('tries the codes again when a number that failed is cleared and entered again', async () => {
+    const alice = makePerson('Alice');
+    const items = [makeItem({ amountInput: '10', assignment: equalShares([alice.id]) })];
+    seedStore([alice], [makeReceipt({ items })]);
+    const enter = (mobile: string) =>
+      act(async () => useReceiptStore.getState().setPayerMobile(mobile));
+    generatePaynowQrDataUrls.mockRejectedValueOnce(new Error('Canvas failed'));
+    await enter('91234567');
+    const { result } = renderHook(() =>
+      useSummaryModel({ activeTab: 'total', showBaseCurrency: false }),
+    );
+    await act(async () => {});
+    expect(result.current.payNowStatus).toBe('failed');
+
+    await enter('');
+    generatePaynowQrDataUrls.mockResolvedValue({ [alice.id]: 'data:alice' });
+    await enter('91234567');
+
+    expect(result.current.payNowStatus).toBe('ready');
+    expect(result.current.summaryBreakdown.personBreakdowns[0].qrDataUrl).toBe('data:alice');
+  });
 });
