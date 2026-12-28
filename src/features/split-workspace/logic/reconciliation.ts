@@ -81,7 +81,9 @@ export function findReconciliationDiscount({
   gst,
   targetTotalCents,
 }: ReconciliationDiscountInput): number | null {
-  if (!Number.isSafeInteger(targetTotalCents) || targetTotalCents < 0) return null;
+  // Past this range adding a cent can change nothing, so the search below would never end.
+  if (![subtotalCents, targetTotalCents].every(Number.isSafeInteger)) return null;
+  if (targetTotalCents < 0) return null;
   if (
     [serviceCharge, gst].some(
       (charge) =>
