@@ -4,18 +4,17 @@ import type { MyGroup } from '@features/group-ledger/hooks/useGroup';
 import { dateLabel } from '@features/group-ledger/logic/dates';
 import { describeEntryRow, describeMyShare } from '@features/group-ledger/logic/describe';
 import { DIRECTION_TEXT } from '@features/group-ledger/components/ui/classes';
+import { todayLocalDate } from '@features/group-ledger/logic/ids';
 import { Icon } from '@features/group-ledger/components/ui/IconButton';
 import { MemberAvatar } from '@features/group-ledger/components/ui/MemberAvatar';
 import { Link } from '@shared/routing';
 import { cn } from '@shared/utils/cn';
 
-interface EntryListProps {
-  group: MyGroup;
-  /** Passed in, so the list is drawn again when the day changes. */
-  today: LocalDate;
+export function EntryList({ group }: { group: MyGroup }) {
+  return <Days group={group} today={todayLocalDate()} />;
 }
 
-export const EntryList = memo(function EntryList({ group, today }: EntryListProps) {
+const Days = memo(function Days({ group, today }: { group: MyGroup; today: LocalDate }) {
   const days = new Map<LocalDate, PostedEntry[]>();
   for (const posted of group.ledger.entries) {
     days.set(posted.entry.date, [...(days.get(posted.entry.date) ?? []), posted]);
