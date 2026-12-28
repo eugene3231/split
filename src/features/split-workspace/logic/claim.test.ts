@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { EditableItem, ItemAssignment, Person, Receipt } from '@shared/types';
 import { NOBODY, equalShares, makeAssignment } from './assignment';
 import {
@@ -20,6 +20,12 @@ import {
 } from './claim';
 import type { ClaimChip } from './claim';
 import type { CurrencyCode } from '@shared/constants';
+import { formatCurrencyFromCents } from '@shared/logic/core/money';
+
+vi.mock('@shared/logic/core/money', async (importActual) => {
+  const actual = await importActual<typeof import('@shared/logic/core/money')>();
+  return { ...actual, formatCurrencyFromCents: vi.fn(actual.formatCurrencyFromCents) };
+});
 
 const people: Person[] = [
   { id: 'p1', name: 'Eugene Chua' },
@@ -419,6 +425,29 @@ describe('countItemsLeft', () => {
     ];
 
     expect(countItemsLeft(receipts, people)).toBe(2);
+  });
+
+  it('agrees with the list and the receipt sections, and skips an item with no price', () => {
+    const receipts = [
+      makeReceipt('r1', [makeItem('a', '5.00'), makeItem('blank', '')]),
+      makeReceipt('r2', [
+        makeItem('b', '5.00', makeAssignment({ p1: 1 }, 1)),
+        makeItem('c', '5.00', equalShares(['p1', 'p2'])),
+      ]),
+    ];
+
+    expect(countItemsLeft(receipts, people)).toBe(2);
+    expect(listItemsLeft(receipts, people).map((item) => item.id)).toEqual(['a', 'b']);
+    expect(view(receipts).sections.map((section) => section.leftCount)).toEqual([1, 1]);
+  });
+
+  it('writes no amounts, because it runs on every key typed into a bill', () => {
+    const receipts = [makeReceipt('r1', [makeItem('a', '5.00'), makeItem('b', '18.00')])];
+
+    vi.mocked(formatCurrencyFromCents).mockClear();
+
+    expect(countItemsLeft(receipts, people)).toBe(2);
+    expect(formatCurrencyFromCents).toHaveBeenCalledTimes(0);
   });
 });
 

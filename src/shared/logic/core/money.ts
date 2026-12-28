@@ -50,13 +50,21 @@ function fractionDigitsFor(currency: CurrencyCode): number {
   );
 }
 
-/** The amount without its symbol, grouped and rounded the way the currency is usually written. */
-export function formatMoneyAmount(cents: number, currency: CurrencyCode): string {
+function createAmountFormat(currency: CurrencyCode): Intl.NumberFormat {
   const digits = fractionDigitsFor(currency);
   return new Intl.NumberFormat('en', {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-  }).format(cents / 100);
+  });
+}
+
+/** Kept once built: building a format is slow, and a long group shows hundreds of amounts. */
+const amountFormats: Partial<Record<CurrencyCode, Intl.NumberFormat>> = {};
+
+/** The amount without its symbol, grouped and rounded the way the currency is usually written. */
+export function formatMoneyAmount(cents: number, currency: CurrencyCode): string {
+  amountFormats[currency] ??= createAmountFormat(currency);
+  return amountFormats[currency].format(cents / 100);
 }
 
 /**
