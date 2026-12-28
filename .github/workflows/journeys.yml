@@ -17,36 +17,31 @@ jobs:
   sweep:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+      - name: Set up the project
+        uses: ./.github/actions/setup
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
+      # The runner image has every library Chromium needs. --with-deps would add 9s for fonts in
+      # scripts that no journey types.
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps --only-shell chromium
+        run: node_modules/.bin/playwright install --only-shell chromium
 
-      - name: Run every journey
-        run: .agents/skills/verify/scripts/verify.mjs sweep
+      - name: Run this shard's journeys
+        run: .agents/skills/verify/scripts/verify.mjs sweep --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Keep the evidence of a failed run
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: journey-evidence
+          name: journey-evidence-${{ matrix.shard }}
           path: |
             .verify/evidence
             .verify/*.vite.log

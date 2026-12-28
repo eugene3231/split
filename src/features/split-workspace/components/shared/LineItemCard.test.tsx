@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+import { parseCurrencyToCents } from '@shared/logic/core/money';
 import type { EditableItem } from '@shared/types';
 import { disabledCharge, makeItem } from '../../../../tests/integration/testHelpers';
 import { LineItemCard } from './LineItemCard';
@@ -53,4 +54,28 @@ it('saves the typed price as typed', () => {
 
   const updater = onUpdate.mock.calls[0]![0] as (current: EditableItem) => EditableItem;
   expect(updater(item).amountInput).toBe('12.5');
+});
+
+it.each([
+  { currency: 'IDR', price: '125000', edits: ['125,00'], reads: 12_500 },
+  { currency: 'IDR', price: '125000', edits: ['125,', '125,5'], reads: 1_255 },
+  { currency: 'SGD', price: '1250', edits: ['1,250', '1,25'], reads: 125 },
+  { currency: 'SGD', price: '1250', edits: ['12,50'], reads: 12.5 },
+  { currency: 'SGD', price: '1250', edits: ['8', '8,', '8,5'], reads: 8.5 },
+] as const)('reads $currency $price edited to $edits as $reads', (edit) => {
+  const onUpdate = vi.fn();
+  render(
+    <Card
+      item={{ ...item, amountInput: edit.price }}
+      currency={edit.currency}
+      onUpdate={onUpdate}
+    />,
+  );
+  const input = screen.getByRole('textbox', { name: 'Price' });
+
+  fireEvent.focus(input);
+  for (const value of edit.edits) fireEvent.change(input, { target: { value } });
+
+  const updater = onUpdate.mock.lastCall![0] as (current: EditableItem) => EditableItem;
+  expect(parseCurrencyToCents(updater(item).amountInput)).toBe(edit.reads * 100);
 });

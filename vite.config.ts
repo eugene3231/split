@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { availableParallelism } from 'node:os';
 import path from 'node:path';
+import { assetCacheHeaders } from './scripts/assetCacheHeaders.ts';
 
 // Several checkouts share one machine, and past two workers a run mostly gains memory and CPU use.
 // CI has its machine to itself, so it uses every core; Vitest's own default leaves one free.
@@ -17,7 +18,7 @@ const testWorkers: Plugin = {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), testWorkers],
+  plugins: [react(), tailwindcss(), assetCacheHeaders, testWorkers],
   resolve: {
     alias: {
       '@shared': path.resolve(import.meta.dirname, 'src/shared'),
@@ -72,7 +73,8 @@ export default defineConfig({
       },
     ],
     coverage: {
-      provider: 'v8',
+      // v8 also records jsdom and every other script a test loads, which made the run a fifth slower.
+      provider: 'istanbul',
       reporter: ['text', 'text-summary', 'html', 'lcov'],
       include: ['src/**/*.{ts,tsx}'],
       exclude: [

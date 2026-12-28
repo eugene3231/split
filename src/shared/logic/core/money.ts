@@ -12,13 +12,19 @@ export function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+// One comma with one or two digits after it: 12,50 or 1.234,50. Grouping puts three after it.
+const DECIMAL_COMMA = /^(-?\d*|-?\d{1,3}(?:\.\d{3})+),(\d{1,2})$/;
+
 export function parseNumber(input: string): number | null {
   const trimmed = input.trim();
   if (!trimmed) {
     return null;
   }
 
-  const normalized = trimmed.replace(/,/g, '');
+  const decimalComma = DECIMAL_COMMA.exec(trimmed);
+  const normalized = decimalComma
+    ? `${decimalComma[1].replaceAll('.', '')}.${decimalComma[2]}`
+    : trimmed.replace(/,/g, '');
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : null;
 }

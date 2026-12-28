@@ -50,7 +50,7 @@ const USAGE = `usage:
   verify.mjs launch [--base [<ref>]]
   verify.mjs doctor
   verify.mjs run <journey> [--on head|base] [--viewport phone|desktop|wide|<W>x<H>] [--offline] [--headed]
-  verify.mjs sweep [--on head|base] [--viewport phone,desktop] [--jobs <n>]
+  verify.mjs sweep [--on head|base] [--viewport phone,desktop] [--jobs <n>] [--shard <i>/<n>]
   verify.mjs cleanup`;
 
 const commands = { launch, doctor, run, sweep, cleanup };
@@ -332,7 +332,7 @@ async function run(args) {
   const browser = await launchBrowser(options.headed);
   let passed;
   try {
-    passed = await drive(options, instance, browser);
+    passed = await drive({ ...options, filmstrip: true }, instance, browser);
   } finally {
     await browser.close();
   }
@@ -387,7 +387,7 @@ async function drive(options, instance, browser, log = console.log) {
 
   const main = await openContext('main');
   const { page } = main;
-  await main.context.tracing.start({ screenshots: true, snapshots: true });
+  await main.context.tracing.start({ screenshots: options.filmstrip, snapshots: true });
 
   const profiles = [];
   // A second person: a separate browser profile with its own localStorage, on the same app.
@@ -498,16 +498,24 @@ async function drive(options, instance, browser, log = console.log) {
   return status === 'passed';
 }
 
+function parseShard(value) {
+  const [, index, count] = /^(\d+)\/(\d+)$/.exec(value)?.map(Number) ?? [];
+  if (!index || index > count) throw new Error('--shard takes <i>/<n>, such as 1/4');
+  return { index, count };
+}
+
 function parseSweepArgs(args) {
   const options = {
     on: 'head',
     viewports: ['phone', 'desktop'],
     jobs: Math.min(5, Math.max(2, availableParallelism() - 1)),
+    shard: { index: 1, count: 1 },
   };
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--on') options.on = args[++i];
     else if (args[i] === '--viewport') options.viewports = args[++i].split(',');
     else if (args[i] === '--jobs') options.jobs = Number(args[++i]);
+    else if (args[i] === '--shard') options.shard = parseShard(args[++i]);
     else throw new Error(`sweep does not take ${args[i]}`);
   }
   options.viewports.forEach(parseViewport);
@@ -517,10 +525,11 @@ function parseSweepArgs(args) {
 }
 
 async function sweep(args) {
-  const { on, viewports, jobs } = parseSweepArgs(args);
+  const { on, viewports, jobs, shard } = parseSweepArgs(args);
   const queue = readdirSync(join(SKILL_DIR, 'journeys'))
     .filter((file) => file.endsWith('.mjs'))
-    .flatMap((file) => viewports.map((viewport) => ({ journey: file.slice(0, -4), viewport })));
+    .flatMap((file) => viewports.map((viewport) => ({ journey: file.slice(0, -4), viewport })))
+    .filter((_, i) => i % shard.count === shard.index - 1);
   const total = queue.length;
   assert(total > 0, 'found no journeys to run');
   await launch(on === 'base' ? ['--base'] : []);
@@ -535,12 +544,14 @@ async function sweep(args) {
     try {
       for (let next = queue.shift(); next; next = queue.shift()) {
         const lines = [];
-        const passed = await drive({ ...next, on, offline: true }, instance, browser, (line) =>
-          lines.push(line),
-        ).catch((error) => {
-          lines.push(String(error.stack ?? error));
-          return false;
-        });
+        // The filmstrip encodes every frame the page draws, a fifth of a sweep's time.
+        const options = { ...next, on, offline: true, filmstrip: false };
+        const passed = await drive(options, instance, browser, (line) => lines.push(line)).catch(
+          (error) => {
+            lines.push(String(error.stack ?? error));
+            return false;
+          },
+        );
         console.log(`${passed ? 'ok  ' : 'FAIL'} ${next.journey} (${next.viewport})`);
         if (passed) continue;
         failures++;
