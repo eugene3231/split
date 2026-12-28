@@ -68,7 +68,7 @@ function authServer() {
       server.mostInFlight = Math.max(server.mostInFlight, server.inFlight);
       try {
         const reply = server.replyToRefresh;
-        if (reply === 'never') return await new Promise<Response>(() => {});
+        if (reply === 'never') return await neverAnswered(init);
         await new Promise((resolve) => setTimeout(resolve, server.refreshMs));
         if (reply === 'login-page') return new Response('<h1>Cafe Wifi</h1>', { status: 200 });
         if (typeof reply === 'number') return refused('unexpected_failure', reply);
@@ -96,6 +96,11 @@ function authServer() {
   vi.stubGlobal('fetch', vi.fn(answer));
   return server;
 }
+
+const neverAnswered = (init?: RequestInit) =>
+  new Promise<Response>((_, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+  });
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -365,6 +370,23 @@ describe('who the phone is after a refresh goes wrong', () => {
 
     expect(await signedOut).toEqual({ ok: false, failure: { kind: 'offline' } });
     expect(storedUser()).not.toBe('u-ana');
+  });
+
+  it('stays the same user when a refresh is never answered, and asks again', async () => {
+    const server = authServer();
+    server.replyToRefresh = 'never';
+    const { engine } = openTab();
+    const opId = engine.submit({ kind: 'group.renamed', name: 'Japan 2026' });
+    await pass(31_000);
+    const state = engine.getSnapshot().sync.state;
+
+    server.replyToRefresh = 'ok';
+    await pass(31_000);
+
+    expect(state).toBe('offline');
+    expect(server.pushed).toEqual([opId]);
+    expect(server.signUps).toBe(0);
+    expect([storedUser(), storedToken()]).toEqual(['u-ana', 'token-1']);
   });
 
   it('hands a refused refresh to auth-js at once, which ends the session', async () => {
