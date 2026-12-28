@@ -5,6 +5,7 @@ const requests: FakeRequest[] = [];
 
 class FakeRequest {
   upload: { onprogress: (() => void) | null } = { onprogress: null };
+  onprogress: (() => void) | null = null;
   onload: (() => void) | null = null;
   onerror: (() => void) | null = null;
   onabort: (() => void) | null = null;
@@ -58,6 +59,18 @@ describe('postToGemini', () => {
       request.upload.onprogress?.();
     }
     vi.advanceTimersByTime(119_000);
+    request.answer(200, 'done');
+
+    expect(await reply).toEqual({ ok: true, status: 200, body: 'done' });
+    expect(request.abort).not.toHaveBeenCalled();
+  });
+
+  it('does not cut an answer that has begun to arrive', async () => {
+    const reply = post();
+    const [request] = requests;
+    vi.advanceTimersByTime(119_000);
+    request.onprogress?.();
+    vi.advanceTimersByTime(5000);
     request.answer(200, 'done');
 
     expect(await reply).toEqual({ ok: true, status: 200, body: 'done' });

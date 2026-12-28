@@ -39,6 +39,7 @@ export function postToGemini({ url, headers, body, signal }: PostArgs): Promise<
     signal?.throwIfAborted();
     signal?.addEventListener('abort', cancel);
     request.upload.onprogress = waitForMore;
+    request.onprogress = waitForMore;
     request.onabort = () => reject(new DOMException('The request was cancelled', 'AbortError'));
     request.onerror = () =>
       reject(new Error('Could not reach Gemini. Check your connection and scan again.'));
