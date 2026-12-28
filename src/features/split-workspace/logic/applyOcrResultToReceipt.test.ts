@@ -7,7 +7,11 @@ import {
 } from '@features/split-workspace/constants';
 import { makeItem, makeReceipt } from '../../../tests/integration/testHelpers';
 import type { Receipt } from '@shared/types';
-import { buildReceiptOcrReplacement, hasDataScanReplaces } from './applyOcrResultToReceipt';
+import {
+  buildReceiptOcrReplacement,
+  hasDataScanReplaces,
+  wouldScanLoseEdits,
+} from './applyOcrResultToReceipt';
 
 describe('buildReceiptOcrReplacement', () => {
   it('maps OCR items into unclaimed workspace items and applies detected charges and total', () => {
@@ -157,5 +161,46 @@ describe('hasDataScanReplaces', () => {
     ['GST as an amount', { gst: { ...defaultGstState, mode: 'amount', amountInput: '1.20' } }],
   ])('has something to replace after entering %s', (_name, overrides) => {
     expect(hasDataScanReplaces(untouched(overrides))).toBe(true);
+  });
+});
+
+describe('wouldScanLoseEdits', () => {
+  const blank = () =>
+    makeReceipt({
+      items: [makeItem({ name: '', amountInput: '' })],
+      discount: { ...defaultDiscountState },
+      serviceCharge: { ...defaultServiceChargeState },
+      gst: { ...defaultGstState },
+    });
+
+  it.each<[string, Partial<Receipt>]>([
+    ['an item', { items: [makeItem({ name: 'Laksa', amountInput: '' })] }],
+    ['a charge turned off', { gst: { ...defaultGstState, enabled: false } }],
+    ['a printed total', { receiptTotalInput: '12.50' }],
+    ['rounding', { roundingInput: '0.02' }],
+  ])('would lose %s entered during the scan', (_, edit) => {
+    const before = blank();
+    expect(wouldScanLoseEdits(before, { ...before, ...edit })).toBe(true);
+  });
+
+  it.each<[string, Partial<Receipt>]>([
+    ['an item was typed and deleted', { items: [makeItem({ name: '', amountInput: '' })] }],
+    ['a charge was turned off and on', { gst: { ...defaultGstState } }],
+    ['only the name and currency changed', { name: 'Dinner', currency: 'JPY' }],
+  ])('would lose nothing when %s', (_, edit) => {
+    const before = blank();
+    expect(wouldScanLoseEdits(before, { ...before, ...edit })).toBe(false);
+  });
+
+  it('may replace the items the user agreed to replace, but not one changed after that', () => {
+    const before = { ...blank(), items: [makeItem({ name: 'Laksa' }), makeItem({ name: 'Teh' })] };
+
+    expect(wouldScanLoseEdits(before, { ...before, items: [...before.items] })).toBe(false);
+    expect(
+      wouldScanLoseEdits(before, {
+        ...before,
+        items: [before.items[0], { ...before.items[1], amountInput: '3.00' }],
+      }),
+    ).toBe(true);
   });
 });
