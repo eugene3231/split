@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GroupId, InviteCode, UserId } from '@features/group-ledger/domain/types';
 import type { LedgerBackend } from '@features/group-ledger/backend/port';
+import { createPatientRefresh } from '@features/group-ledger/backend/patientRefresh';
 import { connectSupabaseBackend } from '@features/group-ledger/backend/supabaseBackend';
 import { openDeviceLog } from '@features/group-ledger/sync/deviceLog';
 import { createGroupSync, type GroupSync } from '@features/group-ledger/sync/groupSync';
@@ -278,6 +279,20 @@ describe('a phone whose sign-in expired while it had no signal', () => {
 });
 
 describe('who the phone is after a refresh goes wrong', () => {
+  it('still refreshes when the browser keeps no session in storage', async () => {
+    const server = authServer();
+    localStorage.clear();
+
+    const reply = createPatientRefresh(SESSION_KEY).fetch(
+      `${URL_OF_PROJECT}/auth/v1/token?grant_type=refresh_token`,
+      { method: 'POST', body: JSON.stringify({ refresh_token: 'token-0' }) },
+    );
+    await pass(100);
+
+    expect((await reply).status).toBe(200);
+    expect(server.refreshes).toEqual(['token-0']);
+  });
+
   it('stays the same user when the reply to a refresh is lost and it asks again later', async () => {
     const server = authServer();
     server.replyToRefresh = 'reply-lost';
@@ -342,6 +357,75 @@ describe('who the phone is after a refresh goes wrong', () => {
 });
 
 describe('two tabs of a phone without signal', () => {
+  it('sends nothing for a session another tab signed out of, and does not bring it back', async () => {
+    webLocks();
+    const server = authServer();
+    server.online = false;
+    const home = openTab();
+    const trip = openTab();
+    await pass(60_000);
+    void home.backend.signOut();
+    await pass(30_000);
+    const afterSignOut = localStorage.getItem(SESSION_KEY);
+
+    signalReturns(server);
+    await pass(60_000);
+
+    expect(afterSignOut).toBeNull();
+    expect(server.refreshes).toEqual([]);
+    expect(server.signUps).toBe(1);
+    expect(storedUser()).toBe('u-new');
+    expect(await trip.backend.session()).toMatchObject({ ok: true, value: { userId: 'u-new' } });
+  });
+
+  it('keeps the user another tab made after signing out', async () => {
+    const server = authServer();
+    server.online = false;
+    const { backend } = openTab();
+    await pass(60_000);
+    localStorage.removeItem(SESSION_KEY);
+    await pass(500);
+    store(session('token-new', 'u-new'));
+
+    signalReturns(server);
+    await pass(60_000);
+
+    expect(server.refreshes).toEqual([]);
+    expect(server.signUps).toBe(0);
+    expect([storedUser(), storedToken()]).toEqual(['u-new', 'token-new']);
+    expect(await backend.session()).toMatchObject({ ok: true, value: { userId: 'u-new' } });
+  });
+
+  it('sends and removes nothing when the other tab signs out while this one waits its turn', async () => {
+    const locks = webLocks();
+    void locks.request('split.refresh', () => new Promise(() => {}));
+    const server = authServer();
+    openTab();
+    await pass(5_000);
+    localStorage.removeItem(SESSION_KEY);
+    const removed = vi.spyOn(Storage.prototype, 'removeItem');
+    await pass(10_000);
+
+    expect(server.refreshes).toEqual([]);
+    expect(removed).not.toHaveBeenCalledWith(SESSION_KEY);
+    expect(storedUser()).not.toBe('u-ana');
+  });
+
+  it('stops at a sign-out between two tries that the server answered with an error', async () => {
+    const server = authServer();
+    server.replyToRefresh = 503;
+    openTab();
+    await pass(1_000);
+    const tries = server.refreshes.length;
+    localStorage.removeItem(SESSION_KEY);
+    server.replyToRefresh = 'ok';
+    await pass(60_000);
+
+    expect(tries).toBeGreaterThan(0);
+    expect(server.refreshes).toHaveLength(tries);
+    expect(storedUser()).not.toBe('u-ana');
+  });
+
   it('sends one refresh at a time when signal returns to both', async () => {
     webLocks();
     const server = authServer();

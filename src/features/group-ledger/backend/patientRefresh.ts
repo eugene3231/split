@@ -61,17 +61,23 @@ export function createPatientRefresh(storageKey: string): PatientRefresh {
   let lost = false;
   let hurried = 0;
   let endWait = () => {};
+  /** The stored session a refresh began with. Null when the browser keeps none in storage. */
+  let began: string | null = null;
   const onLost = new Set<() => void>();
 
   /**
    * A tab that slept can hold a token another tab replaced long ago, and Supabase ends the whole
-   * session when it sees one. The stored session is the answer then.
+   * session when it sees one. The stored session is the answer then. Once another tab has
+   * signed out, nothing is sent and the answer is the session the refresh began with. auth-js sees
+   * that storage changed and drops it. An error would make it remove a session or keep trying.
    */
   async function send(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     const stored = readStored(storageKey);
     const current = refreshTokenIn(stored);
     const sending = refreshTokenIn(init?.body);
-    if (current !== null && sending !== null && current !== sending) return new Response(stored);
+    if (sending === null) return fetch(input, init);
+    if (current !== null && current !== sending) return new Response(stored);
+    if (stored === null && refreshTokenIn(began) === sending) return new Response(began);
     return fetch(input, init);
   }
 
@@ -86,6 +92,7 @@ export function createPatientRefresh(storageKey: string): PatientRefresh {
   }
 
   async function refresh(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    began = readStored(storageKey) ?? began;
     let waitMs = FIRST_WAIT_MS;
     const onOnline = () => {
       waitMs = FIRST_WAIT_MS;
