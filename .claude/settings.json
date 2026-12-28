@@ -1,5 +1,17 @@
 {
   "env": {
     "CLAUDE_CODE_SHELL": "bash"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'unalias rm cp mv 2>/dev/null || true' >> \"$CLAUDE_ENV_FILE\""
+          }
+        ]
+      }
+    ]
   }
 }
