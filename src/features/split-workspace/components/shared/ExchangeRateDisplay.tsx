@@ -22,7 +22,8 @@ export function ExchangeRateDisplay({ receiptId, currency, exchangeRateOverride 
   const exchangeRates = useCurrencyStore((s) => s.exchangeRates);
   const [isFlipped, setIsFlipped] = useState(false);
   const [editingField, setEditingField] = useState<RateDirection | null>(null);
-  const [inputValue, setInputValue] = useState('');
+  // Null until something is typed, so opening the field and leaving it keeps the rate as it was.
+  const [typedRate, setTypedRate] = useState<string | null>(null);
 
   const effectiveRate = getEffectiveRate(currency, exchangeRates, exchangeRateOverride);
   const isOverridden = exchangeRateOverride !== null;
@@ -34,12 +35,12 @@ export function ExchangeRateDisplay({ receiptId, currency, exchangeRateOverride 
       : [BASE_CURRENCY, currency, 1 / effectiveRate];
 
   const startEditing = () => {
-    setInputValue(shownRate.toFixed(6).replace(/\.?0+$/, ''));
+    setTypedRate(null);
     setEditingField(direction);
   };
 
   const commitEdit = () => {
-    const forwardRate = parseRateInput(inputValue, direction);
+    const forwardRate = typedRate === null ? null : parseRateInput(typedRate, direction);
     if (forwardRate !== null) {
       patchReceipt(receiptId, { exchangeRateOverride: forwardRate });
     }
@@ -73,8 +74,8 @@ export function ExchangeRateDisplay({ receiptId, currency, exchangeRateOverride 
             type="number"
             step="any"
             min="0"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
+            value={typedRate ?? shownRate.toFixed(6).replace(/\.?0+$/, '')}
+            onChange={(e) => setTypedRate(e.target.value)}
             onBlur={commitEdit}
             onKeyDown={(e) => {
               if (e.key === 'Enter') commitEdit();
