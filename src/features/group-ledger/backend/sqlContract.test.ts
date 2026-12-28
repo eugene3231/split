@@ -8,16 +8,16 @@ import {
 } from '@features/group-ledger/backend/testing/backendContract';
 import {
   createPgliteProject,
+  installPokesAfter,
   type PgliteProject,
 } from '@features/group-ledger/backend/testing/pgliteSupabase';
-
 import { newUuid } from '@features/group-ledger/logic/ids';
 
 let project: PgliteProject;
 
 beforeAll(async () => {
   project = await createPgliteProject();
-});
+}, 60_000);
 
 afterAll(async () => {
   await project.close();
@@ -160,9 +160,178 @@ describe('what the migration lets a client do to the tables', () => {
     const ben = await project.client();
     await createSupabaseBackend(ben.client).joinGroup(group.inviteCode);
 
-    await project.deleteUser(ana.userId);
+    await project.owner(`delete from auth.users where id = '${ana.userId}'`);
     const asBen = await project.sql(ben.userId, 'authenticated', countOps(group.groupId));
 
     expect(asBen.data).toBe(1);
   });
+});
+
+describe('who the migration tells about new ops', () => {
+  async function groupOfTwo() {
+    const ana = await project.client();
+    const ben = await project.client();
+    const group = newGroup();
+    const anaPhone = createSupabaseBackend(ana.client);
+    await anaPhone.publishGroup(group, createdOp());
+    const founded = await project.takeBroadcasts();
+    await createSupabaseBackend(ben.client).joinGroup(group.inviteCode);
+    const poke = (userId: string, seq: number) => ({
+      topic: `user:${userId}`,
+      event: 'ops',
+      payload: { group: group.groupId, seq },
+      private: true,
+    });
+    const byTopic = (a: { topic: string }, b: { topic: string }) => (a.topic < b.topic ? -1 : 1);
+    const both = (seq: number) => [poke(ana.userId, seq), poke(ben.userId, seq)].sort(byTopic);
+    return { ana, ben, anaPhone, group, founded, poke, both };
+  }
+
+  it('tells each member once for a whole push, and says only the group and its new head', async () => {
+    const { anaPhone, group, both } = await groupOfTwo();
+    const outsider = await project.client();
+    await createSupabaseBackend(outsider.client).publishGroup(newGroup(), createdOp());
+    await project.takeBroadcasts();
+
+    await anaPhone.push(group.groupId, [pendingOp(), pendingOp(), pendingOp()]);
+
+    expect(await project.takeBroadcasts()).toEqual(both(4));
+  });
+
+  it('tells the phone that makes a group about its first op', async () => {
+    const { ana, founded, poke } = await groupOfTwo();
+
+    expect(founded).toEqual([poke(ana.userId, 1)]);
+  });
+
+  it('tells nobody about a push that adds nothing', async () => {
+    const { anaPhone, group } = await groupOfTwo();
+    const op = pendingOp();
+    await anaPhone.push(group.groupId, [op]);
+    await project.takeBroadcasts();
+
+    const again = await anaPhone.push(group.groupId, [op]);
+    const none = await anaPhone.push(group.groupId, []);
+
+    expect([again.ok, none.ok]).toEqual([true, true]);
+    expect(await project.takeBroadcasts()).toEqual([]);
+  });
+
+  it('stops telling a member who was removed, and starts again once they are back', async () => {
+    const { ana, ben, anaPhone, group, poke, both } = await groupOfTwo();
+    await project.owner(`delete from public.memberships where user_id = '${ben.userId}'`);
+
+    await anaPhone.push(group.groupId, [pendingOp()]);
+    const whileOut = await project.takeBroadcasts();
+    await createSupabaseBackend(ben.client).joinGroup(group.inviteCode);
+    await anaPhone.push(group.groupId, [pendingOp()]);
+
+    expect(whileOut).toEqual([poke(ana.userId, 2)]);
+    expect(await project.takeBroadcasts()).toEqual(both(3));
+  });
+
+  it('lets a signed-in phone hear its own topic and no other, and send on none', async () => {
+    const { userId: ana } = await project.client();
+    const { userId: ben } = await project.client();
+    const topics = [
+      `user:${ben}`,
+      `user:${ana.toUpperCase()}`,
+      `USER:${ana}`,
+      `user:${ana}:ops`,
+      ` user:${ana}`,
+      `user:${ana} `,
+      `user:${ben},user:${ana}`,
+      `user:%`,
+      'user:',
+      ana,
+      '',
+    ];
+
+    const others = await Promise.all(
+      topics.map((topic) => project.channelRights(ana, 'authenticated', topic)),
+    );
+
+    expect(await project.channelRights(ana, 'authenticated', `user:${ana}`)).toEqual({
+      hear: true,
+      send: false,
+    });
+    expect(others).toEqual(topics.map(() => ({ hear: false, send: false })));
+    expect(await project.channelRights(ana, 'authenticated', `user:${ana}`, 'presence')).toEqual({
+      hear: false,
+      send: false,
+    });
+    expect(await project.channelRights(ana, 'anon', `user:${ana}`)).toEqual({
+      hear: false,
+      send: false,
+    });
+  });
+
+  it('sends nothing for a client that calls the send function itself', async () => {
+    const { userId: ana } = await project.client();
+    const { userId: ben } = await project.client();
+    await project.takeBroadcasts();
+
+    for (const topic of [`user:${ana}`, `user:${ben}`]) {
+      await project.sql(
+        ana,
+        'authenticated',
+        `select realtime.send('{}', 'ops', '${topic}', true)`,
+      );
+    }
+
+    expect(await project.takeBroadcasts()).toEqual([]);
+  });
+
+  it('no longer publishes the ops themselves', async () => {
+    expect(await project.owner('select tablename from pg_publication_tables')).toEqual([]);
+  });
+
+  it('pins the search path of every function', async () => {
+    const loose = await project.owner(
+      `select proname from pg_proc where pronamespace = 'public'::regnamespace
+       and not coalesce('search_path=""' = any(proconfig), false)`,
+    );
+
+    expect(loose).toEqual([]);
+  });
+
+  it.each([
+    [
+      'its send function',
+      'alter function realtime.send rename to gone',
+      'alter function realtime.gone rename to send',
+    ],
+    ['its schema', 'alter schema realtime rename to gone', 'alter schema gone rename to realtime'],
+  ])('takes a push all the same when Realtime is missing %s', async (_what, breakIt, mend) => {
+    const { anaPhone, group } = await groupOfTwo();
+    const op = pendingOp();
+
+    await project.owner(breakIt);
+    const pushed = await anaPhone.push(group.groupId, [op]);
+    const pulled = await anaPhone.pull(group.groupId, 1);
+    await project.owner(mend);
+
+    expect(pushed).toEqual({ ok: true, value: { accepted: [op.id], rejected: [] } });
+    expect(pulled.ok && pulled.value.ops.map(({ id, seq }) => [id, seq])).toEqual([[op.id, 2]]);
+  });
+});
+
+describe('installing the pokes migration', () => {
+  it('works for a project owner who is not a superuser', async () => {
+    expect(await installPokesAfter('')).toBeNull();
+  }, 60_000);
+
+  it.each([
+    ['write a message', 'revoke insert on realtime.messages from project_owner'],
+    ['get past row level security', 'alter table realtime.messages force row level security'],
+    ['call its send', 'revoke execute on function realtime.send from public'],
+  ])(
+    'stops, rather than lose every poke in silence, when the owner may not %s',
+    async (_what, change) => {
+      expect(await installPokesAfter(change)).toMatch(
+        /phones would never hear of new changes: project_owner may not write/,
+      );
+    },
+    60_000,
+  );
 });

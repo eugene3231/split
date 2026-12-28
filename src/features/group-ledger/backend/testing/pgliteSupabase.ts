@@ -22,6 +22,72 @@ const SUPABASE_BASELINE = `
   create publication supabase_realtime;
 `;
 
+/** The part of Realtime's own schema that broadcast from the database uses, as v2.196.2 has it. */
+const REALTIME_BASELINE = `
+  create schema realtime;
+  create table realtime.messages (
+    id uuid not null default gen_random_uuid(),
+    topic text not null,
+    extension text not null,
+    payload jsonb,
+    event text,
+    private boolean default false,
+    inserted_at timestamp not null default now(),
+    primary key (id, inserted_at)
+  ) partition by range (inserted_at);
+  create table realtime.messages_today partition of realtime.messages default;
+  alter table realtime.messages enable row level security;
+  grant usage on schema realtime to anon, authenticated;
+  grant select, insert, update on realtime.messages to anon, authenticated;
+  create function realtime.topic() returns text language sql stable as $$
+    select nullif(current_setting('realtime.topic', true), '')::text
+  $$;
+  create function realtime.send(payload jsonb, event text, topic text, private boolean default true)
+  returns void language plpgsql as $$
+  begin
+    execute format('set local realtime.topic to %L', topic);
+    insert into realtime.messages (payload, event, topic, private, extension)
+    values (payload, event, topic, private, 'broadcast');
+  exception when others then
+    raise warning 'WarnSendingBroadcastMessage: %', sqlerrm;
+  end;
+  $$;
+`;
+
+const POKES_MIGRATION = '/supabase/migrations/20261229000000_broadcast_pokes.sql';
+
+/**
+ * Runs the pokes migration as a role that is not a superuser, as on a hosted project, after
+ * `change` has altered what that role may do. Gives the error that stopped it, or null.
+ */
+export async function installPokesAfter(change: string): Promise<string | null> {
+  const db = new PGlite();
+  try {
+    await db.exec(SUPABASE_BASELINE);
+    await db.exec(REALTIME_BASELINE);
+    for (const path of Object.keys(migrations).sort()) {
+      if (path < POKES_MIGRATION) await db.exec(migrations[path]);
+    }
+    await db.exec(`
+      create role project_owner;
+      grant usage on schema realtime, auth to project_owner;
+      grant usage, create on schema public to project_owner;
+      alter table realtime.messages owner to project_owner;
+      alter table public.groups owner to project_owner;
+      alter table public.ops owner to project_owner;
+      alter publication supabase_realtime owner to project_owner;
+      ${change};
+      set role project_owner;
+    `);
+    await db.exec(migrations[POKES_MIGRATION]);
+    return null;
+  } catch (error) {
+    return (error as Error).message;
+  } finally {
+    await db.close();
+  }
+}
+
 type Role = 'anon' | 'authenticated';
 type RpcShape = 'nothing' | 'value' | 'rows';
 
@@ -43,25 +109,43 @@ function literal(value: unknown): string {
   return `'${text.replaceAll("'", "''")}'`;
 }
 
+export interface Broadcast {
+  topic: string;
+  event: string;
+  payload: unknown;
+  private: boolean;
+}
+
 export interface PgliteProject {
   client(): Promise<{ userId: string; client: SupabaseClient }>;
   sql(userId: string, role: Role, query: string): Promise<Reply>;
-  deleteUser(userId: string): Promise<void>;
+  /** Runs a statement as the project's owner. */
+  owner<T>(query: string): Promise<T[]>;
+  /** What the database has told phones since this was last asked. */
+  takeBroadcasts(): Promise<Broadcast[]>;
+  /** What Realtime allows on a private channel, worked out as it does when a phone joins one. */
+  channelRights(
+    userId: string,
+    role: Role,
+    topic: string,
+    extension?: 'broadcast' | 'presence',
+  ): Promise<{ hear: boolean; send: boolean }>;
   close(): Promise<void>;
 }
 
 export async function createPgliteProject(): Promise<PgliteProject> {
   const db = new PGlite();
   await db.exec(SUPABASE_BASELINE);
+  await db.exec(REALTIME_BASELINE);
   for (const path of Object.keys(migrations).sort()) {
     await db.exec(migrations[path]);
   }
 
-  async function sql(userId: string, role: Role, query: string): Promise<Reply> {
+  async function sql(userId: string, role: Role, query: string, before = ''): Promise<Reply> {
     try {
       const data = await db.transaction(async (tx) => {
         await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [userId]);
-        await tx.exec(`set local role ${role}`);
+        await tx.exec(`set local role ${role}; ${before}`);
         const result = await tx.query<{ data: unknown }>(query);
         return result.rows[0]?.data ?? null;
       });
@@ -122,7 +206,10 @@ export async function createPgliteProject(): Promise<PgliteProject> {
       await db.query('insert into auth.users (id) values ($1)', [userId]);
       const user = { id: userId, is_anonymous: true };
       const client = {
-        auth: { getSession: async () => ({ data: { session: { user } }, error: null }) },
+        auth: {
+          getSession: async () => ({ data: { session: { user } }, error: null }),
+          onAuthStateChange: () => undefined,
+        },
         rpc: (name: string, args: Record<string, unknown>) => rpc(userId, name, args),
         from: (table: string) => ({
           select: (columns: string) => select(userId, table, columns),
@@ -131,8 +218,36 @@ export async function createPgliteProject(): Promise<PgliteProject> {
       return { userId, client: client as unknown as SupabaseClient };
     },
     sql,
-    async deleteUser(userId) {
-      await db.query('delete from auth.users where id = $1', [userId]);
+    async owner<T>(query: string) {
+      return (await db.query<T>(query)).rows;
+    },
+    async takeBroadcasts() {
+      const sent = await db.query<Broadcast>(
+        'select topic, event, payload, private from realtime.messages order by topic',
+      );
+      await db.query('delete from realtime.messages');
+      return sent.rows;
+    },
+    async channelRights(userId, role, topic, extension = 'broadcast') {
+      const asPhone = `select set_config('request.jwt.claim.sub', '${userId}', true),
+        set_config('realtime.topic', ${literal(topic)}, true), set_config('role', '${role}', true)`;
+      const row = `(topic, extension) values (${literal(topic)}, '${extension}')`;
+      let hear = false;
+      await db.transaction(async (tx) => {
+        await tx.exec(`insert into realtime.messages ${row}; ${asPhone}`);
+        const probe = await tx.query('select 1 from realtime.messages where extension = $1', [
+          extension,
+        ]);
+        hear = probe.rows.length > 0;
+        await tx.rollback();
+      });
+      const sent = await sql(
+        userId,
+        role,
+        `insert into realtime.messages ${row}`,
+        `set local realtime.topic to ${literal(topic)}`,
+      );
+      return { hear, send: sent.error === null };
     },
     close: () => db.close(),
   };

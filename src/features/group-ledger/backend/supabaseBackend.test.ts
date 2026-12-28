@@ -1,6 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
-import type { GroupId } from '@features/group-ledger/domain/types';
 import { createSupabaseBackend } from '@features/group-ledger/backend/supabaseBackend';
 import {
   createdOp,
@@ -12,14 +11,34 @@ const anonymous = { id: 'u-anon', is_anonymous: true };
 const linked = { id: 'u-ana', is_anonymous: false, email: 'ana@example.com' };
 const noError = { error: null };
 
-function fakeClient(user: typeof anonymous | typeof linked | null = anonymous) {
+function fakeChannel(topic: string, options: unknown) {
+  let onMessage: (message: { payload: unknown }) => void = () => {};
+  let onStatus: (status: string) => void = () => {};
   const channel = {
-    on: vi.fn<(...args: unknown[]) => unknown>(),
-    subscribe: vi.fn<(onStatus: (status: string) => void) => unknown>(),
+    topic,
+    options,
+    open: true,
+    on(_type: 'broadcast', _filter: { event: 'ops' }, callback: typeof onMessage) {
+      onMessage = callback;
+      return channel;
+    },
+    subscribe(callback: typeof onStatus) {
+      onStatus = callback;
+      return channel;
+    },
+    send: (payload: unknown) => onMessage({ payload }),
+    status: (status: string) => onStatus(status),
   };
-  channel.on.mockReturnValue(channel);
-  channel.subscribe.mockReturnValue(channel);
+  return channel;
+}
+
+function fakeClient(user: typeof anonymous | typeof linked | null = anonymous) {
+  const channels: ReturnType<typeof fakeChannel>[] = [];
+  let onAuth: (event: string, session: { user: { id: string } } | null) => void = () => {};
   const auth = {
+    onAuthStateChange: vi.fn((callback: typeof onAuth) => {
+      onAuth = callback;
+    }),
     getSession: vi.fn(async () => ({ data: { session: user && { user } }, ...noError })),
     signInAnonymously: vi.fn(async () => ({ data: { user: anonymous }, ...noError })),
     updateUser: vi.fn(async (): Promise<{ error: unknown }> => noError),
@@ -35,12 +54,22 @@ function fakeClient(user: typeof anonymous | typeof linked | null = anonymous) {
       data: null,
       ...noError,
     })),
-    channel: vi.fn(() => channel),
-    removeChannel: vi.fn(async () => 'ok'),
+    channel: vi.fn((topic: string, options: unknown) => {
+      const channel = fakeChannel(topic, options);
+      channels.push(channel);
+      return channel;
+    }),
+    removeChannel: vi.fn(async (channel: ReturnType<typeof fakeChannel>) => {
+      channel.open = false;
+      channel.status('CLOSED');
+    }),
   };
   return {
     auth,
-    channel,
+    channels,
+    openTopics: () => channels.filter(({ open }) => open).map(({ topic }) => topic),
+    signIn: (userId: string | null) =>
+      onAuth(userId ? 'SIGNED_IN' : 'SIGNED_OUT', userId ? { user: { id: userId } } : null),
     client,
     backend: createSupabaseBackend(client as unknown as SupabaseClient),
   };
@@ -293,49 +322,116 @@ describe('supabase backend replies', () => {
 });
 
 describe('supabase backend pokes', () => {
-  const groupId = 'g-1' as GroupId;
+  const trip = newGroup().groupId;
+  const lunch = newGroup().groupId;
 
-  it('asks for only the seq of new ops, and pokes with it whether the seq or the whole row arrives, and with none on every (re)connect', async () => {
-    const { channel, client, backend } = fakeClient();
-    const onPoke = vi.fn();
+  /** A phone listening to two groups, and what its client was asked to do with channels. */
+  function listeningPhone() {
+    const phone = fakeClient();
+    const heard: Array<[string, number | null]> = [];
+    const leaveTrip = phone.backend.subscribe(trip, (seq) => heard.push(['trip', seq]));
+    const leaveLunch = phone.backend.subscribe(lunch, (seq) => heard.push(['lunch', seq]));
+    const takeHeard = () => heard.splice(0);
+    return { ...phone, leaveTrip, leaveLunch, takeHeard };
+  }
 
-    backend.subscribe(groupId, onPoke);
-    await vi.waitFor(() => expect(channel.subscribe).toHaveBeenCalled());
-    const onInsert = channel.on.mock.calls[0] as unknown as [
-      string,
-      unknown,
-      (payload: { new: object; errors: string[] | null }) => void,
-    ];
-    const onStatus = channel.subscribe.mock.calls[0][0];
-    onStatus('SUBSCRIBED');
-    onStatus('CHANNEL_ERROR');
-    onInsert[2]({ new: { seq: 7 }, errors: null });
-    onInsert[2]({ new: { id: 'op-8', seq: 8, change: {} }, errors: null });
-    onInsert[2]({ new: {}, errors: ['Error 401: Unauthorized'] });
+  it('hears every group on one private channel of the signed-in user, and pokes the group each message names', () => {
+    const { channels, signIn, takeHeard } = listeningPhone();
 
-    expect(client.channel).toHaveBeenCalledWith('ops:g-1');
-    expect(onInsert.slice(0, 2)).toEqual([
-      'postgres_changes',
-      {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'ops',
-        filter: 'group_id=eq.g-1',
-        select: ['seq'],
-      },
+    signIn('u-ana');
+    channels[0].status('SUBSCRIBED');
+    const onJoin = takeHeard();
+    channels[0].send({ group: lunch, seq: 7 });
+    channels[0].send({ group: newGroup().groupId, seq: 9 });
+    const onPush = takeHeard();
+    channels[0].send({ unreadable: true });
+
+    expect(channels.map(({ topic, options }) => [topic, options])).toEqual([
+      ['user:u-ana', { config: { private: true } }],
     ]);
-    expect(onPoke.mock.calls).toEqual([[null], [7], [8], [null]]);
+    expect(onJoin).toEqual([
+      ['trip', null],
+      ['lunch', null],
+    ]);
+    expect(onPush).toEqual([['lunch', 7]]);
+    expect(takeHeard()).toEqual([
+      ['trip', null],
+      ['lunch', null],
+    ]);
   });
 
-  it('never joins a channel it was told to drop before the phone had signed in', async () => {
-    const { channel, client, backend } = fakeClient();
+  it('pokes every group again on each rejoin, and not when a join fails', () => {
+    const { channels, signIn, takeHeard } = listeningPhone();
+    signIn('u-ana');
 
-    const unsubscribe = backend.subscribe(groupId, vi.fn());
-    unsubscribe();
-    await backend.session();
-    await Promise.resolve();
+    channels[0].status('CHANNEL_ERROR');
+    channels[0].status('TIMED_OUT');
+    const whileFailing = takeHeard();
+    channels[0].status('SUBSCRIBED');
+    channels[0].status('SUBSCRIBED');
 
-    expect(channel.subscribe).not.toHaveBeenCalled();
-    expect(client.removeChannel).toHaveBeenCalledWith(channel);
+    expect(whileFailing).toEqual([]);
+    expect(takeHeard()).toHaveLength(4);
+  });
+
+  it('follows the user: keeps the channel for the same one, changes it for another, closes it on sign-out', () => {
+    const { openTopics, channels, signIn } = listeningPhone();
+    const seen = [openTopics()];
+
+    for (const user of ['u-anon', 'u-anon', 'u-ana', null, 'u-anon']) {
+      signIn(user);
+      seen.push(openTopics());
+    }
+
+    expect(seen).toEqual([
+      [],
+      ['user:u-anon'],
+      ['user:u-anon'],
+      ['user:u-ana'],
+      [],
+      ['user:u-anon'],
+    ]);
+    expect(channels).toHaveLength(3);
+  });
+
+  it('holds a channel only while a group listens', () => {
+    const { backend, openTopics, channels, signIn, leaveTrip, leaveLunch } = listeningPhone();
+    leaveTrip();
+    leaveLunch();
+    signIn('u-ana');
+    const beforeAnyGroup = openTopics();
+
+    const leave = backend.subscribe(trip, vi.fn());
+    const leaveOther = backend.subscribe(lunch, vi.fn());
+    leave();
+    const withOneLeft = openTopics();
+    leaveOther();
+    const withNoneLeft = openTopics();
+    backend.subscribe(trip, vi.fn());
+
+    expect(beforeAnyGroup).toEqual([]);
+    expect(withOneLeft).toEqual(['user:u-ana']);
+    expect(withNoneLeft).toEqual([]);
+    expect(openTopics()).toEqual(['user:u-ana']);
+    expect(channels).toHaveLength(2);
+  });
+
+  it('opens the channel again ten seconds after the server closes it', () => {
+    vi.useFakeTimers();
+    try {
+      const { channels, signIn } = listeningPhone();
+      signIn('u-ana');
+      channels[0].status('SUBSCRIBED');
+
+      channels[0].status('CLOSED');
+      vi.advanceTimersByTime(9_999);
+      const tooSoon = channels.length;
+      vi.advanceTimersByTime(1);
+
+      expect(tooSoon).toBe(1);
+      expect(channels.map(({ topic }) => topic)).toEqual(['user:u-ana', 'user:u-ana']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

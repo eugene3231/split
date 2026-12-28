@@ -1,6 +1,11 @@
-import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import {
+  createClient,
+  type RealtimeChannel,
+  type SupabaseClient,
+  type User,
+} from '@supabase/supabase-js';
 import { z } from 'zod';
-import type { UserId } from '@features/group-ledger/domain/types';
+import type { GroupId, UserId } from '@features/group-ledger/domain/types';
 import { changeText, PULL_PAGE_SIZE } from '@features/group-ledger/backend/limits';
 import type {
   BackendFailure,
@@ -87,8 +92,8 @@ const opRowsSchema = z.array(
   z.preprocess((row) => (isRecord(row) ? { ...row, userId: row.user_id } : row), confirmedOpSchema),
 );
 
-/** The part of an inserted row a poke needs. An error payload has none of it. */
-const pokedRowSchema = z.object({ seq: z.number() });
+/** What the server tells each member after a push: which group's log grew, and how far. */
+const pokeSchema = z.object({ payload: z.object({ group: idSchemas.groupId, seq: z.number() }) });
 
 /**
  * An op as `append_ops` and `create_group` take it. The change goes as text, so the server counts
@@ -100,6 +105,68 @@ function toWire({ id, at, change }: OutgoingOp) {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+/** Long enough that a server closing channels because it is over its limits is not asked again at once. */
+const REOPEN_AFTER_MS = 10_000;
+
+/**
+ * One channel for the whole phone, on the signed-in user's own topic, open while any group
+ * listens. The server picks who hears a poke as it writes the ops, so joining or leaving a group
+ * needs no new channel. It follows the client's auth events for as long as the client lives,
+ * because the user can change with the channel open: here, or in another tab.
+ */
+function listenForPokes(client: SupabaseClient): LedgerBackend['subscribe'] {
+  const listeners = new Set<{ groupId: GroupId; onPoke: (seq: number | null) => void }>();
+  let signedInAs: string | null = null;
+  let open: { userId: string; channel: RealtimeChannel } | null = null;
+
+  function join(userId: string) {
+    const channel = client.channel(`user:${userId}`, { config: { private: true } });
+    open = { userId, channel };
+    channel
+      .on('broadcast', { event: 'ops' }, (message) => {
+        const poke = pokeSchema.safeParse(message);
+        for (const { groupId, onPoke } of listeners) {
+          if (!poke.success) onPoke(null);
+          else if (poke.data.payload.group === groupId) onPoke(poke.data.payload.seq);
+        }
+      })
+      .subscribe((status) => {
+        // Every (re)join pokes every group, because pokes sent while the socket was down are gone.
+        if (status === 'SUBSCRIBED') for (const { onPoke } of listeners) onPoke(null);
+        // The client rejoins after a lost connection, but not after the server closes the channel.
+        if (status === 'CLOSED' && open?.channel === channel) {
+          open = null;
+          setTimeout(follow, REOPEN_AFTER_MS);
+        }
+      });
+  }
+
+  /** Makes the open channel the one the signed-in user and the listeners need, or none. */
+  function follow() {
+    const wanted = listeners.size > 0 ? signedInAs : null;
+    if ((open?.userId ?? null) === wanted) return;
+    const left = open;
+    open = null;
+    if (left) void client.removeChannel(left.channel);
+    if (wanted !== null) join(wanted);
+  }
+
+  client.auth.onAuthStateChange((_event, session) => {
+    signedInAs = session?.user.id ?? null;
+    follow();
+  });
+
+  return (groupId, onPoke) => {
+    const listener = { groupId, onPoke };
+    listeners.add(listener);
+    follow();
+    return () => {
+      listeners.delete(listener);
+      follow();
+    };
+  };
 }
 
 export function createSupabaseBackend(client: SupabaseClient): LedgerBackend {
@@ -271,35 +338,7 @@ export function createSupabaseBackend(client: SupabaseClient): LedgerBackend {
       }
     },
 
-    subscribe(groupId, onPoke) {
-      const channel = client.channel(`ops:${groupId}`).on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'ops',
-          filter: `group_id=eq.${groupId}`,
-          select: ['seq'],
-        },
-        (insert) => {
-          const row = pokedRowSchema.safeParse(insert.new);
-          onPoke(row.success ? row.data.seq : null);
-        },
-      );
-      let stopped = false;
-      // Joined only once signed in, so the channel carries this user's token. Every (re)join
-      // pokes, because inserts made while the socket was down were never delivered.
-      void session().then(() => {
-        if (stopped) return;
-        channel.subscribe((status) => {
-          if (status === 'SUBSCRIBED') onPoke(null);
-        });
-      });
-      return () => {
-        stopped = true;
-        void client.removeChannel(channel);
-      };
-    },
+    subscribe: listenForPokes(client),
   };
 }
 
