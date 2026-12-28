@@ -51,7 +51,8 @@ Each model action is one step in the code that runs without an `await` in it, or
 | `fakeServer.ts` `joinGroup`, SQL `join_group`                            | `ServerEnter` without `publish`                                              |
 | `fakeServer.ts` `appendOps`, SQL `append_ops`, `insert_op`               | `ServerPush`, `Append_`                                                      |
 | `fakeServer.ts` `opsAfter`, `fakeBackend.ts` `pull`                      | `ServerPull`                                                                 |
-| `fakeServer.ts` `announce`, `supabaseBackend.ts` `subscribe`             | `Poke`                                                                       |
+| `fakeServer.ts` `announce`, SQL `tell_members`                           | `Poke`                                                                       |
+| `supabaseBackend.ts` `listenForPokes`                                    | `Poked`, `PokedWithoutSeq` (each rejoin)                                     |
 | `port.ts` `LedgerBackend` failures                                       | `Lose` (offline), `FailPush` (`failed`)                                      |
 
 Not covered: `reentering` (an account switch mid-push), `rereadUnreadable`, ops held only in memory (`unstored`), `forgetGroup` and the `forgotten` flag, `syncNow`'s promise, `outboxStuck` and `lastSyncedAt`.

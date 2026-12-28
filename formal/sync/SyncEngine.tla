@@ -4,7 +4,7 @@
 (* (src/features/group-ledger/sync/syncMachine.ts, driven by groupSync.ts),*)
 (* the phone's localStorage shared by its tabs (sync/deviceLog.ts), and    *)
 (* the server's rules (backend/fakeServer.ts and the SQL in                *)
-(* supabase/migrations/20261119120000_group_ledger.sql).                   *)
+(* supabase/migrations/).                                                  *)
 (*                                                                         *)
 (* One action here is one step that runs without interruption in the     *)
 (* code: a server transaction, or a tab's synchronous JS between two      *)
@@ -144,12 +144,13 @@ Hear(tabs, t, removed) ==
         THEN [tabs[u] EXCEPT !.events = Append(@, removed)]
         ELSE tabs[u]]
 
-\* Realtime: each insert pokes every open tab of every member phone, the sender's too, with its
-\* seq. The ops from `from` + 1 to `to` were just inserted.
+\* tell_members(): one poke to every open tab of every member phone, the sender's too, for a whole
+\* push, with the group's new head. The ops from `from` + 1 to `to` were just inserted; none is no poke.
 Poke(tabs, from, to) ==
     [u \in Tabs |->
-        IF PhoneOf[u] \in members /\ tabs[u].phase # "closed"
-        THEN [tabs[u] EXCEPT !.pokes = @ \cup ((from + 1)..to)] ELSE tabs[u]]
+        IF to > from /\ PhoneOf[u] \in members /\ tabs[u].phase # "closed"
+        THEN [tabs[u] EXCEPT !.pokes = @ \cup {IF Variant = "poke-old-head" THEN from ELSE to}]
+        ELSE tabs[u]]
 
 Reloaded(r, p, len, pending) == [r EXCEPT !.snapLen = SnapLen(len), !.snapPending = pending]
 

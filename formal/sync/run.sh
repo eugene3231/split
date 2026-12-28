@@ -34,6 +34,7 @@ variants=(
   "no-retry-timer:Liveness:Delivered"
   "ignore-pokes:Liveness:Converges"
   "forget-mid-run-poke:TwoTabs:QuietMeansConverged"
+  "poke-old-head:TwoPhones:QuietMeansConverged"
 )
 temporal=" Delivered Converges "
 

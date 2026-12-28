@@ -206,8 +206,8 @@ type OnPoke = (seq: number) => void;
 
 export interface ServerStore {
   transact<T>(rule: (state: ServerState) => Step<T>): Promise<Result<T>>;
-  /** Pokes the group's subscribers once for each new op, as Postgres does. */
-  announce(groupId: string, seqs: number[]): void;
+  /** Pokes the group's subscribers once with its new head, however many ops the push held. */
+  announce(groupId: string, seq: number): void;
   subscribe(groupId: string, onPoke: OnPoke): () => void;
 }
 
@@ -243,15 +243,15 @@ function createFakeServer(store: ServerStore): FakeServer {
     joinGroup: (caller, inviteCode) =>
       store.transact((state) => joinGroup(state, caller, inviteCode)),
     async appendOps(caller, groupId, ops) {
-      let inserted: number[] = [];
+      let headBefore = 0;
+      let head = 0;
       const reply = await store.transact((state) => {
         const step = appendOps(state, caller, groupId, ops);
-        const headBefore = state.groups[groupId]?.head ?? 0;
-        const seqs = step.state.groups[groupId]?.ops.map((op) => op.seq) ?? [];
-        inserted = seqs.filter((seq) => seq > headBefore);
+        headBefore = state.groups[groupId]?.head ?? 0;
+        head = step.state.groups[groupId]?.head ?? 0;
         return step;
       });
-      if (inserted.length > 0) store.announce(groupId, inserted);
+      if (head > headBefore) store.announce(groupId, head);
       return reply;
     },
     opsAfter: (caller, groupId, afterSeq, limit) =>
@@ -263,16 +263,14 @@ function createFakeServer(store: ServerStore): FakeServer {
   };
 }
 
-const announcementSchema = z.object({ groupId: z.string(), seqs: z.array(z.number()) });
+const announcementSchema = z.object({ groupId: z.string(), seq: z.number() });
 type Announcement = z.infer<typeof announcementSchema>;
 
 function createListeners() {
   const listeners = new Map<string, Set<OnPoke>>();
   return {
-    notify({ groupId, seqs }: Announcement) {
-      for (const seq of seqs) {
-        for (const onPoke of listeners.get(groupId) ?? []) onPoke(seq);
-      }
+    notify({ groupId, seq }: Announcement) {
+      for (const onPoke of listeners.get(groupId) ?? []) onPoke(seq);
     },
     subscribe(groupId: string, onPoke: OnPoke) {
       const group = listeners.get(groupId) ?? new Set();
@@ -295,7 +293,7 @@ export function createMemoryServer(): FakeServer {
       state = step.state;
       return step.reply;
     },
-    announce: (groupId, seqs) => queueMicrotask(() => listeners.notify({ groupId, seqs })),
+    announce: (groupId, seq) => queueMicrotask(() => listeners.notify({ groupId, seq })),
     subscribe: listeners.subscribe,
   });
 }
@@ -341,10 +339,10 @@ export function createLocalStorageServer(): FakeServer {
           };
         }
       }),
-    announce(groupId, seqs) {
+    announce(groupId, seq) {
       // A channel does not deliver to the tab that posted.
-      queueMicrotask(() => listeners.notify({ groupId, seqs }));
-      channel?.postMessage({ groupId, seqs });
+      queueMicrotask(() => listeners.notify({ groupId, seq }));
+      channel?.postMessage({ groupId, seq });
     },
     subscribe: listeners.subscribe,
   });

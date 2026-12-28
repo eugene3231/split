@@ -85,7 +85,7 @@ export interface LedgerBackend {
   pull(groupId: GroupId, afterSeq: number): Promise<Result<Pulled>>;
 
   /**
-   * Calls `onPoke` when the group may have new ops. `seq` is the new op's place in the log, so a
+   * Calls `onPoke` when the group may have new ops. `seq` is the last op's place in the log, so a
    * phone that already holds it need not pull; null when the server did not say, as on a
    * reconnect. It never carries the op: pull is the one way in.
    */

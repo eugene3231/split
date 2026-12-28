@@ -29,7 +29,7 @@ A TLA+ model of how group changes travel between phones: each tab's sync engine,
 ## Assumptions
 
 - Each tab's synchronous JavaScript between two awaits is one step. Two tabs are two processes, so `deviceLog.confirm`'s read of the stored log and its write are two steps: another tab may write in between.
-- Every insert pokes every open tab of every member phone, the sender's included, with the op's `seq`. Pokes arrive in any order. Supabase pokes again on every resubscribe, so a dropped socket delays a poke rather than losing it. That poke, and one from an error payload, has no `seq`; the model counts each as a fault.
+- Every push that adds an op pokes every open tab of every member phone once, the sender's included, with the group's new head. Pokes arrive in any order. The poke for `create_group`'s first op is left out, so the properties hold without it. The adapter pokes again on every rejoin, so a dropped socket delays a poke rather than losing it. That poke, and one that can't be read, has no `seq`; the model counts each as a fault.
 - A storage write reaches every other open tab of the phone as a `storage` event, in order.
 - A locked-out tab (invite opens nothing) is eventually shown again or comes back online.
 - One user per phone, never switching account; so the `reentering` step never runs.
@@ -48,6 +48,7 @@ A TLA+ model of how group changes travel between phones: each tab's sync engine,
 | `no-retry-timer`        | A failed run arms no retry timer.                                                         | `Delivered`           | 12 states (a cycle) |
 | `ignore-pokes`          | The engine ignores realtime pokes.                                                        | `Converges`           | 24 states (a cycle) |
 | `forget-mid-run-poke`   | A poke that lands during a run is not remembered.                                         | `QuietMeansConverged` | 21 states           |
+| `poke-old-head`         | A poke carries the head from before the push.                                             | `QuietMeansConverged` | 24 states           |
 
 ## Not covered
 
