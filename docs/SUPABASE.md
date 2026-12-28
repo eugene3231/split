@@ -38,9 +38,20 @@ The schema, row level security and functions are in `supabase/migrations/`. Eith
 - **Dashboard:** open **SQL Editor**, then paste and run each migration file once, oldest first.
 - **CLI:** `pnpm dlx supabase login`, `pnpm dlx supabase link --project-ref <ref>`, then `pnpm dlx supabase db push`.
 
-The second migration, `20261229000000_broadcast_pokes.sql`, tells phones about new changes through Realtime broadcast. It adds a policy to `realtime.messages`, a table Realtime makes for itself. If it stops with `relation "realtime.messages" does not exist`, nothing was changed; Supabase asks for a support ticket in that case.
+The second migration, `20261229000000_broadcast_pokes.sql`, tells phones about new changes through Realtime broadcast. It adds a policy to `realtime.messages`, a table Realtime makes for itself. If it stops with `relation "realtime.messages" does not exist`, nothing was changed; Supabase asks for a support ticket in that case. It also stops, with `phones would never hear of new changes`, if the role running it may not write to that table.
+
+A poke that fails never fails the save, so nobody sees an error. If friends' expenses only show up after a reload, add one and run this in **SQL Editor**:
+
+```sql
+select count(*) from realtime.messages
+where event = 'ops' and inserted_at > now() at time zone 'utc' - interval '1 hour';
+```
+
+Zero means the database sends no pokes. **Logs → Postgres** then has a warning that starts with `tell_members:` or `WarnSendingBroadcastMessage:` and gives the reason.
 
 It needs no project setting. Every channel the app opens is private, so you can also turn off **Allow public access to channels** in **Realtime → Settings**. That disconnects every phone once, and a version of the app from before that migration can no longer open its channels.
+
+Version 3 of the CLI needs `db push --remote`. Without the flag it pushes to a database on your own machine.
 
 ## 4. Set the env vars
 

@@ -8,6 +8,7 @@ import {
 } from '@features/group-ledger/backend/testing/backendContract';
 import {
   createPgliteProject,
+  installPokesAfter,
   type PgliteProject,
 } from '@features/group-ledger/backend/testing/pgliteSupabase';
 import { newUuid } from '@features/group-ledger/logic/ids';
@@ -313,4 +314,24 @@ describe('who the migration tells about new ops', () => {
     expect(pushed).toEqual({ ok: true, value: { accepted: [op.id], rejected: [] } });
     expect(pulled.ok && pulled.value.ops.map(({ id, seq }) => [id, seq])).toEqual([[op.id, 2]]);
   });
+});
+
+describe('installing the pokes migration', () => {
+  it('works for a project owner who is not a superuser', async () => {
+    expect(await installPokesAfter('')).toBeNull();
+  }, 60_000);
+
+  it.each([
+    ['write a message', 'revoke insert on realtime.messages from project_owner'],
+    ['get past row level security', 'alter table realtime.messages force row level security'],
+    ['call its send', 'revoke execute on function realtime.send from public'],
+  ])(
+    'stops, rather than lose every poke in silence, when the owner may not %s',
+    async (_what, change) => {
+      expect(await installPokesAfter(change)).toMatch(
+        /phones would never hear of new changes: project_owner may not write/,
+      );
+    },
+    60_000,
+  );
 });

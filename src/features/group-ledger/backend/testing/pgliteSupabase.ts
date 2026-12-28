@@ -54,6 +54,40 @@ const REALTIME_BASELINE = `
   $$;
 `;
 
+const POKES_MIGRATION = '/supabase/migrations/20261229000000_broadcast_pokes.sql';
+
+/**
+ * Runs the pokes migration as a role that is not a superuser, as on a hosted project, after
+ * `change` has altered what that role may do. Gives the error that stopped it, or null.
+ */
+export async function installPokesAfter(change: string): Promise<string | null> {
+  const db = new PGlite();
+  try {
+    await db.exec(SUPABASE_BASELINE);
+    await db.exec(REALTIME_BASELINE);
+    for (const path of Object.keys(migrations).sort()) {
+      if (path < POKES_MIGRATION) await db.exec(migrations[path]);
+    }
+    await db.exec(`
+      create role project_owner;
+      grant usage on schema realtime, auth to project_owner;
+      grant usage, create on schema public to project_owner;
+      alter table realtime.messages owner to project_owner;
+      alter table public.groups owner to project_owner;
+      alter table public.ops owner to project_owner;
+      alter publication supabase_realtime owner to project_owner;
+      ${change};
+      set role project_owner;
+    `);
+    await db.exec(migrations[POKES_MIGRATION]);
+    return null;
+  } catch (error) {
+    return (error as Error).message;
+  } finally {
+    await db.close();
+  }
+}
+
 type Role = 'anon' | 'authenticated';
 type RpcShape = 'nothing' | 'value' | 'rows';
 
