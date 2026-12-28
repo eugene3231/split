@@ -30,6 +30,9 @@ export default defineConfig({
     // Only to catch a hang. The default 5s fails good tests while other checkouts use the CPU.
     testTimeout: 30_000,
     setupFiles: ['./src/tests/setup.ts'],
+    // The CI workflow keeps the compiled files between runs. Not used locally, where a renamed file
+    // would leave its importers pointing at the old path.
+    experimental: { fsModuleCache: Boolean(process.env.CI) },
     // No test imports the setup files, so `--changed` would not see an edit to them.
     forceRerunTriggers: [...configDefaults.forceRerunTriggers, '**/src/tests/setup*.ts'],
     projects: [
