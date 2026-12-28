@@ -64,6 +64,7 @@ Shipped journeys, all proven:
 - `confirm-scan-replace` scans an untouched receipt, then checks that scanning over entered items asks first, sends nothing on cancel, and sends one request on confirm.
 - `try-sample` taps the Lunch for 3 link on a blank first screen and lands on Items, after checking the link goes while someone is listed.
 - `reset-split` opens `Reset split` from the header menu on Items, checks that Cancel and Escape keep the split, and that confirming empties it, lands on People and survives a reload.
+- `menu-dialog-restyle` loads Dinner for 12, opens and closes the header menu and a dialog, and counts from a browser trace that neither restyles the page, and that the page behind takes no taps.
 
 To prove a change, write a journey that does what a user would do. A journey is a module whose default export receives:
 

@@ -348,6 +348,33 @@
   }
 }
 
+/* An open menu or dialog keeps taps off the page by setting `pointer-events: none` on the body, and
+   its scroll lock sets a variable there. Both are inherited, so each one restyled every element.
+   Here they stop at the body, and a shield over the page takes the taps. The shield sits above the
+   bottom bar and, coming before them in the body, below every menu and dialog. It stays in the body
+   when hidden: Safari restyles the page if `#root` stops being the last child. */
+#page-shield {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+
+body[style*='pointer-events: none'] {
+  > #root {
+    pointer-events: auto;
+  }
+  > #page-shield {
+    display: block;
+    pointer-events: auto;
+  }
+}
+
+@property --removed-body-scroll-bar-size {
+  syntax: '*';
+  inherits: false;
+}
+
 body {
   background-color: var(--color-surface);
   font-feature-settings: 'cv11', 'ss01';
