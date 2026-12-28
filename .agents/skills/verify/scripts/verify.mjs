@@ -332,7 +332,7 @@ async function run(args) {
   const browser = await launchBrowser(options.headed);
   let passed;
   try {
-    passed = await drive(options, instance, browser);
+    passed = await drive({ ...options, filmstrip: true }, instance, browser);
   } finally {
     await browser.close();
   }
@@ -387,7 +387,7 @@ async function drive(options, instance, browser, log = console.log) {
 
   const main = await openContext('main');
   const { page } = main;
-  await main.context.tracing.start({ screenshots: true, snapshots: true });
+  await main.context.tracing.start({ screenshots: options.filmstrip, snapshots: true });
 
   const profiles = [];
   // A second person: a separate browser profile with its own localStorage, on the same app.
@@ -535,12 +535,14 @@ async function sweep(args) {
     try {
       for (let next = queue.shift(); next; next = queue.shift()) {
         const lines = [];
-        const passed = await drive({ ...next, on, offline: true }, instance, browser, (line) =>
-          lines.push(line),
-        ).catch((error) => {
-          lines.push(String(error.stack ?? error));
-          return false;
-        });
+        // The filmstrip encodes every frame the page draws, a fifth of a sweep's time.
+        const options = { ...next, on, offline: true, filmstrip: false };
+        const passed = await drive(options, instance, browser, (line) => lines.push(line)).catch(
+          (error) => {
+            lines.push(String(error.stack ?? error));
+            return false;
+          },
+        );
         console.log(`${passed ? 'ok  ' : 'FAIL'} ${next.journey} (${next.viewport})`);
         if (passed) continue;
         failures++;

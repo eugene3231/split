@@ -112,7 +112,7 @@ Each run writes to `.verify/evidence/<timestamp>-<journey>-<viewport>-<head|base
 
 - `NN-<step>.png` is a full-page screenshot after each step, and `NN-failure.png` is the one taken when a step throws. Before each shot the kit moves the pointer off the page, waits for web fonts, and ends CSS animations, so no hover fill, fallback font, or half-faded card gets in.
 - `run.json` holds the pass/fail, each step with its time and screenshot, console errors, page errors, and every request that left the app's origin.
-- `trace.zip` opens with `pnpm exec playwright show-trace <path>` and has DOM snapshots and a filmstrip.
+- `trace.zip` opens with `pnpm exec playwright show-trace <path>` and has DOM snapshots, and a filmstrip unless `sweep` made it. Use `run` on one journey to get the filmstrip.
 - Whatever the journey saved, such as `*.aria.yml`, `clipboard.txt`, or a downloaded `export-*.png`.
 
 Proof standards:
