@@ -87,7 +87,10 @@ beforeEach(() => {
   vi.mocked(describeActivity).mockClear();
 });
 
-afterEach(() => window.history.replaceState(null, '', '/'));
+afterEach(() => {
+  vi.useRealTimers();
+  window.history.replaceState(null, '', '/');
+});
 
 describe('a long group', () => {
   it('ends up with every expense on the page, newest first', () => {
@@ -110,6 +113,18 @@ describe('a long group', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     expect(rowsDrawn).not.toHaveBeenCalled();
+  });
+
+  it('stops calling a day today once the day is over', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 28, 23, 59) });
+    render(<GroupScreen group={groupOf(LONG)} />);
+    expect(screen.getByText('Today')).toBeInTheDocument();
+
+    vi.setSystemTime(new Date(2026, 9, 29, 0, 1));
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+
+    expect(screen.queryByText('Today')).not.toBeInTheDocument();
+    expect(screen.getByText('Yesterday')).toBeInTheDocument();
   });
 
   it("draws each expense once when a friend's change arrives", () => {

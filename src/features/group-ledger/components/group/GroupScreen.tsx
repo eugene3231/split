@@ -3,7 +3,7 @@ import type { MyGroup } from '@features/group-ledger/hooks/useGroup';
 import { useFirstRowsFirst } from '@features/group-ledger/hooks/useFirstRowsFirst';
 import { useJoinedGroupsStore } from '@features/group-ledger/sync/joinedGroupsStore';
 import { describeBalance, describeMyBalance } from '@features/group-ledger/logic/describe';
-import { memberIdsOf } from '@features/group-ledger/logic/ids';
+import { memberIdsOf, todayLocalDate } from '@features/group-ledger/logic/ids';
 import { DIRECTION_TEXT, buttonClass } from '@features/group-ledger/components/ui/classes';
 import { Button } from '@features/group-ledger/components/ui/Button';
 import { Icon, IconButton, IconLink } from '@features/group-ledger/components/ui/IconButton';
@@ -146,7 +146,7 @@ export function GroupScreen({ group }: { group: MyGroup }) {
             )}
           </div>
         ) : (
-          <EntryList group={listed} />
+          <EntryList group={listed} today={todayLocalDate()} />
         )}
       </main>
 
