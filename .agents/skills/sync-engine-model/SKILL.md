@@ -13,10 +13,10 @@ The skill lives in `.agents/skills/sync-engine-model/` so any harness can read i
 
 ## Last synced
 
-The model describes the code at commit `e4b03893eb77846c2538cb6e9afb7d201aee6eaf`. To see what changed in covered code since:
+The model describes the code at commit `2e200d9bfacaf81f77261f053c4fe3db74101e38`. To see what changed in covered code since:
 
 ```bash
-git log --oneline e4b03893eb77846c2538cb6e9afb7d201aee6eaf..HEAD -- \
+git log --oneline 2e200d9bfacaf81f77261f053c4fe3db74101e38..HEAD -- \
   src/features/group-ledger/sync/syncMachine.ts src/features/group-ledger/sync/groupSync.ts \
   src/features/group-ledger/sync/deviceLog.ts src/features/group-ledger/backend/fakeServer.ts \
   src/features/group-ledger/backend/port.ts supabase/migrations/20261119120000_group_ledger.sql
