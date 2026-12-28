@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createPatientRefresh } from '@features/group-ledger/backend/patientRefresh';
 import { createSupabaseBackend } from '@features/group-ledger/backend/supabaseBackend';
 import {
   createdOp,
@@ -14,6 +15,7 @@ import {
 import { newUuid } from '@features/group-ledger/logic/ids';
 
 let project: PgliteProject;
+const refresh = createPatientRefresh('contract');
 
 beforeAll(async () => {
   project = await createPgliteProject();
@@ -24,13 +26,13 @@ afterAll(async () => {
 });
 
 describeBackendContract('the migration, through the Supabase adapter', async () => ({
-  phone: async () => createSupabaseBackend((await project.client()).client),
+  phone: async () => createSupabaseBackend((await project.client()).client, refresh),
 }));
 
 describe('what the migration lets a client do to the tables', () => {
   async function groupWithOneOp() {
     const ana = await project.client();
-    const backend = createSupabaseBackend(ana.client);
+    const backend = createSupabaseBackend(ana.client, refresh);
     const group = newGroup();
     await backend.publishGroup(group, createdOp());
     return { ana, group };
@@ -158,7 +160,7 @@ describe('what the migration lets a client do to the tables', () => {
   it('keeps the log when the account that wrote it is deleted', async () => {
     const { ana, group } = await groupWithOneOp();
     const ben = await project.client();
-    await createSupabaseBackend(ben.client).joinGroup(group.inviteCode);
+    await createSupabaseBackend(ben.client, refresh).joinGroup(group.inviteCode);
 
     await project.deleteUser(ana.userId);
     const asBen = await project.sql(ben.userId, 'authenticated', countOps(group.groupId));

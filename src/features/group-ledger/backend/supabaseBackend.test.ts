@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
 import type { GroupId } from '@features/group-ledger/domain/types';
+import { createPatientRefresh } from '@features/group-ledger/backend/patientRefresh';
 import { createSupabaseBackend } from '@features/group-ledger/backend/supabaseBackend';
 import {
   createdOp,
@@ -42,7 +43,10 @@ function fakeClient(user: typeof anonymous | typeof linked | null = anonymous) {
     auth,
     channel,
     client,
-    backend: createSupabaseBackend(client as unknown as SupabaseClient),
+    backend: createSupabaseBackend(
+      client as unknown as SupabaseClient,
+      createPatientRefresh('unit'),
+    ),
   };
 }
 
