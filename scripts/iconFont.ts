@@ -12,32 +12,39 @@ const subsetterWasm = import.meta.resolve('harfbuzzjs/dist/harfbuzz-subset.wasm'
 /** The app draws every icon at the font's regular weight, so the subset has no other. */
 const WEIGHT = 400;
 
-/**
- * Writes the icon font at startup with only the named icons, and lets CSS reach it as
- * `@icon-font/material-symbols-outlined.woff2`.
- */
+/** Lets CSS reach a font with only the named icons as `@icon-font/material-symbols-outlined.woff2`. */
 export function iconFont(names: readonly string[]): Plugin {
+  return builtFont('icon-font', 'material-symbols-outlined.woff2', () => subsetIconFont(names));
+}
+
+/** Writes a font at startup, and lets CSS reach it as `@<name>/<fileName>`. */
+export function builtFont(name: string, fileName: string, make: () => Promise<Uint8Array>): Plugin {
   return {
-    name: 'icon-font',
+    name,
     apply: (_, { mode }) => mode !== 'test',
     async config() {
-      const dir = path.resolve(import.meta.dirname, '../node_modules/.cache/icon-font');
-      const file = path.join(dir, 'material-symbols-outlined.woff2');
+      const dir = path.resolve(import.meta.dirname, '../node_modules/.cache', name);
+      const file = path.join(dir, fileName);
       const partial = `${file}.${process.pid}`;
 
       await mkdir(dir, { recursive: true });
-      await writeFile(partial, await subsetIconFont(names));
+      await writeFile(partial, await make());
       // A dev server and a build can run at once, and neither may read a half-written font.
       await rename(partial, file);
 
-      return { resolve: { alias: { '@icon-font': dir } } };
+      return { resolve: { alias: { [`@${name}`]: dir } } };
     },
   };
 }
 
 export async function subsetIconFont(names: readonly string[]): Promise<Uint8Array> {
   const font = await decompress(await readFile(fileURLToPath(fullFont)));
-  return compress(await subset(font, new Set(names.join('')), iconGlyphs(font, names)));
+  return compress(
+    await subset(font, new Set(names.join('')), {
+      glyphs: iconGlyphs(font, names),
+      weight: WEIGHT,
+    }),
+  );
 }
 
 /** An icon is a ligature of its name. Many have a second glyph, which the font swaps in when filled. */
@@ -89,10 +96,10 @@ const HB_SUBSET_FLAGS_NO_LAYOUT_CLOSURE = 0x200;
 const WGHT_TAG = 0x77676874;
 
 /** harfbuzzjs ships the subsetter only as WebAssembly. Its memory goes when the instance does. */
-async function subset(
+export async function subset(
   fontData: Uint8Array,
   characters: Set<string>,
-  glyphs: Set<number>,
+  { glyphs = new Set<number>(), weight }: { glyphs?: Set<number>; weight?: number } = {},
 ): Promise<Uint8Array> {
   const { instance } = await WebAssembly.instantiate(await readFile(fileURLToPath(subsetterWasm)));
   const hb = instance.exports as unknown as Subsetter;
@@ -107,14 +114,14 @@ async function subset(
 
   const input = hb.hb_subset_input_create_or_fail();
   hb.hb_subset_input_set_flags(input, HB_SUBSET_FLAGS_NO_LAYOUT_CLOSURE);
-  hb.hb_subset_input_pin_axis_location(input, face, WGHT_TAG, WEIGHT);
+  if (weight) hb.hb_subset_input_pin_axis_location(input, face, WGHT_TAG, weight);
   const unicodeSet = hb.hb_subset_input_unicode_set(input);
   for (const character of characters) hb.hb_set_add(unicodeSet, character.charCodeAt(0));
   const glyphSet = hb.hb_subset_input_glyph_set(input);
   for (const glyph of glyphs) hb.hb_set_add(glyphSet, glyph);
 
   const result = hb.hb_subset_or_fail(face, input);
-  if (!result) throw new Error('HarfBuzz could not subset the icon font.');
+  if (!result) throw new Error('HarfBuzz could not subset the font.');
 
   const blob = hb.hb_face_reference_blob(result);
   return new Uint8Array(
