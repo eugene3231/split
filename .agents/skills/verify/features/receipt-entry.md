@@ -10,6 +10,7 @@ The Receipt step is where a user records what was on the bill: items and prices,
 - `receipt-printed-total` enters the printed total and shows the reconciliation notice when it differs. **Not yet driven.**
 - `receipt-multi` adds receipts as tabs, removes one that is not open after a confirm dialog, and names each new one uniquely. **Proven by `receipt-tabs`.**
 - `receipt-scan` uploads a photo and fills items and charges from Gemini. **Proven by `receipt-scan`.**
+- `receipt-scan-large-photo` sends a camera photo to Gemini as an upright JPEG of at most 3072 px, and a small one as it is. **Proven by `scan-large-photo`.**
 - `receipt-scan-next-step` makes scanning the one solid action on the card once a photo is there. Without a key that button reads `Add Gemini key to scan` and opens the key dialog. After a successful scan it drops to an outlined `Scan again`. **Proven by `scan-next-step`.**
 - `receipt-scan-replace` asks `Replace this receipt's items?` before a scan over anything it would replace: a named, priced or discounted item, a printed total, rounding, a changed charge, or an earlier scan. An untouched receipt scans straight away. **Proven by `confirm-scan-replace`.**
 

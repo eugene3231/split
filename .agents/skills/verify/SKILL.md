@@ -57,6 +57,7 @@ Shipped journeys, all proven:
 - `test-split-summary` loads `Lunch for 3` from the header menu, walks to the summary, checks each card's total, copies the text summary, saves the PNG, and reloads to prove persistence.
 - `foreign-totals` bills one receipt in MYR beside a blank SGD one, and checks that the Items rail, the bottom bar, the summary, the copied text and both PNGs stay in MYR.
 - `receipt-scan` saves a Gemini key, uploads a photo, answers Gemini with a fixture through `page.route`, and checks the request, the filled items, the detected charges, and the saved draft.
+- `scan-large-photo` scans a 12 MP photo that EXIF turns on its side, and checks that Gemini is sent it upright, 3072 px high, in under half the bytes and with no EXIF.
 - `receipt-tabs` adds three receipts, removes one that is not open with a real press and a confirm, and checks the open receipt stays open, focus lands on its tab, and the next new receipt gets an unused name and the open receipt's currency.
 - `confirm-destructive` proves `Remove all` and `Split all evenly` each ask first, that Cancel changes nothing, and that the saved draft changes only after the confirm.
 - `separate-profiles` opens a second browser profile beside the first and proves each keeps its own saved split. Copy it for any flow with two people on two devices.

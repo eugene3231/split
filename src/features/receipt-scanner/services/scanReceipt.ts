@@ -1,5 +1,6 @@
 import type { OcrResponse } from '@shared/types';
 import { analyzeReceiptWithGemini } from '@features/receipt-scanner/api/geminiApi';
+import { shrinkPhoto } from '@features/receipt-scanner/services/shrinkPhoto';
 import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
 
 interface ScanReceiptArgs {
@@ -29,7 +30,8 @@ export async function scanReceipt({
   useScanStore.getState().startScan(receiptId);
 
   try {
-    const payload = await analyzeReceiptWithGemini(receiptFile, apiKeyInput, model);
+    const photo = await shrinkPhoto(receiptFile);
+    const payload = await analyzeReceiptWithGemini(photo, apiKeyInput, model);
     if (!isCurrent()) return null;
     useScanStore.getState().setScanWarnings(receiptId, payload.warnings);
     return payload;
