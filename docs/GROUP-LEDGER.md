@@ -117,10 +117,11 @@ Routing is a typed `Route` union with an exhaustive switch, about 80 lines. A ro
 
 ## Long lists
 
-A group screen and its activity list hold every row ever, and a shared flat can reach a thousand. Three things keep them quick, and every row stays on the page for find, a screen reader and Back:
+A group screen and its activity list hold every row ever, and a shared flat can reach a thousand. This keeps them quick, and every row stays on the page for find, a screen reader and Back:
 
 - **First rows first.** `useFirstRowsFirst` draws 40 rows, then all of them right after. When the browser is about to restore a scroll position (Back, Forward, a reload) it draws them all at once, or the page would be too short to scroll to.
-- **Off-screen rows are skipped.** An expense row has `content-visibility: auto`, so the browser does not style, lay out or paint what is inside it until it is near the screen. The row's `contain-intrinsic-height` must match the height it is drawn at, or Back lands on another row. The `group-long-list` journey checks that. Chromium leaves the inside of a skipped row out of what a screen reader gets, so the link carries its words as an `aria-label`. An activity row is not a link and wraps to any height, so it is not skipped.
+- **Off-screen rows are skipped.** An expense row is a `two-line-row` (`src/index.css`): its link has `content-visibility: auto`, so the browser does not style, lay out or paint what is inside until it is near the screen. Two empty lines of text on the row itself set its height and the link adds nothing to it, so the height is the same skipped or drawn, at any text size. A row's title and detail must each stay on one line. Safari before 26 draws every row, because its find on page misses skipped ones.
+- **The link carries its words.** Chromium leaves the inside of a skipped row out of what a screen reader gets, so the link has them as an `aria-label`. `GroupScreen.test.tsx` compares the label with the words each kind of row shows. An activity row is not a link and wraps to any height, so it is not skipped.
 - **`memo` on both lists.** Opening a sheet draws no row again, and a change draws the list once, in the background.
 
 ## Offline

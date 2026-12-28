@@ -41,15 +41,21 @@ export default async function groupLongList({ page: ana, step, shot, url, assert
   });
 
   await step(
-    'a row holds the height it has once drawn, so nothing moves as it scrolls in',
+    'a row is as tall blank as drawn, at any text size and whatever is in it',
     async () => {
       const height = () => ana.evaluate(() => document.documentElement.scrollHeight);
-      const skipping = await height();
-      const style = await ana.addStyleTag({
-        content: '* { content-visibility: visible !important }',
-      });
-      assert.equal(await height(), skipping);
-      await style.evaluate((element) => element.remove());
+      const drawn = '* { content-visibility: visible !important }';
+      for (const change of [
+        'li {}',
+        'html { font-size: 200% }',
+        'li a span { line-height: 5rem }',
+      ]) {
+        const changed = await ana.addStyleTag({ content: change });
+        const blank = await height();
+        const all = await ana.addStyleTag({ content: drawn });
+        assert.equal(await height(), blank, change);
+        for (const style of [changed, all]) await style.evaluate((element) => element.remove());
+      }
     },
   );
 

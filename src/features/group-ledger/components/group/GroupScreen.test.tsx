@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MyGroup } from '@features/group-ledger/hooks/useGroup';
 import { ActivityScreen } from '@features/group-ledger/components/activity/ActivityScreen';
+import { asEntryId, asLocalDate } from '@features/group-ledger/logic/ids';
+import { postReceipt } from '@features/group-ledger/logic/post';
 import { computeBalances } from '@features/group-ledger/logic/balances';
 import { describeActivity, describeEntryRow } from '@features/group-ledger/logic/describe';
 import {
@@ -20,6 +22,7 @@ import {
 } from '@features/group-ledger/logic/testHelpers';
 import type { Change, PendingOp } from '@features/group-ledger/domain/types';
 import { navigate } from '@shared/routing';
+import { makeItem, makeReceipt } from '../../../../tests/integration/testHelpers';
 import { GroupScreen } from './GroupScreen';
 
 vi.mock('@features/group-ledger/logic/describe', async (importActual) => {
@@ -133,18 +136,73 @@ describe('a long group', () => {
   });
 });
 
+/** The words a row shows, icons and avatars left out. */
+function wordsShownIn(link: Element): string {
+  const words: string[] = [];
+  const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const text = walker.currentNode;
+    if (!text.parentElement?.closest('[aria-hidden]')) words.push(text.textContent ?? '');
+  }
+  return words.join(' ');
+}
+
 describe('an expense row', () => {
-  it('is named by every word it shows', () => {
+  const receipt = postReceipt(
+    {
+      id: asEntryId('receipt'),
+      title: 'Ramen',
+      date: asLocalDate('2026-11-19'),
+      currency: 'SGD',
+      rate: 1,
+      payment: { payer: ben, others: {} },
+    },
+    makeReceipt({
+      items: [makeItem({ assignment: { shares: { [ana]: 1 }, unassignedShare: 0 } })],
+    }),
+    [makeMember(ana), makeMember(ben)],
+  );
+  const entries = {
+    'an expense I paid': makeExpense('Taxi', { [ana]: 500, [ben]: 500 }),
+    'an expense in another currency': makeExpense(
+      'Lunch',
+      { [ana]: 900, [ben]: 900 },
+      { currency: 'JPY', rate: 0.009, payer: ben },
+    ),
+    'an expense several people paid': makeExpense(
+      'Hotel',
+      { [ana]: 500, [ben]: 500 },
+      { others: { [ben]: 400 } },
+    ),
+    'an expense I am not in': makeExpense('Gift', { [ben]: 500 }, { payer: ben }),
+    'an expense with no title': makeExpense('blank', { [ana]: 500, [ben]: 500 }, { title: '' }),
+    'a receipt': receipt,
+    'a payment': makeTransfer('paid', ben, ana, 1250),
+  };
+
+  it.each(Object.entries(entries))('is named by the words it shows: %s', (_, entry) => {
+    if (entry === null) throw new Error('the receipt did not post');
+    const change: Change = { kind: 'entry.put', entry, base: null };
+
+    for (const group of [groupWith([change]), groupWith([], [pending(1, change)])]) {
+      const { unmount } = render(<GroupScreen group={group} />);
+      const [link] = entryLinks();
+      expect(link.getAttribute('aria-label')).toBe(wordsShownIn(link));
+      expect(link.getAttribute('aria-label')).not.toBe('');
+      unmount();
+    }
+  });
+
+  it('says so when it waits to sync', () => {
     const paid: Change = {
       kind: 'entry.put',
       entry: makeTransfer('t', ben, ana, 1250),
       base: null,
     };
-    render(<GroupScreen group={groupWith([expense(0)], [pending(1, paid)])} />);
+    render(<GroupScreen group={groupWith([], [pending(1, paid)])} />);
 
-    expect(entryLinks().map((link) => link.getAttribute('aria-label'))).toEqual([
+    expect(entryLinks()[0]).toHaveAccessibleName(
       'Ben paid you Waiting to sync $12.50 you got $12.50',
-      'e0 You paid $10.00 you lent $5.00',
-    ]);
+    );
   });
 });
