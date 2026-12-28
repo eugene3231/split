@@ -72,7 +72,8 @@ export default defineConfig({
       },
     ],
     coverage: {
-      provider: 'v8',
+      // v8 also records jsdom and every other script a test loads, which made the run a fifth slower.
+      provider: 'istanbul',
       reporter: ['text', 'text-summary', 'html', 'lcov'],
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
