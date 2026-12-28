@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { shrinkPhoto } from '@features/receipt-scanner';
 
 /**
@@ -6,22 +6,27 @@ import { shrinkPhoto } from '@features/receipt-scanner';
  * photo that the scan sends, so the full one, hundreds of MB once decoded, is opened only once.
  */
 export function useReceiptPreview(file: File | null): string | null {
-  const [preview, setPreview] = useState<{ file: File; url: string } | null>(null);
+  const [shrunk, setShrunk] = useState<{ file: File; photo: File } | null>(null);
 
   useEffect(() => {
     if (!file?.type.startsWith('image/')) return;
-    let url: string | undefined;
-    let isGone = false;
+    let isReplaced = false;
     void shrinkPhoto(file).then((photo) => {
-      if (isGone) return;
-      url = URL.createObjectURL(photo);
-      setPreview({ file, url });
+      if (!isReplaced) setShrunk({ file, photo });
     });
     return () => {
-      isGone = true;
-      if (url) URL.revokeObjectURL(url);
+      isReplaced = true;
     };
   }, [file]);
 
-  return preview?.file === file ? (preview?.url ?? null) : null;
+  const photo = shrunk?.file === file ? shrunk?.photo : undefined;
+  const url = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
+
+  useEffect(() => {
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [url]);
+
+  return url;
 }
