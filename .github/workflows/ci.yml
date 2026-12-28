@@ -4,9 +4,8 @@ on:
   push:
     branches:
       - main
+  # Every base branch, so a pull request stacked on another one is checked too.
   pull_request:
-    branches:
-      - main
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
