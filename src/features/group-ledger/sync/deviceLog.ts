@@ -26,25 +26,34 @@ const outboxOpSchema: z.ZodType<OutboxOp> = z.object({
 });
 
 export interface DeviceLog {
-  /** In `seq` order from 1 with no gaps. */
+  /**
+   * In `seq` order from 1 with no gaps. Read from storage each time, unless the log did not fit:
+   * then this tab holds the whole of it in memory for as long as storage stays as it was.
+   */
   confirmed(): ConfirmedOp[];
-  /** Every op the server has not confirmed, in the order this phone made them. */
+  /** Every op of this phone that no stored log holds yet, in the order this phone made them. */
   outbox(): OutboxOp[];
+  /** The outbox without the ops the server confirmed that only wait for room to store the log. */
+  unsent(): OutboxOp[];
   pending(): PendingOp[];
   /**
    * Stored before it returns, so the op survives a reload that comes before any network call.
    * When storage is full it is kept in memory instead, and counted by `unstored` until confirmed.
    */
   appendPending(change: Change): PendingOp;
-  /** Pending ops held only in memory because storage was full. A reload would lose them. */
+  /** Unsent ops held only in memory because storage was full. A reload would lose them. */
   unstored(): number;
   /**
-   * Takes ops the server confirmed and retires the pending ops among them. Safe to repeat.
+   * Takes ops the server confirmed. Pending ops retire once a log that holds them is stored, so a
+   * phone too full to store it keeps them. Safe to repeat.
+   *
    * It reads the stored log and writes it back in one synchronous step, but two tabs are two
    * processes, so one tab's write can still leave out a page the other just wrote. The engine
    * hears that as a `storage` event with a shorter log and pulls again.
    */
   confirm(ops: readonly ConfirmedOp[]): void;
+  /** Tries again to store a log that did not fit. True when it now is stored. */
+  storeAgain(): boolean;
   /** Forgets pending ops the server will never take. */
   drop(opIds: readonly OpId[]): void;
   /** The user this phone last entered the group as: created it or joined it on the server. */
@@ -70,6 +79,14 @@ function storageKeys(prefix: string): string[] {
   }
 }
 
+function readKey(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 function removeKey(key: string): void {
   try {
     window.localStorage.removeItem(key);
@@ -85,21 +102,47 @@ export function openDeviceLog(
 ): DeviceLog {
   const prefix = `split:g:${profile}:${groupId}:`;
   const outPrefix = `${prefix}out:`;
-  const confirmedStore = jsonStorage(
-    'localStorage',
-    `${prefix}confirmed`,
-    lenientArray(confirmedOpSchema),
-  );
-  const memberStore = jsonStorage('localStorage', `${prefix}member`, idSchemas.userId);
+  const confirmedKey = `${prefix}confirmed`;
+  const confirmedSchema = lenientArray(confirmedOpSchema);
+  const memberKey = `${prefix}member`;
+  const memberStore = jsonStorage('localStorage', memberKey, idSchemas.userId);
   const orderStore = jsonStorage(
     'localStorage',
     `split:g:${profile}:order`,
     z.number().int().nonnegative(),
   );
   const unsaved = new Map<OpId, PendingOp>();
+  /**
+   * The whole confirmed log when it did not fit, and what storage held when the write failed. A
+   * different `text` is another tab's write, which wins. `member` tells a group another tab forgot
+   * from one that never had any log stored: both leave `text` null.
+   */
+  let overflow: { ops: ConfirmedOp[]; text: string | null; member: string | null } | null = null;
 
-  function confirmed(): ConfirmedOp[] {
-    return withoutGaps(confirmedStore.load() ?? []);
+  /** The confirmed log, given the `text` storage holds for it now. */
+  function logOver(text: string | null): ConfirmedOp[] {
+    if (overflow?.text === text && overflow.member === readKey(memberKey)) return overflow.ops;
+    overflow = null;
+    return text === null ? [] : withoutGaps(parseJson(text, confirmedSchema) ?? []);
+  }
+
+  const confirmed = () => logOver(readKey(confirmedKey));
+
+  /** `text` is what storage held when `ops` was worked out from it. */
+  function store(ops: ConfirmedOp[], text: string | null): boolean {
+    try {
+      window.localStorage.setItem(confirmedKey, JSON.stringify(ops));
+    } catch {
+      overflow = { ops, text, member: readKey(memberKey) };
+      return false;
+    }
+    overflow = null;
+    const stored = new Set<string>(ops.map((op) => op.id));
+    for (const key of storageKeys(outPrefix)) {
+      if (stored.has(key.slice(outPrefix.length))) removeKey(key);
+    }
+    for (const id of unsaved.keys()) if (stored.has(id)) unsaved.delete(id);
+    return true;
   }
 
   function outbox(): OutboxOp[] {
@@ -114,6 +157,13 @@ export function openDeviceLog(
     );
   }
 
+  function unsent(): OutboxOp[] {
+    const queued = outbox();
+    if (overflow === null || queued.length === 0) return queued;
+    const onServer = new Set(confirmed().map((op) => op.id));
+    return queued.filter((op) => !onServer.has(op.id));
+  }
+
   function pending(): PendingOp[] {
     return outbox().flatMap((op) => {
       const change = parseChange(op.change);
@@ -124,8 +174,9 @@ export function openDeviceLog(
   return {
     confirmed,
     outbox,
+    unsent,
     pending,
-    unstored: () => unsaved.size,
+    unstored: () => (unsaved.size === 0 ? 0 : unsent().filter((op) => unsaved.has(op.id)).length),
 
     appendPending(change) {
       const lastOrder = Math.max(orderStore.load() ?? 0, ...outbox().map((op) => op.order));
@@ -146,16 +197,17 @@ export function openDeviceLog(
 
     confirm(ops) {
       if (ops.length === 0) return;
-      const bySeq = new Map(confirmed().map((op) => [op.seq, op]));
+      const text = readKey(confirmedKey);
+      const bySeq = new Map(logOver(text).map((op) => [op.seq, op]));
       for (const op of ops) bySeq.set(op.seq, op);
-      confirmedStore.save(withoutGaps([...bySeq.values()]));
+      store(withoutGaps([...bySeq.values()]), text);
+    },
 
-      const held = new Set(confirmed().map((op) => op.id));
-      for (const op of ops) {
-        if (!held.has(op.id)) continue;
-        removeKey(`${outPrefix}${op.id}`);
-        unsaved.delete(op.id);
-      }
+    storeAgain() {
+      if (overflow === null) return false;
+      const { ops } = overflow;
+      const text = readKey(confirmedKey);
+      return logOver(text) === ops && store(ops, text);
     },
 
     drop(opIds) {
@@ -173,6 +225,7 @@ export function openDeviceLog(
     clear() {
       for (const key of storageKeys(prefix)) removeKey(key);
       unsaved.clear();
+      overflow = null;
     },
   };
 }

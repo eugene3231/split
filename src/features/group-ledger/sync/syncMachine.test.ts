@@ -145,6 +145,13 @@ describe('sync machine', () => {
     ]);
   });
 
+  it('tries again to store a log that did not fit when a pull brings nothing new', () => {
+    const { effects, state } = drive([asked, sessionOk, pulled([])]);
+
+    expect(effects.at(-1)).toEqual({ type: 'store-again' });
+    expect(state).toBe('idle');
+  });
+
   it('pulls page after page while the server says there is more', () => {
     const { effects, state } = drive([asked, sessionOk, pulled(confirmedOf(2), true), stored(2)]);
 

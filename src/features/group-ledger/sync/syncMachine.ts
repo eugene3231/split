@@ -41,7 +41,7 @@ export type RunStep =
       afterSeq: number;
       last: number;
       more: boolean;
-      /** How long the stored log was before this page, to tell a full store from a cut one. */
+      /** How long the log was before this page, to tell a write that kept nothing of it. */
       storedBefore: number;
       pushFailure: BackendFailure | null;
     };
@@ -65,8 +65,8 @@ export interface SyncMachine {
   /** The first full pull starts at the first op this phone could not read, in case Split was updated. */
   rereadUnreadable: boolean;
   /**
-   * The longest confirmed log this tab has seen stored. The stored log is shared by every tab and
-   * only a stale write by another tab makes it shorter, so finding it shorter means pull again.
+   * The longest confirmed log this tab has held. The stored log is shared by every tab and only
+   * another tab's write makes this tab's shorter, so finding it shorter means pull again.
    */
   heldHead: number;
   /** The highest `seq` poked during this run. A run that leaves the stored log short of it goes again. */
@@ -94,7 +94,7 @@ export type SyncEvent =
   | { type: 'entered'; failure: BackendFailure | null }
   | { type: 'pushed'; result: Result<PushOutcome> }
   | { type: 'pulled'; result: Result<Pulled> }
-  /** The confirm effect ran. `held` is how long the stored confirmed log is after it. */
+  /** The confirm effect ran. `held` is how long the confirmed log is after it. */
   | { type: 'confirmed'; held: number }
   /** A backend call or a storage step threw. */
   | { type: 'threw'; message: string }
@@ -111,7 +111,9 @@ export type SyncEffect =
   | { type: 'push'; batch: OutboxOp[] }
   | { type: 'drop'; opIds: OpId[] }
   | { type: 'pull'; afterSeq: number }
-  | { type: 'confirm'; ops: ConfirmedOp[] };
+  | { type: 'confirm'; ops: ConfirmedOp[] }
+  /** Storing a log that did not fit, in case something else on the phone made room. */
+  | { type: 'store-again' };
 
 /** What a transition may read from the device log, at the moment it reads it. Writes are effects. */
 export interface SyncReads {
@@ -189,7 +191,7 @@ function ask(machine: SyncMachine): SyncStep {
 
 /**
  * A new run pulls after every poke heard so far, so it starts owing none of them. Without the
- * reset, a phone too full to store the poked op would run for ever.
+ * reset, a phone that cannot keep the poked op would run for ever.
  */
 function started(machine: SyncMachine): SyncMachine {
   const phase: SyncPhase = { kind: 'running', again: false, step: { at: 'session' } };
@@ -386,7 +388,10 @@ function stepRun(
       return settle(machine, again, outcome, reads);
     }
     const last = result.value.ops.at(-1);
-    if (!last) return reachedHead(machine, again, step.pushFailure, reads);
+    if (!last) {
+      const ended = reachedHead(machine, again, step.pushFailure, reads);
+      return { machine: ended.machine, effects: [{ type: 'store-again' }, ...ended.effects] };
+    }
     const { afterSeq, pushFailure } = step;
     const confirming = {
       at: 'confirming' as const,
@@ -407,9 +412,9 @@ function stepRun(
       machine: withStep(held, again, { at: 'pulling', afterSeq, pushFailure: step.pushFailure }),
       effects: [{ type: 'pull', afterSeq }],
     });
-    // Stored short of where this page starts. When the write kept nothing, the store is full:
-    // stop, since pulling the page again would store nothing again. Otherwise another tab wrote
-    // back a shorter log and this tab's write kept only the part before the gap: pull again.
+    // Short of where this page starts: another tab wrote back a shorter log, and this tab kept
+    // only the part before the gap. Pull again from there. When the page added nothing at all,
+    // stop rather than risk a loop: the other tab's `storage` event pulls again.
     if (event.held < step.afterSeq) {
       if (event.held === step.storedBefore)
         return reachedHead(held, again, step.pushFailure, reads);

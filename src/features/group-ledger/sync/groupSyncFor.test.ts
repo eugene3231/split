@@ -1,5 +1,5 @@
 import { act, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFakeOffline } from '@features/group-ledger/backend/fakeBackend';
 import { newGroup } from '@features/group-ledger/backend/testing/backendContract';
 import { useAccountStore } from '@features/group-ledger/sync/accountStore';
@@ -24,6 +24,30 @@ describe('groupSyncFor', () => {
     });
 
     expect(useJoinedGroupsStore.getState().groups[0].name).toBe('Bali trip');
+  });
+
+  it('stores a log that did not fit once another group is forgotten in the same tab', async () => {
+    const setItem = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key.endsWith(':confirmed')) throw new DOMException('full', 'QuotaExceededError');
+      setItem.call(this, key, value);
+    });
+    const [kept, forgotten] = ['Kept', 'Forgotten'].map((name) =>
+      createGroup({ name, currency: 'SGD', myName: 'Ana', friendNames: [] }),
+    );
+    groupSyncFor(forgotten);
+    await groupSyncFor(kept)?.syncNow();
+    const pending = groupSyncFor(kept)?.getSnapshot().sync.pending;
+    full.mockRestore();
+
+    forgetGroup(forgotten);
+
+    expect(pending).toBeGreaterThan(0);
+    expect(groupSyncFor(kept)?.getSnapshot().sync.pending).toBe(0);
   });
 
   it('teaches the account who this phone is from the first sync that reaches the server', async () => {

@@ -55,6 +55,19 @@ async function foundedGroup(server: FakeServer): Promise<JoinedGroup> {
   return group;
 }
 
+/** A phone with no room for any group's confirmed log, until `mockRestore`. */
+function fillLogStorage() {
+  const setItem = Storage.prototype.setItem;
+  return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+    this: Storage,
+    key: string,
+    value: string,
+  ) {
+    if (key.endsWith(':confirmed')) throw new DOMException('full', 'QuotaExceededError');
+    setItem.call(this, key, value);
+  });
+}
+
 const sinceFounded = <Op>(ops: readonly Op[]) => ops.slice(1);
 
 beforeEach(() => {
@@ -235,6 +248,101 @@ describe('group sync', () => {
     expect(ana.getSnapshot().log.pending.map((op) => op.id)).toEqual([opId]);
     expect(ana.getSnapshot().sync.state).toBe('idle');
     expect(sinceFounded(await serverLog(server, group)).map((op) => op.id)).toEqual([opId]);
+  });
+
+  it('pulls only what is new, and shows it, on a phone too full to store the log', async () => {
+    const server = createMemoryServer();
+    const group = await foundedGroup(server);
+    const ben = phone(server, 'ben').open(group, false);
+    for (const name of ['one', 'two', 'three']) ben.submit(rename(name));
+    await ben.syncNow();
+    const full = fillLogStorage();
+    const pushes = vi.fn();
+    const pulled: number[] = [];
+    const ana = phone(server, 'ana', (backend) => ({
+      ...backend,
+      push(groupId, batch) {
+        pushes();
+        return backend.push(groupId, batch);
+      },
+      async pull(groupId, afterSeq) {
+        const reply = await backend.pull(groupId, afterSeq);
+        if (reply.ok) pulled.push(reply.value.ops.length);
+        return reply;
+      },
+    })).open(group, false);
+    ana.submit(rename('mine'));
+    await ana.syncNow();
+    const opened = names(ana.getSnapshot().log.confirmed);
+    pulled.length = 0;
+    pushes.mockClear();
+
+    ben.submit(rename('four'));
+    await vi.waitFor(() =>
+      expect(names(ana.getSnapshot().log.confirmed)).toEqual([...opened, 'four']),
+    );
+    await ana.syncNow();
+    full.mockRestore();
+
+    expect(opened).toEqual(['group.created', 'one', 'two', 'three', 'mine']);
+    expect(pulled.reduce((sum, ops) => sum + ops, 0)).toBe(1);
+    expect(pushes).not.toHaveBeenCalled();
+  });
+
+  it('goes on from the last page it got when the signal drops in the middle of a pull with no room to store', async () => {
+    const server = createMemoryServer();
+    const group = await foundedGroup(server);
+    const ben = phone(server, 'ben').open(group, false);
+    for (const name of ['one', 'two', 'three']) ben.submit(rename(name));
+    await ben.syncNow();
+    const full = fillLogStorage();
+    const askedAfter: number[] = [];
+    const ana = phone(server, 'ana', (backend) => ({
+      ...backend,
+      async pull(groupId, afterSeq) {
+        askedAfter.push(afterSeq);
+        if (askedAfter.length === 2) return { ok: false, failure: { kind: 'offline' } };
+        const reply = await backend.pull(groupId, afterSeq);
+        if (!reply.ok) return reply;
+        const ops = reply.value.ops.slice(0, 2);
+        return { ok: true, value: { ops, more: reply.value.ops.length > 2 } };
+      },
+    })).open(group, false);
+
+    await ana.syncNow();
+    const dropped = ana.getSnapshot();
+    await ana.syncNow();
+    full.mockRestore();
+
+    expect(dropped.sync.state).toBe('offline');
+    expect(dropped.log.confirmed).toHaveLength(2);
+    expect(askedAfter).toEqual([0, 2, 2]);
+    expect(ana.getSnapshot().log.confirmed).toHaveLength(4);
+  });
+
+  it('stores the log without asking the server once another tab frees room', async () => {
+    const server = createMemoryServer();
+    const group = await foundedGroup(server);
+    const full = fillLogStorage();
+    const ana = phone(server, 'ana').open(group, false);
+    const opId = ana.submit(rename('mine'));
+    await ana.syncNow();
+    const pending = ana.getSnapshot().sync.pending;
+    const pulls = vi.spyOn(server, 'opsAfter');
+
+    full.mockRestore();
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: 'split:g:ana:g-other:confirmed', newValue: null }),
+    );
+
+    expect(pending).toBe(1);
+    expect(ana.getSnapshot().sync.pending).toBe(0);
+    expect(
+      openDeviceLog('ana', group.groupId)
+        .confirmed()
+        .map((op) => op.id),
+    ).toContain(opId);
+    expect(pulls).not.toHaveBeenCalled();
   });
 
   it('says how many changes only live in memory when the phone has no room to keep them', async () => {
@@ -814,6 +922,28 @@ describe('group sync', () => {
     );
     await new Promise((resolve) => setTimeout(resolve, 0));
 
+    expect(tab.getSnapshot().log.confirmed).toEqual([]);
+    expect(pulls).not.toHaveBeenCalled();
+    expect(openDeviceLog('ana', group.groupId).confirmed()).toEqual([]);
+  });
+
+  it('leaves a group forgotten in another tab forgotten when its log was only held in memory', async () => {
+    const server = createMemoryServer();
+    const group = await foundedGroup(server);
+    const full = fillLogStorage();
+    const tab = phone(server, 'ana').open(group, false);
+    await tab.syncNow();
+    const held = tab.getSnapshot().log.confirmed.length;
+    const pulls = vi.spyOn(server, 'opsAfter');
+
+    openDeviceLog('ana', group.groupId).clear();
+    full.mockRestore();
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: `split:g:ana:${group.groupId}:member`, newValue: null }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(held).toBe(1);
     expect(tab.getSnapshot().log.confirmed).toEqual([]);
     expect(pulls).not.toHaveBeenCalled();
     expect(openDeviceLog('ana', group.groupId).confirmed()).toEqual([]);
