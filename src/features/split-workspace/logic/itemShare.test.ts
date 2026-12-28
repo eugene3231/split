@@ -191,6 +191,15 @@ describe('setPersonShare', () => {
     expect(sharesOf(next)).toEqual({ a: 1200 });
   });
 
+  it.each([
+    ['amount', { kind: 'amount', cents: 800 }, { a: 800, b: 200 }],
+    ['percent', { kind: 'percent', value: 40 }, { a: 400, b: 600 }],
+  ] as const)('takes a typed %s out of the discounted price', (_, input, expected) => {
+    const item = { ...buildItem({ a: 1, b: 1 }, 0, '20.00'), discountPercentInput: '50' };
+
+    expect(sharesOf(setPersonShare(item, 'a', input), 1000)).toEqual(expected);
+  });
+
   it('accepts a typed fraction', () => {
     const next = setPersonShare(buildItem({ a: 1 }), 'a', {
       kind: 'fraction',
