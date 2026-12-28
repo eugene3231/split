@@ -16,7 +16,7 @@ export async function fetchUntilSilent(
     clearTimeout(timer);
     timer = setTimeout(() => silence.abort(), ms);
   }
-  const upload = typeof init?.body === 'string' ? init.body.length : 0;
+  const upload = typeof init?.body === 'string' ? new TextEncoder().encode(init.body).length : 0;
 
   try {
     listenFor(SILENCE_MS + upload / SLOWEST_UPLOAD_BYTES_PER_MS);

@@ -102,7 +102,7 @@ describe('a server or a link that is only slow', () => {
 
     const reply = fetchUntilSilent(URL_OF_PROJECT, {
       method: 'POST',
-      body: 'x'.repeat(2_000_000),
+      body: '面'.repeat(200_000),
     });
     await pass(300_100);
 
