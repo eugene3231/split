@@ -105,6 +105,25 @@ describe('account', () => {
     expect(ana.findGroups).toHaveBeenCalledTimes(1);
   });
 
+  it('still finds a sign-in it had no room to save, through the session saved before it', async () => {
+    const ana = phone(createMemoryServer(), 'ana');
+    await ana.store.getState().startEmailSignIn('ana@example.com');
+    const setItem = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+      if (key.startsWith('split:account:')) throw new DOMException('full', 'QuotaExceededError');
+      setItem.call(window.localStorage, key, value);
+    });
+    await ana.store.getState().verifyEmailCode(FAKE_EMAIL_CODE);
+    full.mockRestore();
+
+    const reopened = ana.open();
+    const before = reopened.getState().session?.account.kind;
+    await reopened.getState().loadRemembered();
+
+    expect(before).toBe('anonymous');
+    expect(reopened.getState().session?.account.kind).toBe('linked');
+  });
+
   it('switches to the account an email already has, and looks for its groups', async () => {
     const server = createMemoryServer();
     const oldPhone = phone(server, 'old');
@@ -191,7 +210,7 @@ describe('account', () => {
 describe('keeping the names picked across a sign-in', () => {
   const held = [{ groupId: 'g1', memberId: 'ana' }] as unknown as HeldName[];
 
-  async function signingIn(release: () => Promise<HeldName[] | null>) {
+  async function signingIn(release: () => Promise<HeldName[] | null>, loadFirst = true) {
     const server = createMemoryServer();
     const laptop = phone(server, 'laptop');
     await laptop.store.getState().load();
@@ -222,9 +241,9 @@ describe('keeping the names picked across a sign-in', () => {
       },
       names,
     });
-    await store.getState().load();
-    const anonymous = store.getState().session?.userId;
+    if (loadFirst) await store.getState().load();
     await store.getState().startEmailSignIn('ana@example.com');
+    const anonymous = store.getState().session?.userId;
     return { store, names, order, account, anonymous };
   }
 
@@ -236,6 +255,15 @@ describe('keeping the names picked across a sign-in', () => {
     expect(order).toEqual(['release', 'verify', 'find groups', 'reclaim']);
     expect(names.release).toHaveBeenCalledWith(anonymous);
     expect(names.reclaim).toHaveBeenCalledWith(held, account);
+  });
+
+  it('learns who the phone is before asking for a code, when it was never loaded', async () => {
+    const { store, names, anonymous } = await signingIn(async () => held, false);
+
+    await store.getState().verifyEmailCode(FAKE_EMAIL_CODE);
+
+    expect(anonymous).toBeDefined();
+    expect(names.release).toHaveBeenCalledWith(anonymous);
   });
 
   it('claims the names back when the code is wrong', async () => {

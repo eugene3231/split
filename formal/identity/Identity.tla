@@ -12,7 +12,8 @@
 (*                                                                         *)
 (* Each phone has two tabs. The "home" tab has the account sheet open      *)
 (* (components/home/AccountSheet.tsx, the one caller of useAccount, so the *)
-(* one tab that calls accountStore.load); it signs in and out and syncs    *)
+(* one tab that calls accountStore.load, and only on a phone that has a    *)
+(* saved session or to ask for an email code); it signs in and out, syncs  *)
 (* the groups findGroups brings. The "group" tab opens the invite link,    *)
 (* shows the group and claims a member; it learns the session only from    *)
 (* its own sync runs (accountStore.adopt). Both run sync engines.          *)
@@ -62,7 +63,7 @@ VARIABLES
   seen,         \* useAccountStore session: [u, linked]; u = NoUser before load
   upToDate,     \* ghost: this tab's code has read or written the session since it last changed
   acct,         \* email sign-in: [step, mode, linkUser] (sync/accountMachine.ts EmailSignIn)
-  loadSt,       \* accountStore.load: "todo" (sheet opening, or signed out), "waiting" (on signInAnonymously), "done"
+  loadSt,       \* accountStore.load: "opening" (home mounts), "todo" (signed out), "waiting" (on signInAnonymously), "done" (none due)
   anonWait,     \* supabaseBackend.loadSession found no session; signInAnonymously in flight
   find,         \* accountStore findGroups (adoptAccountGroups) is due
   run,          \* this tab's G engine: "none" | "start" | "waiting" | "read" | "entered" | "reenter" | "repush" | "pushed"
@@ -161,7 +162,7 @@ Init ==
   /\ seen = [k \in TabIds |-> NoSession]
   /\ upToDate = [k \in TabIds |-> TRUE]
   /\ acct = [k \in TabIds |-> Idle]
-  /\ loadSt = [k \in TabIds |-> IF k[2] = Home THEN "todo" ELSE "done"]
+  /\ loadSt = [k \in TabIds |-> IF k[2] = Home THEN "opening" ELSE "done"]
   /\ anonWait = [k \in TabIds |-> FALSE]
   /\ find = [k \in TabIds |-> FALSE]
   /\ run = [k \in TabIds |-> "none"]
@@ -230,12 +231,30 @@ SessionFound(p, t) ==
   /\ Resolve(k, sess[p])
   /\ UNCHANGED <<server, phone, acct, anonWait, requested, syncSt, join, ghost>>
 
-\* hooks/useAccount: accountStore.load when the account sheet mounts, and after a sign-out.
-\* With a stored session, getSession answers and the store takes it ('session-loaded' always
-\* applies). Reopening the sheet later is left out: it repeats this step.
+\* A tab of the phone has saved a session under split:account (accountStore `storage`). Every
+\* tab saves the session it takes, no tab forgets it and no tab closes here, so this needs no
+\* variable of its own.
+Remembered(p) == \E t \in Tabs : seen[<<p, t>>].u # NoUser
+
+\* hooks/useAccount: accountStore.loadRemembered, on a phone where no tab has saved a session.
+SkipLoad(p, t) ==
+  LET k == <<p, t>> IN
+  /\ loadSt[k] = "opening"
+  /\ ~Remembered(p)
+  /\ loadSt' = [loadSt EXCEPT ![k] = "done"]
+  /\ UNCHANGED <<server, phone, seen, upToDate, acct, anonWait, find, run, runUser, requested,
+                 syncSt, join, ghost>>
+
+\* accountStore.load, in three places: useAccount on a phone that remembers a session, after a
+\* sign-out, and in a tab that knows no session yet, when the person asks for an email code
+\* (startEmailSignIn) or comes back to home after another tab saved one. With a stored session,
+\* getSession answers and the store takes it ('session-loaded' always applies). Coming back to
+\* home in a tab that knows its session is left out: it repeats this step.
 Load(p, t) ==
   LET k == <<p, t>> IN
-  /\ loadSt[k] = "todo"
+  /\ \/ loadSt[k] = "opening" /\ Remembered(p)
+     \/ loadSt[k] = "todo"
+     \/ loadSt[k] = "done" /\ seen[k].u = NoUser /\ acct[k].step = "idle"
   /\ IF sess[p] # NoUser
        THEN /\ Become(k, SessionOf(sess[p]))
             /\ upToDate' = [upToDate EXCEPT ![k] = TRUE]
@@ -249,12 +268,14 @@ Load(p, t) ==
 (***************************************************************************)
 
 \* supabaseBackend.startEmailSignIn: an anonymous user attaches a new email (updateUser);
-\* an email that has an account gets a sign-in code. AccountSheet offers it only unlinked.
+\* an email that has an account gets a sign-in code. AccountSheet offers it only unlinked. The
+\* store loads the session first if the tab knows none, so `seen` is always set here.
 SendCode(p, t) ==
   LET k == <<p, t>> IN
   /\ acct[k].step = "idle"
   /\ loadSt[k] = "done"
   /\ HasSession(p, k)
+  /\ seen[k].u # NoUser
   /\ ~seen[k].linked
   /\ ~Linked(sess[p])
   /\ acct' = [acct EXCEPT ![k] =
@@ -549,6 +570,7 @@ RunPull(p, t) ==
 
 Next ==
   \E p \in Phones :
+    \/ SkipLoad(p, Home)
     \/ Load(p, Home)
     \/ SendCode(p, Home)
     \/ VerifyLink(p, Home)

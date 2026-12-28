@@ -18,6 +18,8 @@ export type { EmailSignIn } from '@features/group-ledger/sync/accountMachine';
 
 interface AccountStore extends AccountState {
   load: () => Promise<void>;
+  /** Loads only when a tab of this phone has saved a session. A first visit has none to load. */
+  loadRemembered: () => Promise<void>;
   /**
    * Takes the session a group's sync ran as. Tabs share one backend session, so this is how a
    * sign-in or sign-out in another tab reaches this one.
@@ -84,10 +86,16 @@ export function createAccountStore({
         );
       },
 
+      loadRemembered: async () => {
+        if ((get().session ?? storage.load()) !== null) await get().load();
+      },
+
       adopt: (session) => void dispatch({ type: 'session-seen', session }),
 
       startEmailSignIn: async (email) => {
         void dispatch({ type: 'email-entered', email });
+        // `verifyEmailCode` carries the names of the user this tab knows, so it must know one.
+        if (get().session === null) await get().load();
         const started = await getBackend().startEmailSignIn(email);
         void dispatch(
           started.ok
