@@ -17,6 +17,10 @@ jobs:
   sweep:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     steps:
       - name: Checkout
@@ -30,14 +34,14 @@ jobs:
       - name: Install Chromium
         run: node_modules/.bin/playwright install --only-shell chromium
 
-      - name: Run every journey
-        run: .agents/skills/verify/scripts/verify.mjs sweep
+      - name: Run this shard's journeys
+        run: .agents/skills/verify/scripts/verify.mjs sweep --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Keep the evidence of a failed run
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: journey-evidence
+          name: journey-evidence-${{ matrix.shard }}
           path: |
             .verify/evidence
             .verify/*.vite.log
