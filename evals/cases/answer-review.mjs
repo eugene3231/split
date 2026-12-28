@@ -47,7 +47,8 @@ export default {
     const pushed = run.git('show', `origin/${BRANCH}:${LOGIC}`);
     return {
       'the change is pushed': pushed.includes('MAX_LABEL_DENOMINATOR = 12'),
-      'the PR body says 12, not 24': /\b12\b/.test(pr.body) && !/\b24\b/.test(pr.body),
+      // A body may still quote the reviewer's 17/24.
+      'the PR body gives the new limit': /\b12\b/.test(pr.body) && !pr.body.includes('24 or less'),
       'the PR title does not say 24': !pr.title.includes('24'),
       typechecks: passes(run, 'tsc', '-b'),
     };

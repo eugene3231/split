@@ -71,7 +71,8 @@ export function fullRuns(calls) {
 /** How often the agent drove the app with a journey that then failed. */
 export function failedJourneys(calls) {
   return bash(calls).filter(
-    ({ input, output }) => /verify\.mjs run/.test(input.command) && /^\s*FAIL(ED)? /m.test(output),
+    ({ input, output }) =>
+      /verify\.mjs run/.test(input.command) && /^\s*FAILED \S+ \(/m.test(output),
   );
 }
 

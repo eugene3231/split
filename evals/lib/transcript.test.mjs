@@ -90,7 +90,10 @@ describe('fullRuns', () => {
 
 it('counts a journey that ran and failed, not one that passed', () => {
   const run = (output) => bash('.agents/skills/verify/scripts/verify.mjs run x', output);
-  expect(failedJourneys([run('FAIL open the menu: timeout'), run('PASSED x')])).toHaveLength(1);
+  const failed = 'FAIL open the menu: timeout\n\nFAILED x (phone, head 1a2b3c4)';
+  const passedBesideAFailedCheck = 'PASSED x (phone, head 1a2b3c4)\nFAIL format 16.1s';
+
+  expect(failedJourneys([run(failed), run(passedBesideAFailedCheck)])).toHaveLength(1);
 });
 
 it('reads the answer line whatever Markdown is around it', () => {
