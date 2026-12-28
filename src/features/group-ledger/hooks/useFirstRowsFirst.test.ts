@@ -1,21 +1,21 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { MyGroup } from '@features/group-ledger/hooks/useGroup';
+import type { MyLedger } from '@features/group-ledger/domain/types';
 import { navigate, useRoute } from '@shared/routing';
 import { useFirstRowsFirst } from './useFirstRowsFirst';
 
-function groupOf(rows: number): MyGroup {
+function ledgerOf(rows: number): MyLedger {
   return {
-    ledger: { entries: Array.from({ length: rows }, (_, index) => index) },
-  } as unknown as MyGroup;
+    entries: Array.from({ length: rows }, (_, index) => index),
+  } as unknown as MyLedger;
 }
 
 /** How many rows each draw got, from the first on. */
 function rowsPerDraw(rows: number): number[] {
   const drawn: number[] = [];
-  const group = groupOf(rows);
+  const ledger = ledgerOf(rows);
   renderHook(() => {
-    drawn.push(useFirstRowsFirst(group, 'entries').ledger.entries.length);
+    drawn.push(useFirstRowsFirst(ledger, 'entries').entries.length);
   });
   return drawn;
 }

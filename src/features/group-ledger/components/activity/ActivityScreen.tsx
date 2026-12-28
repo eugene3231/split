@@ -1,6 +1,7 @@
 import { memo } from 'react';
-import type { Activity } from '@features/group-ledger/domain/types';
+import type { Activity, MyLedger } from '@features/group-ledger/domain/types';
 import type { MyGroup } from '@features/group-ledger/hooks/useGroup';
+import type { GroupActions } from '@features/group-ledger/sync/groupActions';
 import { useFirstRowsFirst } from '@features/group-ledger/hooks/useFirstRowsFirst';
 import { timeAgo } from '@features/group-ledger/logic/dates';
 import { describeActivity, describeEntry } from '@features/group-ledger/logic/describe';
@@ -12,8 +13,9 @@ import { ScreenHeader, ScreenTitle } from '@features/group-ledger/components/ui/
 import { cn } from '@shared/utils/cn';
 
 export function ActivityScreen({ group }: { group: MyGroup }) {
-  const { ledger } = group;
-  const listed = useFirstRowsFirst(group, 'activity');
+  const { ledger, act } = group;
+  const listed = useFirstRowsFirst(ledger, 'activity');
+  const now = new Date();
   return (
     <div className="min-h-dvh bg-surface pb-10 font-body text-on-surface">
       <ScreenHeader
@@ -22,27 +24,32 @@ export function ActivityScreen({ group }: { group: MyGroup }) {
         title={<ScreenTitle>Activity</ScreenTitle>}
       />
       <main className="mx-auto max-w-xl px-4 pt-5 motion-safe:animate-slide-in-forward">
-        <ActivityList group={listed} />
+        <ul className="divide-y divide-surface-container-high surface-card">
+          {listed.activity.map((activity) => (
+            <li key={activity.opId}>
+              <ActivityRow
+                ledger={listed}
+                act={act}
+                activity={activity}
+                when={timeAgo(activity.at, now)}
+              />
+            </li>
+          ))}
+        </ul>
       </main>
     </div>
   );
 }
 
-const ActivityList = memo(function ActivityList({ group }: { group: MyGroup }) {
-  const now = new Date();
-  return (
-    <ul className="divide-y divide-surface-container-high surface-card">
-      {group.ledger.activity.map((activity) => (
-        <li key={activity.opId}>
-          <ActivityRow group={group} activity={activity} now={now} />
-        </li>
-      ))}
-    </ul>
-  );
-});
+interface ActivityRowProps {
+  ledger: MyLedger;
+  act: GroupActions;
+  activity: Activity;
+  /** "5 min ago". As words, so only a row whose words changed is drawn again. */
+  when: string;
+}
 
-function ActivityRow({ group, activity, now }: { group: MyGroup; activity: Activity; now: Date }) {
-  const { ledger, act } = group;
+const ActivityRow = memo(function ActivityRow({ ledger, act, activity, when }: ActivityRowProps) {
   const { replaced, replacedAsWritten, undo } = activity;
   const restoreOther = () => {
     if (replaced === null || replacedAsWritten === null) return;
@@ -66,7 +73,7 @@ function ActivityRow({ group, activity, now }: { group: MyGroup; activity: Activ
             {describeActivity(activity, ledger)}
           </p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-on-surface-variant">
-            {timeAgo(activity.at, now)}
+            {when}
             {activity.pending && (
               <span className="inline-flex items-center gap-0.5">
                 <Icon name="cloud_upload" className="text-sm!" />
@@ -99,4 +106,4 @@ function ActivityRow({ group, activity, now }: { group: MyGroup; activity: Activ
       )}
     </div>
   );
-}
+});

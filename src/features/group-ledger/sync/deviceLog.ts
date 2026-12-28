@@ -27,7 +27,7 @@ const outboxOpSchema: z.ZodType<OutboxOp> = z.object({
 
 export interface DeviceLog {
   /** In `seq` order from 1 with no gaps. */
-  confirmed(): ConfirmedOp[];
+  confirmed(): readonly ConfirmedOp[];
   /** Every op the server has not confirmed, in the order this phone made them. */
   outbox(): OutboxOp[];
   pending(): PendingOp[];
@@ -70,6 +70,14 @@ function storageKeys(prefix: string): string[] {
   }
 }
 
+function readKey(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 function removeKey(key: string): void {
   try {
     window.localStorage.removeItem(key);
@@ -85,11 +93,9 @@ export function openDeviceLog(
 ): DeviceLog {
   const prefix = `split:g:${profile}:${groupId}:`;
   const outPrefix = `${prefix}out:`;
-  const confirmedStore = jsonStorage(
-    'localStorage',
-    `${prefix}confirmed`,
-    lenientArray(confirmedOpSchema),
-  );
+  const confirmedKey = `${prefix}confirmed`;
+  const confirmedSchema = lenientArray(confirmedOpSchema);
+  const confirmedStore = jsonStorage('localStorage', confirmedKey, confirmedSchema);
   const memberStore = jsonStorage('localStorage', `${prefix}member`, idSchemas.userId);
   const orderStore = jsonStorage(
     'localStorage',
@@ -98,8 +104,16 @@ export function openDeviceLog(
   );
   const unsaved = new Map<OpId, PendingOp>();
 
-  function confirmed(): ConfirmedOp[] {
-    return withoutGaps(confirmedStore.load() ?? []);
+  /** The stored text read last, and its ops. Any other text, as another tab writes, is read anew. */
+  let lastRead: { text: string; ops: readonly ConfirmedOp[] } | null = null;
+
+  function confirmed(): readonly ConfirmedOp[] {
+    const text = readKey(confirmedKey);
+    if (text === null) return [];
+    if (lastRead?.text !== text) {
+      lastRead = { text, ops: withoutGaps(parseJson(text, confirmedSchema) ?? []) };
+    }
+    return lastRead.ops;
   }
 
   function outbox(): OutboxOp[] {

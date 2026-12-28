@@ -1,6 +1,5 @@
 import { memo } from 'react';
-import type { LocalDate, PostedEntry } from '@features/group-ledger/domain/types';
-import type { MyGroup } from '@features/group-ledger/hooks/useGroup';
+import type { LocalDate, MyLedger, PostedEntry } from '@features/group-ledger/domain/types';
 import { dateLabel } from '@features/group-ledger/logic/dates';
 import { describeEntryRow, describeMyShare } from '@features/group-ledger/logic/describe';
 import { DIRECTION_TEXT } from '@features/group-ledger/components/ui/classes';
@@ -10,13 +9,13 @@ import { MemberAvatar } from '@features/group-ledger/components/ui/MemberAvatar'
 import { Link } from '@shared/routing';
 import { cn } from '@shared/utils/cn';
 
-export function EntryList({ group }: { group: MyGroup }) {
-  return <Days group={group} today={todayLocalDate()} />;
+export function EntryList({ ledger }: { ledger: MyLedger }) {
+  return <Days ledger={ledger} today={todayLocalDate()} />;
 }
 
-const Days = memo(function Days({ group, today }: { group: MyGroup; today: LocalDate }) {
+const Days = memo(function Days({ ledger, today }: { ledger: MyLedger; today: LocalDate }) {
   const days = new Map<LocalDate, PostedEntry[]>();
-  for (const posted of group.ledger.entries) {
+  for (const posted of ledger.entries) {
     days.set(posted.entry.date, [...(days.get(posted.entry.date) ?? []), posted]);
   }
 
@@ -28,7 +27,7 @@ const Days = memo(function Days({ group, today }: { group: MyGroup; today: Local
           <ul className="slip divide-y divide-surface-container-high slip-raised">
             {entries.map((posted) => (
               <li key={posted.entry.id} className="two-line-row">
-                <EntryRow group={group} posted={posted} />
+                <EntryRow ledger={ledger} posted={posted} />
               </li>
             ))}
           </ul>
@@ -38,8 +37,7 @@ const Days = memo(function Days({ group, today }: { group: MyGroup; today: Local
   );
 });
 
-function EntryRow({ group, posted }: { group: MyGroup; posted: PostedEntry }) {
-  const { ledger } = group;
+function EntryRow({ ledger, posted }: { ledger: MyLedger; posted: PostedEntry }) {
   const { entry, effect } = posted;
   const groupId = ledger.groupId;
   const share = describeMyShare(entry, ledger, effect);

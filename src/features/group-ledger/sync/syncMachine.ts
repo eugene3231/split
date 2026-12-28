@@ -115,7 +115,7 @@ export type SyncEffect =
 export interface SyncReads {
   memberAs(): UserId | null;
   outbox(): OutboxOp[];
-  confirmed(): ConfirmedOp[];
+  confirmed(): readonly ConfirmedOp[];
   now(): string;
 }
 

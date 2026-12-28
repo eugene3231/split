@@ -42,6 +42,9 @@ function expense(index: number): Change {
   return { kind: 'entry.put', entry, base: null };
 }
 
+/** The app keeps the actions for as long as the log is the same. */
+const ACT = {} as MyGroup['act'];
+
 function groupWith(changes: Change[], waiting: PendingOp[] = []): MyGroup {
   const setUp: Change[] = [
     created,
@@ -68,7 +71,7 @@ function groupWith(changes: Change[], waiting: PendingOp[] = []): MyGroup {
       outboxStuck: false,
       unstored: 0,
     },
-    act: {} as MyGroup['act'],
+    act: ACT,
   };
 }
 
@@ -135,6 +138,44 @@ describe('a long group', () => {
 
     expect(entryLinks()).toHaveLength(LONG + 1);
     expect(rowsDrawn).toHaveBeenCalledTimes(LONG + 1);
+  });
+
+  it('draws no expense again when a sync brings nothing', () => {
+    const group = groupOf(LONG);
+    const { rerender } = render(<GroupScreen group={group} />);
+    rowsDrawn.mockClear();
+
+    rerender(<GroupScreen group={{ ...group, sync: { ...group.sync, state: 'syncing' } }} />);
+    rerender(<GroupScreen group={{ ...group, sync: { ...group.sync, state: 'offline' } }} />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('Offline');
+    expect(rowsDrawn).not.toHaveBeenCalled();
+  });
+
+  it('brings the ages in the activity up to date after a sync, drawing only the rows whose words change', () => {
+    // The changes were made one second apart, the last at 10:00:06.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-19T10:01:00Z') });
+    const group = groupOf(2);
+    const { rerender } = render(<ActivityScreen group={group} />);
+    expect(screen.getAllByText('just now')).toHaveLength(6);
+    vi.mocked(describeActivity).mockClear();
+    const sync = () =>
+      rerender(<ActivityScreen group={{ ...group, sync: { ...group.sync, state: 'syncing' } }} />);
+
+    sync();
+    expect(describeActivity).not.toHaveBeenCalled();
+
+    vi.setSystemTime(new Date('2026-11-19T10:01:02Z'));
+    sync();
+    expect(screen.getAllByText('1 min ago')).toHaveLength(2);
+    expect(screen.getAllByText('just now')).toHaveLength(4);
+    expect(new Set(vi.mocked(describeActivity).mock.calls.map(([{ opId }]) => opId))).toEqual(
+      new Set(['c1', 'c2']),
+    );
+
+    vi.setSystemTime(new Date('2026-11-19T10:05:30Z'));
+    sync();
+    expect(screen.getAllByText('5 min ago')).toHaveLength(6);
   });
 
   it('shows all of its activity, and draws each row once when a change arrives', () => {

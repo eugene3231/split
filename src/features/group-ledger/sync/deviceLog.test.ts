@@ -127,6 +127,46 @@ describe('device log', () => {
     ).toEqual([1]);
   });
 
+  it('reads the stored log once for as long as it stays the same', () => {
+    const log = openDeviceLog('ana', groupId);
+    log.confirm([confirmedOp(1, 'op-1')]);
+
+    expect(log.confirmed()).toBe(log.confirmed());
+  });
+
+  const stored = [confirmedOp(1, 'op-1'), confirmedOp(2, 'op-2'), confirmedOp(3, 'op-3')];
+  const otherTabWrites: Array<[string, string | null, ConfirmedOp[]]> = [
+    [
+      'a longer log',
+      JSON.stringify([...stored, confirmedOp(4, 'op-4')]),
+      [...stored, confirmedOp(4, 'op-4')],
+    ],
+    ['a shorter log', JSON.stringify(stored.slice(0, 1)), stored.slice(0, 1)],
+    [
+      'another log of the same length',
+      JSON.stringify([stored[0], stored[1], confirmedOp(3, 'op-3', 'name X')]),
+      [stored[0], stored[1], confirmedOp(3, 'op-3', 'name X')],
+    ],
+    ['text that is not JSON', '{not json', []],
+    ['something that is not a log', '{"seq":1}', []],
+    ['an empty text', '', []],
+    ['nothing', null, []],
+  ];
+
+  it.each(otherTabWrites)('reads the log again when another tab leaves %s', (_, text, expected) => {
+    const key = 'split:g:ana:g-1:confirmed';
+    const log = openDeviceLog('ana', groupId);
+    log.confirm(stored);
+    expect(log.confirmed()).toEqual(stored);
+
+    if (text === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, text);
+    expect(log.confirmed()).toEqual(expected);
+
+    window.localStorage.setItem(key, JSON.stringify(stored));
+    expect(log.confirmed()).toEqual(stored);
+  });
+
   it('keeps a queued change this version cannot read, as stored, in the order it was made', () => {
     const log = openDeviceLog('ana', groupId);
     const first = log.appendPending(rename('one'));
@@ -194,6 +234,19 @@ describe('device log', () => {
 
     expect(log.confirmed()).toEqual([]);
     expect(log.pending().map((pending) => pending.id)).toEqual([op.id]);
+  });
+
+  it('goes on showing what is stored when a longer log could not be written', () => {
+    const log = openDeviceLog('ana', groupId);
+    log.confirm([confirmedOp(1, 'op-1')]);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+
+    log.confirm([confirmedOp(2, 'op-2')]);
+    setItem.mockRestore();
+
+    expect(log.confirmed()).toEqual([confirmedOp(1, 'op-1')]);
   });
 
   it('remembers which user this phone entered the group as', () => {

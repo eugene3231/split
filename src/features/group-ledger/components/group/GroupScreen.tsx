@@ -30,7 +30,7 @@ export function GroupScreen({ group }: { group: MyGroup }) {
     if (window.history.state === OPEN_INVITE_STATE) window.history.replaceState(null, '');
     setSheet(next);
   };
-  const listed = useFirstRowsFirst(group, 'entries');
+  const listed = useFirstRowsFirst(ledger, 'entries');
   const me = ledger.me;
   useEffect(() => useJoinedGroupsStore.getState().markOpened(ledger.groupId), [ledger.groupId]);
   const mine = describeMyBalance(balances[me] ?? 0, ledger.currency);
@@ -146,7 +146,7 @@ export function GroupScreen({ group }: { group: MyGroup }) {
             )}
           </div>
         ) : (
-          <EntryList group={listed} />
+          <EntryList ledger={listed} />
         )}
       </main>
 
