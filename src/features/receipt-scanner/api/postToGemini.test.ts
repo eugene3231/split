@@ -1,32 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { postToGemini } from './postToGemini';
-
-const requests: FakeRequest[] = [];
-
-class FakeRequest {
-  upload: { onprogress: (() => void) | null } = { onprogress: null };
-  onprogress: (() => void) | null = null;
-  onload: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  onabort: (() => void) | null = null;
-  status = 0;
-  responseText = '';
-  open = vi.fn();
-  setRequestHeader = vi.fn();
-  send = vi.fn();
-  abort = vi.fn(() => this.onabort?.());
-  constructor() {
-    requests.push(this);
-  }
-  answer(status: number, body: string) {
-    this.status = status;
-    this.responseText = body;
-    this.onload?.();
-  }
-}
+import { FakeRequest, requests } from './testHelpers';
 
 const post = (signal?: AbortSignal) =>
   postToGemini({ url: 'https://example.test/', headers: { 'x-key': 'k' }, body: '{}', signal });
+
+/** The clock jumps, and timers that came due meanwhile run once on waking, as browsers do. */
+function sleepFor(ms: number) {
+  vi.setSystemTime(Date.now() + ms);
+  vi.advanceTimersToNextTimer();
+}
 
 beforeEach(() => {
   requests.length = 0;
@@ -51,14 +34,14 @@ describe('postToGemini', () => {
     expect(request.send).toHaveBeenCalledWith('{}');
   });
 
-  it('never cuts an upload that is slow but moving, and then waits two minutes more', async () => {
+  it('never cuts an upload that is slow but moving, and then waits three minutes more', async () => {
     const reply = post();
     const [request] = requests;
     for (let minute = 0; minute < 20; minute += 1) {
       vi.advanceTimersByTime(60_000);
       request.upload.onprogress?.();
     }
-    vi.advanceTimersByTime(119_000);
+    vi.advanceTimersByTime(179_000);
     request.answer(200, 'done');
 
     expect(await reply).toEqual({ ok: true, status: 200, body: 'done' });
@@ -68,7 +51,7 @@ describe('postToGemini', () => {
   it('does not cut an answer that has begun to arrive', async () => {
     const reply = post();
     const [request] = requests;
-    vi.advanceTimersByTime(119_000);
+    vi.advanceTimersByTime(179_000);
     request.onprogress?.();
     vi.advanceTimersByTime(5000);
     request.answer(200, 'done');
@@ -77,17 +60,29 @@ describe('postToGemini', () => {
     expect(request.abort).not.toHaveBeenCalled();
   });
 
-  it('gives up two minutes after the last thing that moved', async () => {
+  it('gives up three minutes after the last thing that moved', async () => {
     const reply = post();
     const [request] = requests;
     vi.advanceTimersByTime(60_000);
     request.upload.onprogress?.();
-    vi.advanceTimersByTime(119_000);
+    vi.advanceTimersByTime(179_000);
     expect(request.abort).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1000);
 
     await expect(reply).rejects.toThrow('Gemini did not answer');
     expect(request.abort).toHaveBeenCalledOnce();
+  });
+
+  it('leaves a phone that slept for an hour time to get the reply it slept through', async () => {
+    const reply = post();
+    const [request] = requests;
+    vi.advanceTimersByTime(60_000);
+    sleepFor(3_600_000);
+    vi.advanceTimersByTime(60_000);
+    request.answer(200, 'done');
+
+    expect(await reply).toEqual({ ok: true, status: 200, body: 'done' });
+    expect(request.abort).not.toHaveBeenCalled();
   });
 
   it('says so when the connection drops', async () => {

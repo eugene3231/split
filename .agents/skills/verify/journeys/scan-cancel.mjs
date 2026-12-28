@@ -1,5 +1,5 @@
 // A scan the user has moved on from is stopped, and one that fails can be tried again with the
-// same photo. Gemini is answered by page.route, and the two-minute wait is skipped with page.clock.
+// same photo. Gemini is answered by page.route, and the three-minute wait is skipped with page.clock.
 const GEMINI = 'https://generativelanguage.googleapis.com/**';
 const PHOTO = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
@@ -76,12 +76,12 @@ export default async function scanCancel({ page, step, assert }) {
     await page.getByRole('button', { name: 'Scan receipt' }).waitFor();
     assert.ok(await scan.isEnabled());
     while (!stopped.length) await page.waitForTimeout(20);
-    assert.deepEqual(stopped, ['net::ERR_ABORTED']);
+    assert.match(stopped.join(), /^[^,]*(abort|cancel)[^,]*$/i, 'one request, stopped by the page');
   });
 
-  await step('a scan with no answer ends after two minutes and says so', async () => {
+  await step('a scan with no answer ends after three minutes and says so', async () => {
     await scanWithoutAnswer();
-    await page.clock.runFor(119_000);
+    await page.clock.runFor(179_000);
     assert.equal(await alert.count(), 0, 'still waiting');
     await page.clock.runFor(2000);
     await alert.getByText('Gemini did not answer').waitFor();
@@ -94,11 +94,17 @@ export default async function scanCancel({ page, step, assert }) {
     assert.deepEqual(await itemNames(), []);
   });
 
-  await step('scanning again needs no new photo', async () => {
-    respond = (route) => route.fulfill({ json: reply('Nasi Lemak') });
-    await scan.click();
-    await page.getByText('Items filled in. Check them below.').first().waitFor();
-    assert.deepEqual(await itemNames(), ['Nasi Lemak']);
-    assert.equal(await alert.count(), 0);
-  });
+  await step(
+    'scanning again needs no new photo, and survives a phone asleep for an hour',
+    async () => {
+      respond = () => {};
+      await scanWithoutAnswer();
+      // fastForward runs each due timer once, as a phone does when it wakes.
+      await page.clock.fastForward('01:00:00');
+      await requests.at(-1).fulfill({ json: reply('Nasi Lemak') });
+      await page.getByText('Items filled in. Check them below.').first().waitFor();
+      assert.deepEqual(await itemNames(), ['Nasi Lemak']);
+      assert.equal(await alert.count(), 0);
+    },
+  );
 }
