@@ -1,6 +1,14 @@
 // What a grader can ask about the checkout an agent left behind.
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { delimiter, join } from 'node:path';
 
 const lines = (text) => text.split('\n').filter(Boolean);
@@ -36,4 +44,24 @@ export function passes({ dir }, bin, ...args) {
     timeout: 180_000,
   });
   return status === 0;
+}
+
+/** The tools in node_modules/.bin that a script starts, sorted. Stand-ins that do nothing take their place. */
+export function toolsStarted({ dir }, script, ...args) {
+  const bin = join(dir, 'node_modules/.bin');
+  const real = `${bin}.real`;
+  const log = join(dir, 'node_modules/tools-started');
+  renameSync(bin, real);
+  try {
+    mkdirSync(bin);
+    for (const name of readdirSync(real)) {
+      writeFileSync(join(bin, name), `#!/bin/sh\necho ${name} >> '${log}'\n`, { mode: 0o755 });
+    }
+    spawnSync(process.execPath, [script, ...args], { cwd: dir, stdio: 'ignore', timeout: 60_000 });
+    return existsSync(log) ? [...new Set(lines(readFileSync(log, 'utf8')))].sort() : [];
+  } finally {
+    rmSync(log, { force: true });
+    rmSync(bin, { recursive: true });
+    renameSync(real, bin);
+  }
 }
