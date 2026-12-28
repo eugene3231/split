@@ -46,24 +46,36 @@ describe('formatCurrencyFromCents', () => {
     expect(formatCurrencyFromCents(1e15, 'IDR')).toBe('Rp10,000,000,000,000');
     expect(formatCurrencyFromCents(1e15, 'SGD')).toBe('$10,000,000,000,000.00');
   });
+});
 
-  it('builds no number format for a currency it has already written', () => {
-    for (const currency of CURRENCY_CODES) formatCurrencyFromCents(100, currency);
-    const { NumberFormat } = Intl;
-    const built = vi.spyOn(Intl, 'NumberFormat').mockImplementation(function (...args) {
-      return new NumberFormat(...args);
-    });
-    onTestFinished(() => built.mockRestore());
-
+it('builds no number format to write an amount, price or percent like one it wrote before', () => {
+  const writeAll = (cents: number) => {
     for (const currency of CURRENCY_CODES) {
-      for (let cents = 0; cents < 50; cents++) formatCurrencyFromCents(cents, currency);
+      formatCurrencyFromCents(cents, currency);
+      formatMoneyInput(String(cents / 100), currency);
     }
-
-    expect(built).toHaveBeenCalledTimes(0);
+    formatPercentInput(String(cents / 100));
+  };
+  writeAll(100);
+  const { NumberFormat } = Intl;
+  const built = vi.spyOn(Intl, 'NumberFormat').mockImplementation(function (...args) {
+    return new NumberFormat(...args);
   });
+  onTestFinished(() => built.mockRestore());
+
+  for (let cents = 0; cents < 50; cents++) writeAll(cents);
+
+  expect(built).toHaveBeenCalledTimes(0);
 });
 
 describe('formatMoneyInput', () => {
+  it('keeps each currency to its own decimals when a trip mixes them', () => {
+    expect(formatMoneyInput('1234.5', 'SGD')).toBe('1,234.50');
+    expect(formatMoneyInput('-1234.5', 'JPY')).toBe('-1,234.5');
+    expect(formatMoneyInput('0', 'SGD')).toBe('0.00');
+    expect(formatMoneyInput('0', 'JPY')).toBe('0');
+  });
+
   it('groups rupiah without decimals', () => {
     expect(formatMoneyInput('71750.00', 'IDR')).toBe('71,750');
   });
