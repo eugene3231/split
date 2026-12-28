@@ -1,7 +1,8 @@
 // Runs one headless Claude Code session on the signed-in subscription.
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
+import { promisify } from 'node:util';
 
 const stubs = resolve(import.meta.dirname, '../stubs');
 
@@ -59,9 +60,17 @@ export function runClaude({ cwd, prompt, out, model, effort, timeoutMs, mcpServe
       // Dev servers the agent left behind share its process group.
       stopGroup(child.pid);
       log.end();
-      done({ text: Buffer.concat(chunks).toString(), timedOut });
+      stopApps(cwd).then(() => done({ text: Buffer.concat(chunks).toString(), timedOut }));
     });
   });
+}
+
+/** The verify kit starts its servers in groups of their own, so they outlive the agent's. */
+export async function stopApps(dir) {
+  const script = join(dir, '.agents/skills/verify/scripts/verify.mjs');
+  await promisify(execFile)(process.execPath, [script, 'cleanup'], { cwd: dir }).catch((error) =>
+    console.error(`could not stop the servers in ${dir}: ${error.message}`),
+  );
 }
 
 function stopGroup(pid) {
