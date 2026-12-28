@@ -31,3 +31,9 @@ it('prints a version none of whose runs could be scored', () => {
   expect(report).toContain('| Score | none |');
   expect(report).not.toContain('NaN');
 });
+
+it('never rounds a score with a failure in it up to 100%', () => {
+  const report = formatReport(summarize([run('a', 1), run('b', 0.995, ['x'])]));
+
+  expect(report).toContain('| Score | 99% |');
+});

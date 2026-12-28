@@ -35,7 +35,8 @@ function countFailures(runs) {
 }
 
 const perRun = (version, key) => version[key] / Math.max(version.runs, 1);
-const percent = (score) => (score === null ? 'none' : `${Math.round(score * 100)}%`);
+// Rounded down, so 100% always means that nothing failed.
+const percent = (score) => (score === null ? 'none' : `${Math.floor(score * 100)}%`);
 
 export function formatReport(versions) {
   const rows = [

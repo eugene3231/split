@@ -42,6 +42,8 @@ const SHELL_ERRORS = [
   /bad substitution/,
   // zsh reads `$REF:src/…` as a modifier and passes git a path with its start eaten.
   /ambiguous argument '[^']*'|invalid object name '[^']*'/,
+  // An `rm -i` alias asks, gets no answer, deletes nothing and still exits 0.
+  /\b(rm: remove|cp: overwrite|mv: (overwrite|replace)) .*\?/,
 ];
 
 const bash = (calls) => calls.filter(({ tool }) => tool === 'Bash');

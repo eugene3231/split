@@ -52,6 +52,8 @@ describe('shellErrors', () => {
     '(eval):1: no matches found: --include=*.tsx',
     '(eval):3: bad substitution',
     "fatal: ambiguous argument 'origin/new-headeroup/config.ts': unknown revision",
+    "rm: remove regular file 'scripts/tmp.mjs'? done",
+    "mv: replace 'b', overriding mode 0644 (rw-r--r--)?",
   ])('counts a call that printed %s', (output) => {
     expect(shellErrors([bash('x', `some output\n${output}`)])).toHaveLength(1);
   });

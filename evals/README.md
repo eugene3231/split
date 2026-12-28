@@ -39,7 +39,7 @@ Two runs of the same version differ, so do not trust a gap that one run could cl
 
 Every case also fails a run for these:
 
-- **Shell errors:** the shell dropped or mangled part of a command.
+- **Shell errors:** the shell dropped, mangled or skipped part of a command.
 - **Cut-off output:** a command printed more than Claude Code shows, so the agent saw only the first 2 KB.
 - **Full runs:** the agent ran every test, check or journey, which the pre-push hook and CI already do.
 

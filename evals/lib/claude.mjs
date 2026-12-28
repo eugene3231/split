@@ -18,7 +18,7 @@ function sessionEnv(tmp) {
     TMPDIR: tmp,
     GH_CONFIG_DIR: join(tmp, 'gh'),
     // The failures being measured happened under zsh.
-    SHELL: '/usr/bin/zsh',
+    SHELL: '/bin/zsh',
   };
 }
 
