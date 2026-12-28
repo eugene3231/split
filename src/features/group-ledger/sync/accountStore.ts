@@ -95,7 +95,22 @@ export function createAccountStore({
       startEmailSignIn: async (email) => {
         void dispatch({ type: 'email-entered', email });
         // `verifyEmailCode` carries the names of the user this tab knows, so it must know one.
-        if (get().session === null) await get().load();
+        if (get().session === null) {
+          const sending = get().emailSignIn;
+          const found = await getBackend().session();
+          if (found.ok) void dispatch({ type: 'session-loaded', session: found.value });
+          const cancelled = get().emailSignIn !== sending;
+          if (cancelled) return;
+          if (!found.ok) {
+            void dispatch({ type: 'code-not-sent', failure: found.failure });
+            return;
+          }
+          const signedInElsewhere = found.value.account.kind === 'linked';
+          if (signedInElsewhere) {
+            void dispatch({ type: 'email-cancelled' });
+            return;
+          }
+        }
         const started = await getBackend().startEmailSignIn(email);
         void dispatch(
           started.ok

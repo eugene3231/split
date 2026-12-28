@@ -207,6 +207,58 @@ describe('account', () => {
   });
 });
 
+describe('asking for a code in a tab that knows no session yet', () => {
+  function newPhone() {
+    const ana = phone(createMemoryServer(), 'ana');
+    return { ...ana, askServer: vi.spyOn(ana.backend, 'startEmailSignIn') };
+  }
+
+  it('asks for no code when the session cannot be loaded, and says why', async () => {
+    const { store, backend, askServer } = newPhone();
+    vi.spyOn(backend, 'session').mockResolvedValueOnce({
+      ok: false,
+      failure: { kind: 'offline' },
+    });
+
+    await store.getState().startEmailSignIn('ana@example.com');
+
+    expect(askServer).not.toHaveBeenCalled();
+    expect(store.getState().emailSignIn).toEqual({ step: 'idle' });
+    expect(store.getState().failure).toEqual({ kind: 'offline' });
+
+    await store.getState().startEmailSignIn('ana@example.com');
+
+    expect(store.getState().emailSignIn).toMatchObject({ step: 'code-sent' });
+    expect(store.getState().failure).toBeNull();
+  });
+
+  it('asks for no code when the person cancels while the session loads', async () => {
+    const { store, askServer } = newPhone();
+
+    const asking = store.getState().startEmailSignIn('ana@example.com');
+    store.getState().cancelEmailSignIn();
+    await asking;
+
+    expect(askServer).not.toHaveBeenCalled();
+    expect(store.getState().emailSignIn).toEqual({ step: 'idle' });
+    expect(store.getState().session?.account.kind).toBe('anonymous');
+  });
+
+  it('asks for no code when another tab has already signed in', async () => {
+    const { store, open, askServer } = newPhone();
+    const otherTab = open();
+    await otherTab.getState().startEmailSignIn('ana@example.com');
+    await otherTab.getState().verifyEmailCode(FAKE_EMAIL_CODE);
+    askServer.mockClear();
+
+    await store.getState().startEmailSignIn('ana@example.com');
+
+    expect(askServer).not.toHaveBeenCalled();
+    expect(store.getState().emailSignIn).toEqual({ step: 'idle' });
+    expect(store.getState().session).toEqual(otherTab.getState().session);
+  });
+});
+
 describe('keeping the names picked across a sign-in', () => {
   const held = [{ groupId: 'g1', memberId: 'ana' }] as unknown as HeldName[];
 
