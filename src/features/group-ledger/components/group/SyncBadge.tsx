@@ -1,5 +1,5 @@
 import type { SyncStatus } from '@features/group-ledger/sync/groupSync';
-import { Icon } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { cn } from '@shared/utils/cn';
 
 export function SyncBadge({ sync, className }: { sync: SyncStatus; className?: string }) {

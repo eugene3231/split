@@ -1,3 +1,5 @@
+export { Icon } from './components/shared/Icon';
+export type { IconName } from './components/shared/iconNames';
 export { Workspace } from './components/Workspace';
 export { GeminiApiKeyModal } from './components/GeminiApiKeyModal';
 export { ReceiptEditor, type SavedReceipt } from './components/ReceiptEditor';

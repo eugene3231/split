@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useJoinedGroupsStore } from '@features/group-ledger/sync/joinedGroupsStore';
 import { useAccountStore } from '@features/group-ledger/sync/accountStore';
 import { Button } from '@features/group-ledger/components/ui/Button';
-import { Icon, IconButton } from '@features/group-ledger/components/ui/IconButton';
+import { IconButton } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { buttonClass } from '@features/group-ledger/components/ui/classes';
 import { sheetProps } from '@features/group-ledger/components/ui/sheetProps';
 import { useQuickSplitStarted } from '@features/split-workspace';
@@ -38,7 +39,7 @@ export function HomeScreen() {
       <main className="mx-auto max-w-xl px-4 pt-6 motion-safe:animate-fade-in">
         <section className="flex items-center gap-4 surface-card p-4">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-surface-container text-on-surface">
-            <Icon name="receipt_long" />
+            <Icon name="receipt_long" className="text-[1.375rem]!" />
           </span>
           <div className="min-w-0 flex-1">
             <h2 className="font-semibold">Quick split</h2>
@@ -69,7 +70,7 @@ export function HomeScreen() {
         {sorted.length === 0 ? (
           <div className="flex flex-col items-center rounded-card border border-dashed border-outline-variant px-6 py-10 text-center">
             <span className="flex size-12 items-center justify-center rounded-full bg-surface-container text-on-surface-variant">
-              <Icon name="groups" />
+              <Icon name="groups" className="text-[1.375rem]!" />
             </span>
             <p className="mt-3 max-w-xs font-semibold">Keep a running tab with friends.</p>
             <p className="mt-1 max-w-xs text-sm text-on-surface-variant">

@@ -4,7 +4,7 @@ import type { MyGroup } from '@features/group-ledger/hooks/useGroup';
 import { likelyDuplicates } from '@features/group-ledger/logic/duplicates';
 import { memberName } from '@features/group-ledger/logic/describe';
 import { Button } from '@features/group-ledger/components/ui/Button';
-import { Icon } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { MemberAvatar } from '@features/group-ledger/components/ui/MemberAvatar';
 import { Sheet } from '@features/group-ledger/components/ui/Sheet';
 import { TextField } from '@features/group-ledger/components/ui/TextField';

@@ -88,4 +88,19 @@ export default defineConfig([
       ],
     },
   },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/features/split-workspace/components/shared/Icon.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            ':matches(Literal[value=/material-symbols/], TemplateElement[value.raw=/material-symbols/])',
+          message:
+            'Draw icons with <Icon name="…" />. The font holds only the names in ICON_NAMES.',
+        },
+      ],
+    },
+  },
 ]);

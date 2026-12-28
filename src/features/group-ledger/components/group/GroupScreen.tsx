@@ -5,7 +5,8 @@ import { describeBalance, describeMyBalance } from '@features/group-ledger/logic
 import { memberIdsOf } from '@features/group-ledger/logic/ids';
 import { DIRECTION_TEXT, buttonClass } from '@features/group-ledger/components/ui/classes';
 import { Button } from '@features/group-ledger/components/ui/Button';
-import { Icon, IconButton, IconLink } from '@features/group-ledger/components/ui/IconButton';
+import { IconButton, IconLink } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { MemberAvatar } from '@features/group-ledger/components/ui/MemberAvatar';
 import { ScreenHeader, ScreenTitle } from '@features/group-ledger/components/ui/ScreenHeader';
 import { sheetProps } from '@features/group-ledger/components/ui/sheetProps';
@@ -155,7 +156,7 @@ export function GroupScreen({ group }: { group: MyGroup }) {
             onClick={() => openSheet('add')}
             className="pointer-events-auto flex h-14 items-center gap-2 rounded-2xl bg-primary pr-6 pl-5 font-semibold text-on-primary shadow-[0_12px_28px_-10px_rgba(23,28,39,0.55)] transition active:scale-95 motion-safe:animate-pop-in"
           >
-            <Icon name="add" />
+            <Icon name="add" className="text-[1.375rem]!" />
             Add expense
           </button>
         </div>

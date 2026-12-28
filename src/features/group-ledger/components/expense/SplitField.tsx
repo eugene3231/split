@@ -6,7 +6,7 @@ import {
   type SplitBy,
 } from '@features/group-ledger/logic/expenseForm';
 import { describeEvenSplit, memberLabel } from '@features/group-ledger/logic/describe';
-import { Icon } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { MemberAvatar } from '@features/group-ledger/components/ui/MemberAvatar';
 import { SegmentedToggle } from '@shared/components/SegmentedToggle';
 import { formatCurrencyFromCents } from '@shared/logic/core/money';

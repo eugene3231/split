@@ -16,6 +16,7 @@ import {
 } from '@features/split-workspace/summary/breakdown/breakdownFormat';
 import { buildDownloadFilename } from '@features/split-workspace/summary/shareSplit';
 import { cn } from '@shared/utils/cn';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 
 interface Props {
   breakdown: PersonBreakdown;
@@ -45,15 +46,14 @@ export function PersonBreakdownCard({ breakdown }: Props) {
               className="flex max-w-full items-center gap-1 text-left after:absolute after:inset-0"
             >
               <span className="truncate">{breakdown.person.name}</span>
-              <span
-                aria-hidden="true"
+              <Icon
+                name="expand_more"
+                aria-hidden
                 className={cn(
-                  'material-symbols-outlined text-xl text-on-surface-variant transition-transform',
+                  'text-xl text-on-surface-variant transition-transform',
                   isOpen && 'rotate-180',
                 )}
-              >
-                expand_more
-              </span>
+              />
             </button>
           </h3>
         </div>
@@ -124,7 +124,7 @@ function PayNowQr({ qrDataUrl, personName }: { qrDataUrl: string; personName: st
           className="h-auto max-h-40 w-auto max-w-full"
         />
         <span className="flex items-center gap-1 text-xs text-on-surface-variant">
-          <span className="material-symbols-outlined text-sm">download</span>
+          <Icon name="download" className="text-sm" />
           Click to download
         </span>
       </button>

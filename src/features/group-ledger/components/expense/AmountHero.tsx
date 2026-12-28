@@ -5,7 +5,7 @@ import {
   parseNumber,
 } from '@shared/logic/core/money';
 import type { ExpenseDraft } from '@features/group-ledger/logic/expenseForm';
-import { Icon } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { PillSelect } from '@features/group-ledger/components/ui/PillSelect';
 
 const CURRENCY_OPTIONS = CURRENCY_CODES.map((code) => ({ value: code, label: code }));

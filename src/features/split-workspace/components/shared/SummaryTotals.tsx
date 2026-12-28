@@ -10,6 +10,7 @@ import { cn } from '@shared/utils/cn';
 import { CHARGE_KINDS } from '@shared/types';
 import type { Amounts } from '@shared/types';
 import type { CurrencyCode } from '@shared/constants';
+import { Icon } from './Icon';
 
 interface Props {
   totals: Amounts;
@@ -62,9 +63,7 @@ export function SummaryTotals({ totals, charges, currency, onRemoveRounding, cla
                   onClick={onRemoveRounding}
                   className="-ml-0.5 flex items-center rounded-full p-0.5 transition-colors hover:text-error"
                 >
-                  <span aria-hidden="true" className="material-symbols-outlined !text-base">
-                    close
-                  </span>
+                  <Icon name="close" aria-hidden className="!text-base" />
                 </button>
               )}
               {resolveChargeLabel(kind, charges)}

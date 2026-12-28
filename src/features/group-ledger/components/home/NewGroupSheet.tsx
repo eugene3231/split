@@ -5,7 +5,7 @@ import { PersonAvatar } from '@shared/components/PersonAvatar';
 import { uniqueNames } from '@features/group-ledger/logic/newGroup';
 import { createGroup } from '@features/group-ledger/sync/createGroup';
 import { Button } from '@features/group-ledger/components/ui/Button';
-import { Icon } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { PillSelect } from '@features/group-ledger/components/ui/PillSelect';
 import { Sheet } from '@features/group-ledger/components/ui/Sheet';
 import { TextField } from '@features/group-ledger/components/ui/TextField';

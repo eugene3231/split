@@ -1,4 +1,5 @@
 import type { PersonShare, ShareStep } from '@features/split-workspace/logic/itemShare';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 
 interface Props {
   share: PersonShare;
@@ -53,7 +54,7 @@ function StepButton({ icon, label, disabled, onClick, testId }: StepButtonProps)
       onClick={onClick}
       className="flex h-8 w-7 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:text-on-surface disabled:opacity-30 pointer-coarse:h-10 pointer-coarse:w-10"
     >
-      <span className="material-symbols-outlined text-base">{icon}</span>
+      <Icon name={icon} className="text-base" />
     </button>
   );
 }

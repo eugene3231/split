@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import type { MyGroup } from '@features/group-ledger/hooks/useGroup';
 import { useDataUrl } from '@features/group-ledger/hooks/useDataUrl';
 import { Button } from '@features/group-ledger/components/ui/Button';
-import { Icon } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { Sheet } from '@features/group-ledger/components/ui/Sheet';
 import { href } from '@shared/routing';
 

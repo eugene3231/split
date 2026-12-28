@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react';
 import { cn } from '@shared/utils/cn';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 import type { SummaryExportState } from './useSummaryExport';
 
 interface PrimaryExportButtonProps {
@@ -29,9 +30,7 @@ export function PrimaryExportButton({
       aria-live="polite"
       className="flex shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-white px-5 py-3 text-sm font-semibold text-primary transition-all active:scale-95 disabled:opacity-60"
     >
-      <span aria-hidden="true" className="material-symbols-outlined text-lg">
-        {canShareImage ? 'share' : 'image'}
-      </span>
+      <Icon name={canShareImage ? 'share' : 'image'} aria-hidden className="text-lg" />
       {canShareImage ? shareLabel(exportState) : saveLabel(busy)}
     </button>
   );
@@ -91,9 +90,7 @@ export function ExportActions({
           aria-live="polite"
           className={secondaryClass}
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-lg">
-            {isCopied ? 'check' : 'content_copy'}
-          </span>
+          <Icon name={isCopied ? 'check' : 'content_copy'} aria-hidden className="text-lg" />
           {isCopied ? 'Copied!' : busy === 'copy' ? 'Copying…' : 'Copy text'}
         </button>
         {onDownload && (
@@ -104,9 +101,7 @@ export function ExportActions({
             disabled={busy !== null}
             className={secondaryClass}
           >
-            <span aria-hidden="true" className="material-symbols-outlined text-lg">
-              image
-            </span>
+            <Icon name="image" aria-hidden className="text-lg" />
             {saveLabel(busy)}
           </button>
         )}
@@ -117,9 +112,7 @@ export function ExportActions({
             disabled={busy !== null}
             className={secondaryClass}
           >
-            <span aria-hidden="true" className="material-symbols-outlined text-lg">
-              preview
-            </span>
+            <Icon name="preview" aria-hidden className="text-lg" />
             {busy === 'preview' ? 'Generating…' : 'Preview'}
           </button>
         )}

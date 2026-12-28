@@ -12,6 +12,8 @@ import {
 } from '@features/split-workspace/logic/workspaceTransfer';
 import type { SessionDraft } from '@features/split-workspace/types';
 import { cn } from '@shared/utils/cn';
+import { Icon } from './shared/Icon';
+import type { IconName } from './shared/iconNames';
 
 interface WorkspaceMenuProps {
   onLoadWorkspace: (draft: SessionDraft) => void;
@@ -92,9 +94,7 @@ export function WorkspaceMenu({ onLoadWorkspace, onResetSplit }: WorkspaceMenuPr
           aria-label="Split menu"
           className="flex h-9 w-9 items-center justify-center rounded-xl text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface active:scale-95 data-[state=open]:bg-surface-container-low data-[state=open]:text-on-surface"
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-xl">
-            more_vert
-          </span>
+          <Icon name="more_vert" aria-hidden className="text-xl" />
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
@@ -194,7 +194,7 @@ function MenuSeparator() {
 }
 
 interface MenuItemProps extends ComponentProps<typeof DropdownMenu.Item> {
-  icon: string;
+  icon: IconName;
   tone?: 'danger';
 }
 
@@ -208,15 +208,11 @@ function MenuItem({ icon, tone, children, className, ...props }: MenuItemProps) 
       )}
       {...props}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          'material-symbols-outlined text-lg',
-          tone === 'danger' ? 'text-error' : 'text-on-surface-variant',
-        )}
-      >
-        {icon}
-      </span>
+      <Icon
+        name={icon}
+        aria-hidden
+        className={cn('text-lg', tone === 'danger' ? 'text-error' : 'text-on-surface-variant')}
+      />
       <span className="min-w-0 flex-1">{children}</span>
     </DropdownMenu.Item>
   );

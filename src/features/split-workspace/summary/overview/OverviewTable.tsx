@@ -4,6 +4,7 @@ import { formatCurrencyFromCents } from '@shared/logic/core/money';
 import type { Person } from '@shared/types';
 import { cn } from '@shared/utils/cn';
 import { personColor } from '@shared/utils/personColors';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 import { usePinnedSectionTitle } from './usePinnedSectionTitle';
 import { PersonAvatar } from '@shared/components/PersonAvatar';
 import { formatItemDetail } from '@features/split-workspace/summary/overview/overviewFormat';
@@ -65,9 +66,7 @@ export function OverviewTable({ overview }: Props) {
         {people.length > PHONE_VISIBLE_PEOPLE && (
           <p className="flex items-center gap-0.5 text-xs font-medium text-on-surface-variant sm:hidden">
             Swipe for all {people.length}
-            <span aria-hidden="true" className="material-symbols-outlined text-base!">
-              arrow_forward
-            </span>
+            <Icon name="arrow_forward" aria-hidden className="text-base!" />
           </p>
         )}
       </div>

@@ -7,7 +7,8 @@ import { todayLocalDate } from '@features/group-ledger/logic/ids';
 import { showToast } from '@features/group-ledger/stores/toastStore';
 import { ActionBar } from '@features/group-ledger/components/ui/ActionBar';
 import { actionBarButtonClass } from '@features/group-ledger/components/ui/classes';
-import { Icon, IconButton } from '@features/group-ledger/components/ui/IconButton';
+import { IconButton } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { MemberAvatar } from '@features/group-ledger/components/ui/MemberAvatar';
 import { ScreenHeader, ScreenTitle } from '@features/group-ledger/components/ui/ScreenHeader';
 import { useHoldAppUpdate } from '@shared/hooks/useHoldAppUpdate';
@@ -54,7 +55,7 @@ export function TransferEditor({ group, transfer, rev }: TransferEditorProps) {
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center px-4 pt-10 text-center motion-safe:animate-slide-in-forward">
         <div className="flex items-center gap-3">
           <MemberAvatar ledger={ledger} memberId={transfer.from} size="lg" />
-          <Icon name="arrow_forward" className="text-outline" />
+          <Icon name="arrow_forward" className="text-[1.375rem]! text-outline" />
           <MemberAvatar ledger={ledger} memberId={transfer.to} size="lg" />
         </div>
         <h1 className="mt-4 font-headline text-xl font-bold">{title}</h1>

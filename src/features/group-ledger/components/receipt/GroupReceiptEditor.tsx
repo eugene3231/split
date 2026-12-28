@@ -13,7 +13,7 @@ import { memberLabel } from '@features/group-ledger/logic/describe';
 import { keepAsWritten, keepSavedCents, postReceipt } from '@features/group-ledger/logic/post';
 import { showToast } from '@features/group-ledger/stores/toastStore';
 import { actionBarButtonClass } from '@features/group-ledger/components/ui/classes';
-import { Icon } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { PillSelect } from '@features/group-ledger/components/ui/PillSelect';
 import { ReceiptEditor, useCurrencyStore, type SavedReceipt } from '@features/split-workspace';
 import { useHoldAppUpdate } from '@shared/hooks/useHoldAppUpdate';

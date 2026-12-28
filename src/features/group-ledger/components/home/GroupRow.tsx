@@ -2,7 +2,7 @@ import type { JoinedGroupEntry } from '@features/group-ledger/sync/joinedGroupsS
 import { useGroup } from '@features/group-ledger/hooks/useGroup';
 import { describeMyBalance } from '@features/group-ledger/logic/describe';
 import { DIRECTION_TEXT } from '@features/group-ledger/components/ui/classes';
-import { Icon } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { Link } from '@shared/routing';
 import { cn } from '@shared/utils/cn';
 
@@ -43,7 +43,7 @@ export function GroupRow({ held }: { held: JoinedGroupEntry }) {
           <span className="sr-only">Changes waiting to sync</span>
         </span>
       )}
-      <Icon name="chevron_right" className="text-outline" />
+      <Icon name="chevron_right" className="text-[1.375rem]! text-outline" />
     </Link>
   );
 }
