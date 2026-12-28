@@ -1,0 +1,150 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MyGroup } from '@features/group-ledger/hooks/useGroup';
+import { ActivityScreen } from '@features/group-ledger/components/activity/ActivityScreen';
+import { computeBalances } from '@features/group-ledger/logic/balances';
+import { describeActivity, describeEntryRow } from '@features/group-ledger/logic/describe';
+import {
+  ana,
+  anaPhone,
+  ben,
+  confirmed,
+  created,
+  fold,
+  makeExpense,
+  makeLog,
+  makeMember,
+  makeTransfer,
+  pending,
+  put,
+} from '@features/group-ledger/logic/testHelpers';
+import type { Change, PendingOp } from '@features/group-ledger/domain/types';
+import { navigate } from '@shared/routing';
+import { GroupScreen } from './GroupScreen';
+
+vi.mock('@features/group-ledger/logic/describe', async (importActual) => {
+  const actual = await importActual<typeof import('@features/group-ledger/logic/describe')>();
+  return {
+    ...actual,
+    describeEntryRow: vi.fn(actual.describeEntryRow),
+    describeActivity: vi.fn(actual.describeActivity),
+  };
+});
+
+const rowsDrawn = vi.mocked(describeEntryRow);
+
+function expense(index: number): Change {
+  const day = String(1 + (index % 28)).padStart(2, '0');
+  const entry = makeExpense(`e${index}`, { [ana]: 500, [ben]: 500 }, { date: `2026-10-${day}` });
+  return { kind: 'entry.put', entry, base: null };
+}
+
+function groupWith(changes: Change[], waiting: PendingOp[] = []): MyGroup {
+  const setUp: Change[] = [
+    created,
+    put(makeMember(ana)),
+    put(makeMember(ben)),
+    { kind: 'member.claimed', memberId: ana },
+  ];
+  const log = makeLog(
+    [...setUp, ...changes].map((change, index) => confirmed(index + 1, change, anaPhone)),
+    waiting,
+  );
+  const ledger = fold(log);
+  return {
+    status: 'ready',
+    ledger: { ...ledger, me: ana },
+    inviteCode: log.inviteCode,
+    balances: computeBalances(ledger),
+    transfers: [],
+    sync: {
+      state: 'idle',
+      pending: waiting.length,
+      lastSyncedAt: null,
+      rejected: [],
+      outboxStuck: false,
+      unstored: 0,
+    },
+    act: {} as MyGroup['act'],
+  };
+}
+
+/** Longer than what a screen draws first. */
+const LONG = 45;
+const groupOf = (expenses: number) =>
+  groupWith(Array.from({ length: expenses }, (_, index) => expense(index)));
+
+/** By selector, because a query by role takes seconds on a list this long. */
+const entryLinks = () => [...document.querySelectorAll('a[href^="/g/group-1/e/"]')];
+const activityRows = () => document.querySelectorAll('main li');
+
+beforeEach(() => {
+  act(() => navigate({ kind: 'group', groupId: 'group-1' }));
+  rowsDrawn.mockClear();
+  vi.mocked(describeActivity).mockClear();
+});
+
+afterEach(() => window.history.replaceState(null, '', '/'));
+
+describe('a long group', () => {
+  it('ends up with every expense on the page, newest first', () => {
+    const group = groupOf(LONG);
+    render(<GroupScreen group={group} />);
+
+    expect(entryLinks().map((link) => link.getAttribute('href'))).toEqual(
+      group.ledger.entries.map(({ entry }) => `/g/group-1/e/${entry.id}`),
+    );
+    expect(entryLinks()).toHaveLength(LONG);
+  });
+
+  it('draws no expense again when a sheet opens or closes', () => {
+    render(<GroupScreen group={groupOf(LONG)} />);
+    rowsDrawn.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    expect(screen.getByRole('dialog', { name: 'Add an expense' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    expect(rowsDrawn).not.toHaveBeenCalled();
+  });
+
+  it("draws each expense once when a friend's change arrives", () => {
+    const { rerender } = render(<GroupScreen group={groupOf(LONG)} />);
+    rowsDrawn.mockClear();
+
+    rerender(<GroupScreen group={groupOf(LONG + 1)} />);
+
+    expect(entryLinks()).toHaveLength(LONG + 1);
+    expect(rowsDrawn).toHaveBeenCalledTimes(LONG + 1);
+  });
+
+  it('shows all of its activity, and draws each row once when a change arrives', () => {
+    const { rerender } = render(<ActivityScreen group={groupOf(LONG)} />);
+    expect(activityRows()).toHaveLength(LONG + 4);
+    vi.mocked(describeActivity).mockClear();
+    const next = groupOf(LONG + 1);
+
+    rerender(<ActivityScreen group={next} />);
+
+    expect(activityRows()).toHaveLength(LONG + 5);
+    const undoable = next.ledger.activity.filter((activity) => activity.undo).length;
+    expect(describeActivity).toHaveBeenCalledTimes(LONG + 5 + undoable);
+  });
+});
+
+describe('an expense row', () => {
+  it('is named by every word it shows', () => {
+    const paid: Change = {
+      kind: 'entry.put',
+      entry: makeTransfer('t', ben, ana, 1250),
+      base: null,
+    };
+    render(<GroupScreen group={groupWith([expense(0)], [pending(1, paid)])} />);
+
+    expect(entryLinks().map((link) => link.getAttribute('aria-label'))).toEqual([
+      'Ben paid you Waiting to sync $12.50 you got $12.50',
+      'e0 You paid $10.00 you lent $5.00',
+    ]);
+  });
+});

@@ -97,6 +97,21 @@ describe('useGroup', () => {
     await waitFor(() => expect(ready(result.current).sync.pending).toBe(0));
   });
 
+  it('stays as it is when the group is only marked as opened', () => {
+    const groupId = createGroup({
+      name: 'Lunch',
+      currency: 'SGD',
+      myName: 'Ana',
+      friendNames: ['Ben'],
+    });
+    const { result } = renderHook(() => useGroup(groupId));
+    const before = result.current;
+
+    act(() => useJoinedGroupsStore.getState().markOpened(groupId));
+
+    expect(result.current).toBe(before);
+  });
+
   it('waits for a held group whose log has not arrived', () => {
     const { groupId, inviteCode } = newGroup();
     useJoinedGroupsStore.getState().add({ groupId, inviteCode, createdHere: true, name: 'Soon' });

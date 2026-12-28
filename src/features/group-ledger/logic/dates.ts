@@ -1,19 +1,16 @@
 import type { LocalDate } from '@features/group-ledger/domain/types';
 
+const DAY_AND_MONTH = { weekday: 'short', day: 'numeric', month: 'short' } as const;
+const thisYearFormat = new Intl.DateTimeFormat('en-GB', DAY_AND_MONTH);
+const otherYearFormat = new Intl.DateTimeFormat('en-GB', { ...DAY_AND_MONTH, year: 'numeric' });
+
 /** "Today", "Yesterday", "Mon 17 Nov", or "Mon 17 Nov 2025" in another year. */
 export function dateLabel(date: LocalDate, today: LocalDate): string {
   if (date === today) return 'Today';
   if (date === shiftDays(today, -1)) return 'Yesterday';
   const day = parseLocal(date);
   const sameYear = date.slice(0, 4) === today.slice(0, 4);
-  return new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  })
-    .format(day)
-    .replace(',', '');
+  return (sameYear ? thisYearFormat : otherYearFormat).format(day).replace(',', '');
 }
 
 /** "just now", "5 min ago", "2 h ago", "3 days ago" from an ISO time. */

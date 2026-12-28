@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { LocalDate, PostedEntry } from '@features/group-ledger/domain/types';
 import type { MyGroup } from '@features/group-ledger/hooks/useGroup';
 import { dateLabel } from '@features/group-ledger/logic/dates';
@@ -9,7 +10,7 @@ import { MemberAvatar } from '@features/group-ledger/components/ui/MemberAvatar'
 import { Link } from '@shared/routing';
 import { cn } from '@shared/utils/cn';
 
-export function EntryList({ group }: { group: MyGroup }) {
+export const EntryList = memo(function EntryList({ group }: { group: MyGroup }) {
   const days = new Map<LocalDate, PostedEntry[]>();
   for (const posted of group.ledger.entries) {
     days.set(posted.entry.date, [...(days.get(posted.entry.date) ?? []), posted]);
@@ -32,7 +33,7 @@ export function EntryList({ group }: { group: MyGroup }) {
       ))}
     </div>
   );
-}
+});
 
 function EntryRow({ group, posted }: { group: MyGroup; posted: PostedEntry }) {
   const { ledger } = group;
@@ -41,10 +42,15 @@ function EntryRow({ group, posted }: { group: MyGroup; posted: PostedEntry }) {
   const share = describeMyShare(entry, ledger, effect);
   const { title, detail } = describeEntryRow(entry, ledger);
 
+  // Off screen the browser skips the inside of the link. The label keeps its words for a screen
+  // reader, and the intrinsic height, that of the inside once drawn, keeps the scroll position.
   return (
     <Link
       to={{ kind: 'entry', groupId, entryId: entry.id }}
-      className="flex items-center gap-3 px-4 py-3 transition hover:bg-surface-container-low"
+      aria-label={[title, posted.pending && 'Waiting to sync', detail, share.label, share.amount]
+        .filter(Boolean)
+        .join(' ')}
+      className="flex items-center gap-3 px-4 py-3 transition [contain-intrinsic-height:auto_2.75rem] [content-visibility:auto] hover:bg-surface-container-low"
     >
       {entry.kind === 'transfer' ? (
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-container text-on-surface-variant">
