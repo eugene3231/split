@@ -45,8 +45,9 @@ function createGroupHere(name: string) {
   return { group, engine };
 }
 
-const kinds = (engine: { getSnapshot(): { log: { confirmed: { change: Change | null }[] } } }) =>
-  engine.getSnapshot().log.confirmed.map((op) => op.change?.kind);
+const kinds = (engine: {
+  getSnapshot(): { log: { confirmed: readonly { change: Change | null }[] } };
+}) => engine.getSnapshot().log.confirmed.map((op) => op.change?.kind);
 
 beforeEach(() => {
   for (const group of useJoinedGroupsStore.getState().groups) forgetGroup(group.groupId);

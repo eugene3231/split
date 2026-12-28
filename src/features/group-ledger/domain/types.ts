@@ -138,7 +138,7 @@ export interface GroupLog {
   groupId: GroupId;
   inviteCode: InviteCode;
   /** In `seq` order. */
-  confirmed: ConfirmedOp[];
+  confirmed: readonly ConfirmedOp[];
   /** In `order` order. An op that is also confirmed is ignored. */
   pending: PendingOp[];
   /** Queued here too, and ordered with `pending` by `order`. Left out when there are none. */

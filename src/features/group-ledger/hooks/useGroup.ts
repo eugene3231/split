@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import type {
   Cents,
   GroupId,
@@ -63,22 +63,30 @@ export function useGroup(groupId: GroupId): GroupView {
     engine?.subscribe ?? noSubscription,
     engine?.getSnapshot ?? noSnapshot,
   );
-  const ledger = snapshot && foldLedger(snapshot.log, self);
+  const log = snapshot?.log ?? null;
+  // A sync publishes its status twice, mostly with the same log. A log that changed is a new object.
+  const derived = useMemo(() => {
+    const ledger = log && foldLedger(log, self);
+    if (!engine || !ledger) return null;
+    const balances = computeBalances(ledger);
+    return {
+      ledger,
+      balances,
+      transfers: settleUp(balances),
+      act: groupActions(engine.submit),
+    };
+  }, [engine, log, self]);
 
   if (!engine || !snapshot) return { status: 'missing' };
-  if (ledger === null) {
+  if (derived === null) {
     return snapshot.sync.state === 'not-a-member'
       ? { status: 'not-a-member', sync: snapshot.sync }
       : { status: 'loading', sync: snapshot.sync };
   }
-  const balances = computeBalances(ledger);
   return {
     status: 'ready',
-    ledger,
+    ...derived,
     inviteCode: snapshot.log.inviteCode,
-    balances,
-    transfers: settleUp(balances),
     sync: snapshot.sync,
-    act: groupActions(engine.submit),
   };
 }
