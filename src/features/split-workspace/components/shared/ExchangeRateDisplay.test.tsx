@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useCurrencyStore } from '@features/split-workspace/stores/currencyStore';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
@@ -98,5 +98,30 @@ describe('ExchangeRateDisplay', () => {
     expect(savedOverride()).toBeNull();
     expect(screen.getByRole('button', { name: '1.3 SGD' })).toBeInTheDocument();
     expect(screen.getByText('Auto')).toBeInTheDocument();
+  });
+
+  it('leaves an edit alone when live rates arrive during it, even past 1', () => {
+    renderRate('USD');
+    fireEvent.click(screen.getByRole('button', { name: '1.3 SGD' }));
+
+    act(() => useCurrencyStore.setState({ exchangeRates: { SGD: 1, USD: 0.8 } }));
+    expect(screen.getByRole('spinbutton')).toHaveValue(1.3);
+
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '1.4' } });
+    act(() => useCurrencyStore.setState({ exchangeRates: { SGD: 1, USD: 0.9 } }));
+    expect(screen.getByRole('spinbutton')).toHaveValue(1.4);
+    expect(screen.getByText('1 USD =')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'Enter' });
+
+    expect(savedOverride()).toBe(1.4);
+  });
+
+  it('keeps a typed rate when live rates arrive later', () => {
+    renderRate('USD', 1.5);
+
+    act(() => useCurrencyStore.setState({ exchangeRates: { SGD: 1, USD: 1.2 } }));
+
+    expect(screen.getByRole('button', { name: '1.5 SGD' })).toBeInTheDocument();
+    expect(screen.getByText('Manual')).toBeInTheDocument();
   });
 });
