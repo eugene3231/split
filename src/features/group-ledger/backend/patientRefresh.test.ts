@@ -32,6 +32,8 @@ function authServer() {
     mostInFlight: 0,
     replyToRefresh: 'ok' as Reply,
     refreshMs: 0,
+    /** How far this phone's clock is ahead of the server's. */
+    phoneAheadMs: 0,
     rotate(token: string): Response {
       const used = parents.get(token);
       if (!used || server.ended) return refused('refresh_token_not_found');
@@ -47,9 +49,13 @@ function authServer() {
         server.ended = true;
         return refused('refresh_token_already_used');
       }
-      return json(200, session(server.active, 'u-ana'));
+      return json(200, onServerClock(session(server.active, 'u-ana')));
     },
   };
+  const onServerClock = (made: ReturnType<typeof session>) => ({
+    ...made,
+    expires_at: made.expires_at - server.phoneAheadMs / 1000,
+  });
   parents.set('token-0', { parent: null, usedAt: null });
 
   async function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -74,7 +80,9 @@ function authServer() {
     }
     if (url.includes('/signup')) {
       server.signUps += 1;
-      return json(200, session('token-new', 'u-new'));
+      parents.set('token-new', { parent: null, usedAt: null });
+      server.active = 'token-new';
+      return json(200, onServerClock(session('token-new', 'u-new')));
     }
     if (url.includes('/append_ops')) {
       const ids = body.p_ops.map((op: { id: string }) => op.id);
@@ -311,6 +319,38 @@ describe('who the phone is after a refresh goes wrong', () => {
     expect([storedUser(), storedToken()]).toEqual(['u-ana', 'token-1']);
   });
 
+  it('stays the same user while the server is too busy to refresh, and asks it gently', async () => {
+    const server = authServer();
+    server.replyToRefresh = 429;
+    const { engine } = openTab();
+    const opId = engine.submit({ kind: 'group.renamed', name: 'Japan 2026' });
+    await pass(60_000);
+    const tries = server.refreshes.length;
+    const meanwhile = storedUser();
+
+    server.replyToRefresh = 'ok';
+    await pass(10_100);
+
+    expect(meanwhile).toBe('u-ana');
+    expect(tries).toBeLessThanOrEqual(7);
+    expect(server.pushed).toEqual([opId]);
+    expect(server.signUps).toBe(0);
+    expect(storedUser()).toBe('u-ana');
+  });
+
+  it('signs out when asked while the server is too busy to refresh', async () => {
+    const server = authServer();
+    server.replyToRefresh = 429;
+    const { backend } = openTab();
+    await pass(15_000);
+
+    const signedOut = backend.signOut();
+    await pass(30_000);
+
+    expect(await signedOut).toEqual({ ok: false, failure: { kind: 'offline' } });
+    expect(storedUser()).not.toBe('u-ana');
+  });
+
   it('hands a refused refresh to auth-js at once, which ends the session', async () => {
     const server = authServer();
     server.ended = true;
@@ -353,6 +393,31 @@ describe('who the phone is after a refresh goes wrong', () => {
     expect(server.refreshes).toEqual([]);
     expect(server.ended).toBe(false);
     expect(await backend.session()).toMatchObject({ ok: true, value: { userId: 'u-ana' } });
+  });
+});
+
+describe('a phone whose clock is wrong', () => {
+  it.each([
+    { clock: '2 h fast', aheadMin: 120 },
+    { clock: 'a day fast', aheadMin: 1_440 },
+    { clock: '5 min slow', aheadMin: -5 },
+    { clock: 'a day slow', aheadMin: -1_440 },
+  ])('refreshes only when its hour is up, on a clock $clock', async ({ aheadMin }) => {
+    const server = authServer();
+    server.phoneAheadMs = aheadMin * 60_000;
+    localStorage.clear();
+    const backend = connectSupabaseBackend(URL_OF_PROJECT, 'anon');
+    for (let call = 0; call < 5; call += 1) {
+      const session = backend.session();
+      await pass(1_000);
+      await session;
+    }
+    const early = [...server.refreshes];
+    await pass(HOUR_S * 1000);
+
+    expect(early).toEqual([]);
+    expect(server.refreshes).toEqual(['token-new']);
+    expect(server.signUps).toBe(1);
   });
 });
 
