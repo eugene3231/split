@@ -2,27 +2,32 @@ import { registerSW } from 'virtual:pwa-register';
 import { appUpdateHeld } from '@shared/logic/appUpdateHold';
 
 export function registerServiceWorker(reload = () => window.location.reload()): void {
-  let openedOnOldVersion = false;
+  void letInVersionWaitingAtOpen(reload);
   const letUpdateIn = registerSW({
     onNeedRefresh() {
       whenHiddenAndFree(() => void letUpdateIn());
     },
     // Runs in every open tab once one of them lets the update in, a tab with unsaved work included.
     onNeedReload() {
-      if (openedOnOldVersion) reload();
-      else whenHiddenAndFree(reload);
+      whenHiddenAndFree(reload);
     },
     onRegisteredSW(_url, registration) {
-      // A reload alone never lets a waiting version in. Nothing is unsaved yet this early.
-      if (registration?.waiting) {
-        openedOnOldVersion = true;
-        void letUpdateIn();
-      }
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') void registration?.update();
       });
     },
   });
+}
+
+/**
+ * Switches to a version that was waiting before the app opened, which a reload alone never lets in.
+ * `registerSW` cannot tell: during an update it answers only once that has downloaded, when a form may be filled in.
+ */
+async function letInVersionWaitingAtOpen(reload: () => void): Promise<void> {
+  const registration = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
+  if (!registration?.waiting) return;
+  navigator.serviceWorker.addEventListener('controllerchange', reload, { once: true });
+  registration.waiting.postMessage({ type: 'SKIP_WAITING' });
 }
 
 /** Runs once the app is out of sight with no form open, so the reload is never seen and loses nothing. */
