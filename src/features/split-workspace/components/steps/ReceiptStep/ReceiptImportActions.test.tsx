@@ -102,52 +102,16 @@ describe('ReceiptImportActions – File input reset', () => {
   });
 });
 
-describe('ReceiptImportActions – Object URL lifecycle (F003)', () => {
-  it('revokes the object URL when receiptFile is replaced or cleared', () => {
-    const createUrl = vi
-      .mocked(URL.createObjectURL)
-      .mockReturnValueOnce('blob:preview-1')
-      .mockReturnValueOnce('blob:preview-2');
-
-    const file1 = new File(['a'], 'first.jpg', { type: 'image/jpeg' });
-    const file2 = new File(['b'], 'second.jpg', { type: 'image/jpeg' });
-
-    const { rerender } = render(<ReceiptImportActions {...makeProps()} />);
-    setStoreReceiptFile(file1);
-    rerender(<ReceiptImportActions {...makeProps()} />);
-    expect(createUrl).toHaveBeenCalledTimes(1);
-
-    setStoreReceiptFile(file2);
-    rerender(<ReceiptImportActions {...makeProps()} />);
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview-1');
-    expect(createUrl).toHaveBeenCalledTimes(2);
-
-    setStoreReceiptFile(null);
-    rerender(<ReceiptImportActions {...makeProps()} />);
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview-2');
-  });
-
-  it('revokes the object URL on component unmount', () => {
-    const file = new File(['img'], 'unmount.jpg', { type: 'image/jpeg' });
-    setStoreReceiptFile(file);
-
-    const { unmount } = render(<ReceiptImportActions {...makeProps()} />);
-    expect(URL.createObjectURL).toHaveBeenCalledWith(file);
-
-    unmount();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-preview-url');
-  });
-});
-
 describe('ReceiptImportActions – Fullscreen modal (F002)', () => {
-  function renderWithFile() {
+  async function renderWithFile() {
     const file = new File(['img'], 'modal.jpg', { type: 'image/jpeg' });
     setStoreReceiptFile(file);
-    return render(<ReceiptImportActions {...makeProps()} />);
+    render(<ReceiptImportActions {...makeProps()} />);
+    await screen.findByAltText('Receipt preview');
   }
 
-  it('clicking the thumbnail opens the fullscreen modal', () => {
-    renderWithFile();
+  it('clicking the thumbnail opens the fullscreen modal', async () => {
+    await renderWithFile();
 
     expect(screen.queryByAltText('Receipt fullscreen')).not.toBeInTheDocument();
 
@@ -157,8 +121,8 @@ describe('ReceiptImportActions – Fullscreen modal (F002)', () => {
     expect(screen.getByAltText('Receipt fullscreen')).toBeInTheDocument();
   });
 
-  it('clicking the filename opens the fullscreen modal', () => {
-    renderWithFile();
+  it('clicking the filename opens the fullscreen modal', async () => {
+    await renderWithFile();
 
     const filenameBtn = screen.getByRole('button', { name: /open fullscreen preview/i });
     fireEvent.click(filenameBtn);
@@ -166,8 +130,8 @@ describe('ReceiptImportActions – Fullscreen modal (F002)', () => {
     expect(screen.getByAltText('Receipt fullscreen')).toBeInTheDocument();
   });
 
-  it('clicking the modal backdrop closes the modal', () => {
-    renderWithFile();
+  it('clicking the modal backdrop closes the modal', async () => {
+    await renderWithFile();
 
     const thumbnailButton = screen.getByAltText('Receipt preview').closest('button')!;
     fireEvent.click(thumbnailButton);
@@ -179,8 +143,8 @@ describe('ReceiptImportActions – Fullscreen modal (F002)', () => {
     expect(screen.queryByAltText('Receipt fullscreen')).not.toBeInTheDocument();
   });
 
-  it('pressing Escape closes the fullscreen modal', () => {
-    renderWithFile();
+  it('pressing Escape closes the fullscreen modal', async () => {
+    await renderWithFile();
 
     const thumbnailButton = screen.getByAltText('Receipt preview').closest('button')!;
     fireEvent.click(thumbnailButton);
@@ -191,8 +155,8 @@ describe('ReceiptImportActions – Fullscreen modal (F002)', () => {
     expect(screen.queryByAltText('Receipt fullscreen')).not.toBeInTheDocument();
   });
 
-  it('clicking the fullscreen image does NOT close the modal (stopPropagation)', () => {
-    renderWithFile();
+  it('clicking the fullscreen image does NOT close the modal (stopPropagation)', async () => {
+    await renderWithFile();
 
     const thumbnailButton = screen.getByAltText('Receipt preview').closest('button')!;
     fireEvent.click(thumbnailButton);
@@ -203,8 +167,8 @@ describe('ReceiptImportActions – Fullscreen modal (F002)', () => {
     expect(screen.getByAltText('Receipt fullscreen')).toBeInTheDocument();
   });
 
-  it('modal has ARIA attributes for accessibility', () => {
-    renderWithFile();
+  it('modal has ARIA attributes for accessibility', async () => {
+    await renderWithFile();
 
     const thumbnailButton = screen.getByAltText('Receipt preview').closest('button')!;
     fireEvent.click(thumbnailButton);

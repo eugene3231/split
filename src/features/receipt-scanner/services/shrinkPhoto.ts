@@ -1,3 +1,5 @@
+import { scanMimeType } from '@features/receipt-scanner/logic/scanMimeType';
+
 /** Far longer than a slow phone needs. A worker that dies for lack of memory may never say so. */
 const SHRINK_TIMEOUT_MS = 20_000;
 
@@ -15,8 +17,7 @@ export function shrinkPhoto(file: File): Promise<File> {
 }
 
 async function shrink(file: File): Promise<File> {
-  // The other types are left to the decoder, because some phones give a HEIC photo none.
-  if (file.type === 'application/pdf') return file;
+  if (scanMimeType(file) === 'application/pdf') return file;
   const jpeg = await shrinkInWorker(file);
   return jpeg ? new File([jpeg], file.name, { type: jpeg.type }) : file;
 }

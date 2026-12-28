@@ -4,6 +4,7 @@ import {
   geminiReceiptSchema,
   GEMINI_RECEIPT_RESPONSE_SCHEMA,
 } from '@features/receipt-scanner/logic/gemini-schema';
+import { scanMimeType } from '@features/receipt-scanner/logic/scanMimeType';
 import type { GeminiChargePayload } from '@features/receipt-scanner/logic/gemini-schema';
 import type { ChargeDetection } from '@shared/types';
 import { postToGemini } from '@features/receipt-scanner/api/postToGemini';
@@ -26,7 +27,7 @@ export async function analyzeReceiptWithGemini(
   signal?: AbortSignal,
 ): Promise<OcrResponse> {
   const contentBase64 = await fileToBase64(file);
-  const mimeType = file.type || 'image/jpeg';
+  const mimeType = scanMimeType(file);
 
   const prompt = [
     'Extract structured receipt data from the attached file.',

@@ -54,8 +54,8 @@ describe('shrinkPhoto', () => {
     expect(workers).toHaveLength(1);
   });
 
-  it('gives a PDF back without opening it', async () => {
-    const pdf = pick('receipt.pdf', 'application/pdf');
+  it.each(['application/pdf', ''])('gives a PDF of type "%s" back unopened', async (type) => {
+    const pdf = pick('receipt.pdf', type);
 
     expect(await shrinkPhoto(pdf)).toBe(pdf);
     expect(workers).toEqual([]);

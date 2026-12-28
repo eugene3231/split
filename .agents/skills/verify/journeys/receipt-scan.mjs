@@ -48,8 +48,11 @@ export default async function receiptScan({ page, step, aria, storage, assert })
     await page
       .getByTestId('receipt-file-input')
       .setInputFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: PHOTO });
+    // The request leaves after the photo has been through the shrink worker.
+    const request = page.waitForRequest(GEMINI);
     await page.getByTestId('scan-receipt-btn').click();
     await page.getByTestId('scan-shimmer').waitFor();
+    await request;
   });
 
   // The first frame of the print-out, kept for the check below. It is over in half a second.
