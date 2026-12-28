@@ -272,16 +272,20 @@ export function createSupabaseBackend(client: SupabaseClient): LedgerBackend {
     },
 
     subscribe(groupId, onPoke) {
-      const channel = client
-        .channel(`ops:${groupId}`)
-        .on(
-          'postgres_changes',
-          { event: 'INSERT', schema: 'public', table: 'ops', filter: `group_id=eq.${groupId}` },
-          (insert) => {
-            const row = pokedRowSchema.safeParse(insert.new);
-            onPoke(row.success ? row.data.seq : null);
-          },
-        );
+      const channel = client.channel(`ops:${groupId}`).on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'ops',
+          filter: `group_id=eq.${groupId}`,
+          select: ['seq'],
+        },
+        (insert) => {
+          const row = pokedRowSchema.safeParse(insert.new);
+          onPoke(row.success ? row.data.seq : null);
+        },
+      );
       let stopped = false;
       // Joined only once signed in, so the channel carries this user's token. Every (re)join
       // pokes, because inserts made while the socket was down were never delivered.
