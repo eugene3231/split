@@ -13,7 +13,7 @@ The skill lives in `.agents/skills/sync-engine-model/` so any harness can read i
 
 ## Last synced
 
-The model describes the code at commit `a46f0a75285013b6668fdb2d393af66a16b4b5c6`. To see what changed in covered code since:
+The model describes the code at commit `129512efb5cbc6e5271a247fcbd27f69e25b8f16`. To see what changed in covered code since:
 
 ```bash
 git log --oneline a46f0a75285013b6668fdb2d393af66a16b4b5c6..HEAD -- \
