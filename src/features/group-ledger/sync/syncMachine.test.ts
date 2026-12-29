@@ -355,6 +355,36 @@ describe('sync machine', () => {
       expect(effects.some((effect) => effect.type === 'confirm')).toBe(false);
     });
 
+    describe('after another tab cut the stored log', () => {
+      const [, second, third] = confirmedOf(3);
+      const holding = (count: number) => reads({ confirmed: confirmedOf(count) });
+      const asksTheServer = (machine: SyncMachine, op: ConfirmedOp, world: SyncReads) =>
+        expect(drive([carrying(op)], world, machine).effects).toEqual([{ type: 'ask-session' }]);
+
+      it('pulls on a late poke when a pull brought a newer op that was not kept', () => {
+        // The poke for 3 is lost, and the channel joins again.
+        const rejoined = [poked(null), sessionOk, pulled([second], true), stored(2)];
+        const { machine } = drive(rejoined, holding(1));
+        const { machine: cut, state } = drive([pulled([third]), stored(1)], holding(1), machine);
+
+        expect(state).toBe('idle');
+        asksTheServer(cut, second, holding(1));
+      });
+
+      it('pulls on a late poke when an empty pull started past it', () => {
+        const { machine } = drive([poked(null), sessionOk, pulled([])], holding(3));
+
+        asksTheServer(machine, second, holding(1));
+      });
+
+      it('pulls on every poke when a run stopped with pages left', () => {
+        const { machine } = drive([poked(null), sessionOk], holding(2));
+        const { machine: cut } = drive([pulled([third], true), stored(1)], holding(1), machine);
+
+        asksTheServer(cut, confirmedOf(4)[3], holding(3));
+      });
+    });
+
     it('does nothing for an op already stored', () => {
       const holding4 = reads({ confirmed: confirmedOf(4) });
 

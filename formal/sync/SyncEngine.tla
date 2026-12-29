@@ -65,7 +65,7 @@ Fresh(p) ==
     [phase |-> "running", step |-> "session", again |-> FALSE,
      batches |-> <<>>, pushFailed |-> FALSE, net |-> NoNet,
      snapLen |-> SnapLen(Len(confirmed[p])), snapPending |-> Cardinality(outbox[p]),
-     heldHead |-> 0, pokedSeq |-> 0, toldHead |-> 0, events |-> <<>>, pokes |-> {}, missedPoke |-> FALSE]
+     heldHead |-> 0, pokedSeq |-> 0, knownHead |-> 0, events |-> <<>>, pokes |-> {}, missedPoke |-> FALSE]
 
 -----------------------------------------------------------------------------
 (* syncMachine.ts *)
@@ -91,17 +91,24 @@ PokeAt(r, seq, stored) ==
       [] OTHER -> Ask(r)
 
 \* poke() with the op at `seq` in hand. An idle engine stores it at once when its stored log ends right
-\* before it, no newer poke came first and nothing is queued. It uses the step that stores a pulled
+\* before it, it knows of no newer op and nothing is queued. It uses the step that stores a pulled
 \* page: only the write is left to do (ConfirmWrite). In every other case the op is not looked at.
-\* Two broken variants each leave out one of the first two.
+\* Two broken variants each leave out one of the first two, and a third counts only pokes.
 PokeCarrying(r, seq, stored, queued) ==
     LET next == seq = Len(stored) + 1 \/ (Variant = "carry-past-gap" /\ seq > Len(stored))
-        newest == seq >= r.toldHead \/ Variant = "carry-late-poke"
+        newest == seq >= r.knownHead \/ Variant = "carry-late-poke"
     IN IF r.phase = "idle" /\ next /\ newest /\ queued = {}
        THEN [r EXCEPT !.phase = "running", !.step = "pulling", !.pokedSeq = 0,
                       !.net = [NoNet EXCEPT !.st = "confirming", !.kind = "pull", !.after = seq - 1,
                                             !.ops = <<serverLog[seq]>>, !.readBuf = stored]]
        ELSE PokeAt(r, seq, Len(stored))
+
+\* knownHead is how far the tab knows the server's log goes, from pokes and pulls. Only a poke below it,
+\* still to come, reads it, so it goes back to 0 when there is none: states that differ only there
+\* count once.
+Heard(r, seq) ==
+    LET known == Max(r.knownHead, seq)
+    IN [r EXCEPT !.knownHead = IF \E late \in r.pokes : late < known THEN known ELSE 0]
 
 \* settle(): outcome is "ok" | "lockout" | "retry" (offline or failed: both arm the timer).
 \* A run that worked goes again when asked to, or when it left the stored log short of a poke.
@@ -326,8 +333,10 @@ PushReplied(t) ==
 \* stepSync 'pulled'. With ops, the confirm effect's read of the stored log is this step and
 \* its write is ConfirmWrite: one synchronous step in a tab, but two tabs are two processes.
 PullReplied(t) ==
-    LET r == tab[t]  p == PhoneOf[t]
-    IN /\ r.net.kind = "pull" /\ r.net.st \in {"replied", "lost"}
+    LET got == tab[t]  p == PhoneOf[t]
+        r == IF got.net.st = "lost" \/ Variant = "carry-uncounted-pull" THEN got
+             ELSE Heard(got, got.net.after + Len(got.net.ops))
+    IN /\ got.net.kind = "pull" /\ got.net.st \in {"replied", "lost"}
        /\ tab' = [tab EXCEPT ![t] =
              CASE r.net.st = "lost" -> Settle(r, "retry", Len(confirmed[p]))
                [] Len(r.net.ops) = 0 -> Settle(r, IF r.pushFailed THEN "retry" ELSE "ok", Len(confirmed[p]))
@@ -367,12 +376,6 @@ RetryDue(t) ==
     /\ tab[t].phase = "waiting"
     /\ tab' = [tab EXCEPT ![t] = Ask(@)]
     /\ UNCHANGED <<serverLog, exists, members, outbox, confirmed, memberAs, submitted, faults, crashes, friendWrote>>
-
-\* toldHead is the highest seq poked so far. Only a poke below it, still to come, reads it, so it goes
-\* back to 0 when there is none: states that differ only there count once.
-Heard(r, seq) ==
-    LET told == Max(r.toldHead, seq)
-    IN [r EXCEPT !.toldHead = IF \E late \in r.pokes : late < told THEN told ELSE 0]
 
 \* What a tab does with a poke. It may carry its op or not (the server leaves out a large one, and
 \* sends one poke for a push of several). The op is always the server's op at that seq.
@@ -433,7 +436,7 @@ UserReturns(t) ==
 Crash(t) ==
     /\ crashes < MaxCrashes /\ Open(t)
     /\ tab' = [tab EXCEPT ![t] = [@ EXCEPT !.phase = "closed", !.net = NoNet, !.events = <<>>,
-                                          !.pokes = {}, !.missedPoke = FALSE, !.pokedSeq = 0, !.toldHead = 0, !.step = "none", !.again = FALSE]]
+                                          !.pokes = {}, !.missedPoke = FALSE, !.pokedSeq = 0, !.knownHead = 0, !.step = "none", !.again = FALSE]]
     /\ crashes' = crashes + 1
     /\ UNCHANGED <<serverLog, exists, members, outbox, confirmed, memberAs, submitted, faults, friendWrote>>
 

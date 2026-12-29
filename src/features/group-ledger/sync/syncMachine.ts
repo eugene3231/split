@@ -71,8 +71,11 @@ export interface SyncMachine {
   heldHead: number;
   /** The highest `seq` poked during this run. A run that leaves the stored log short of it goes again. */
   pokedSeq: number;
-  /** The highest `seq` ever poked. A poke below it came late, and this tab knows of newer ops. */
-  toldHead: number;
+  /**
+   * How far this tab knows the server's log goes, from pokes and pulls. A poke below it came late.
+   * Not `heldHead`: another tab can cut an op from the stored log before this one has seen it there.
+   */
+  knownHead: number;
   lastSyncedAt: string | null;
   rejected: OpId[];
   outboxStuck: boolean;
@@ -141,7 +144,7 @@ export const initialSyncMachine: SyncMachine = {
   rereadUnreadable: true,
   heldHead: 0,
   pokedSeq: 0,
-  toldHead: 0,
+  knownHead: 0,
   lastSyncedAt: null,
   rejected: [],
   outboxStuck: false,
@@ -218,8 +221,8 @@ function poke(
   op?: ConfirmedOp,
 ): SyncStep {
   if (seq === null) return ask(machine);
-  const newest = seq >= machine.toldHead;
-  machine = { ...machine, toldHead: Math.max(machine.toldHead, seq) };
+  const newest = seq >= machine.knownHead;
+  machine = { ...machine, knownHead: Math.max(machine.knownHead, seq) };
   if (machine.phase.kind === 'running') {
     return stay({ ...machine, pokedSeq: Math.max(machine.pokedSeq, seq) });
   }
@@ -423,6 +426,9 @@ function stepRun(
       return settle(machine, again, outcome, reads);
     }
     const last = result.value.ops.at(-1);
+    // An empty page counts too: the log goes at least as far as where the pull started.
+    const pulledTo = last?.seq ?? step.afterSeq;
+    machine = { ...machine, knownHead: Math.max(machine.knownHead, pulledTo) };
     if (!last) return reachedHead(machine, again, step.pushFailure, reads);
     const { afterSeq, pushFailure } = step;
     const confirming = {
@@ -445,11 +451,14 @@ function stepRun(
       effects: [{ type: 'pull', afterSeq }],
     });
     // Stored short of where this page starts. When the write kept nothing, the store is full:
-    // stop, since pulling the page again would store nothing again. Otherwise another tab wrote
+    // stop, since pulling the page again would store nothing again. With pages left unpulled, nobody
+    // knows how far the log goes, and no poke counts as the newest. Otherwise another tab wrote
     // back a shorter log and this tab's write kept only the part before the gap: pull again.
     if (event.held < step.afterSeq) {
-      if (event.held === step.storedBefore)
-        return reachedHead(held, again, step.pushFailure, reads);
+      if (event.held === step.storedBefore) {
+        const knownHead = step.more ? Infinity : held.knownHead;
+        return reachedHead({ ...held, knownHead }, again, step.pushFailure, reads);
+      }
       return pull(event.held);
     }
     if (step.more) return pull(step.last);
