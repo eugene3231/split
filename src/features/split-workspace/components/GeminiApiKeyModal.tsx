@@ -1,7 +1,12 @@
 import { useRef, useState } from 'react';
 import { Dialog } from 'radix-ui';
 import { DEFAULT_GEMINI_MODEL, GEMINI_MODELS } from '@features/receipt-scanner/constants';
+import { preconnectToGemini } from '@features/receipt-scanner/api/preconnectToGemini';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
+import {
+  selectActiveReceipt,
+  useReceiptStore,
+} from '@features/split-workspace/stores/receiptStore';
 import { cn } from '@shared/utils/cn';
 
 export function GeminiApiKeyModal() {
@@ -22,6 +27,8 @@ export function GeminiApiKeyModal() {
         setGeminiApiKeyInput(key);
         setGeminiModel(model);
         setShowApiKeyModal(false);
+        const isPhotoWaiting = !!selectActiveReceipt(useReceiptStore.getState()).receiptFile;
+        if (key && isPhotoWaiting) preconnectToGemini();
       }}
       onClose={() => setShowApiKeyModal(false)}
     />
