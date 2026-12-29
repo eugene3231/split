@@ -13,7 +13,7 @@ The skill lives in `.agents/skills/sync-engine-model/` so any harness can read i
 
 ## Last synced
 
-The model describes the code at commit `129512efb5cbc6e5271a247fcbd27f69e25b8f16`. To see what changed in covered code since:
+The model describes the code at commit `e70170525b45e6177db7847f16617e35299aac6f`. To see what changed in covered code since:
 
 ```bash
 git log --oneline a46f0a75285013b6668fdb2d393af66a16b4b5c6..HEAD -- \
@@ -33,7 +33,7 @@ Each model action is one step in the code that runs without an `await` in it, or
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
 | `syncMachine.ts` `ask`                                                   | `Ask`                                                                                      |
 | `syncMachine.ts` `settle`                                                | `Settle` (retry wait lengths and `rejected` abstracted)                                    |
-| `syncMachine.ts` `poke`, `pokedSeq`, `toldHead`                          | `PokeAt`, called by `Poked` and `Settle`; `Heard`                                          |
+| `syncMachine.ts` `poke`, `pokedSeq`, `knownHead`                         | `PokeAt`, called by `Poked` and `Settle`; `Heard`                                          |
 | `syncMachine.ts` `storeCarried`                                          | `PokeCarrying`, then `ConfirmWrite`                                                        |
 | `syncMachine.ts` `startPush`, `startPull`, `pushFailed`                  | `StartPush`, `StartPull`, the `failed` branch of `PushReplied`                             |
 | `syncMachine.ts` `stepRun` `session-replied`                             | `SessionReplied`                                                                           |
@@ -66,7 +66,7 @@ Not covered: `reentering` (an account switch mid-push), `rereadUnreadable`, ops 
 3. Run it:
 
    ```bash
-   pnpm formal:sync                    # the four models, several hours on a busy machine; exit 0 when every property holds
+   pnpm formal:sync                    # the five models, several hours on a busy machine; exit 0 when every property holds
    formal/sync/run.sh --variants       # each broken variant must print `caught`
    ```
 

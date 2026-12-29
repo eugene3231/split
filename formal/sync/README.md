@@ -19,12 +19,13 @@ A TLA+ model of how group changes travel between phones: each tab's sync engine,
 
 ## Models and bounds
 
-| Model       | What it holds                                                                                                         | Faults                                                                  | Distinct states | Time |
-| ----------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------- | ---- |
-| `TwoTabs`   | Ana's phone with two tabs of the group open; ops `created`, `a1`; a friend outside the model writes `f1` at any time. | none                                                                    | 6.5 M           | 20 m |
-| `TwoPhones` | Ana and Ben, one tab each; Ben's `bTooBig` is rejected; Ben may open the link before the group exists.                | 2 lost requests/replies, failed pushes, lost or repeated pokes, 1 crash | 16.4 M          | 34 m |
-| `Pokes`     | Ana, one tab; a friend outside the model writes `f1`, `f2`, `f3`, so several pokes wait at once.                      | 2 as in `TwoPhones`, 1 crash                                            | 0.42 M          | 1 m  |
-| `Liveness`  | Ana (`created`, `a1`) and Ben (`b1`), one tab each, weak fairness for every engine.                                   | 1 fault, 1 crash                                                        | 1.36 M          | 88 m |
+| Model          | What it holds                                                                                                         | Faults                                                                  | Distinct states | Time |
+| -------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------- | ---- |
+| `TwoTabs`      | Ana's phone with two tabs of the group open; ops `created`, `a1`; a friend outside the model writes `f1` at any time. | none                                                                    | 6.5 M           | 20 m |
+| `TwoTabsLossy` | Ana's phone with two tabs; op `created`; a friend outside the model writes `f1`, `f2`.                                | 1 as in `TwoPhones`                                                     | @L              | @m   |
+| `TwoPhones`    | Ana and Ben, one tab each; Ben's `bTooBig` is rejected; Ben may open the link before the group exists.                | 2 lost requests/replies, failed pushes, lost or repeated pokes, 1 crash | 16.4 M          | 34 m |
+| `Pokes`        | Ana, one tab; a friend outside the model writes `f1`, `f2`, `f3`, so several pokes wait at once.                      | 2 as in `TwoPhones`, 1 crash                                            | 0.42 M          | 1 m  |
+| `Liveness`     | Ana (`created`, `a1`) and Ben (`b1`), one tab each, weak fairness for every engine.                                   | 1 fault, 1 crash                                                        | 1.36 M          | 88 m |
 
 `PUSH_BATCH_SIZE` is 2 and `PULL_PAGE_SIZE` is 1 in every model, so multi-batch pushes and multi-page pulls happen. Times are from one or two workers on a busy 6-core server. The smaller models before pokes carried a `seq` took under 2 minutes each on a 10-core laptop. The two tabs in `TwoTabs` are interchangeable, so it counts each mirrored pair of states once.
 
@@ -54,7 +55,8 @@ A TLA+ model of how group changes travel between phones: each tab's sync engine,
 | `poke-old-head`         | A poke carries the head from before the push.                                             | `QuietMeansConverged` | 24 states           |
 | `carry-past-gap`        | An idle engine takes any carried op past its log, not only the next one.                  | `StoresNoGap`         | 12 states           |
 | `carry-late-poke`       | An idle engine takes the next op from a poke that came after a newer one.                 | `QuietMeansConverged` | 40 states           |
+| `carry-uncounted-pull`  | An idle engine counts only pokes, not pulls, when it judges whether a poke is the newest. | `QuietMeansConverged` | @V states           |
 
 ## Not covered
 
-Op contents and the fold, sessions and account switches (`reentering`), the unreadable-op reread, a phone too full to store the confirmed log or its own ops (`syncMachine.test.ts` checks that a poke does not make it run for ever), `forgetGroup`, retry wait lengths, a closed tab that never opens again (`syncMachine.test.ts` checks that a tab with a change to send runs instead of storing a carried op), more than two tabs or two phones, more than three ops per model.
+Op contents and the fold, sessions and account switches (`reentering`), the unreadable-op reread, a phone too full to store the confirmed log or its own ops (`syncMachine.test.ts` checks that a poke does not make it run for ever), `forgetGroup`, retry wait lengths, a run cut short with pages left to pull (`syncMachine.test.ts` checks that the tab then stores no carried op), a closed tab that never opens again (`syncMachine.test.ts` checks that a tab with a change to send runs instead of storing a carried op), more than two tabs or two phones, more than three ops per model.
