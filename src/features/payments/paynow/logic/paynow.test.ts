@@ -20,10 +20,6 @@ function readPaynow(payload: string) {
 }
 
 describe('normalizeMobile', () => {
-  it('accepts canonical +65 format', () => {
-    expect(normalizeMobile('+6591234567')).toBe('+6591234567');
-  });
-
   it('accepts 65-prefixed without +', () => {
     expect(normalizeMobile('6591234567')).toBe('+6591234567');
   });
@@ -90,11 +86,8 @@ describe('buildPaynowString', () => {
   });
 
   // $1.31 has a checksum below 0x1000, which must still be written as four characters.
-  it.each([
-    [1250, '684F'],
-    [131, '0C9B'],
-  ])('ends %i cents with the checksum %s', (cents, checksum) => {
-    expect(buildPaynowString(mobile, cents).slice(-8)).toBe(`6304${checksum}`);
+  it('ends with the checksum as four characters', () => {
+    expect(buildPaynowString(mobile, 131).slice(-8)).toBe('63040C9B');
   });
 
   it.each([

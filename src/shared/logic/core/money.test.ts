@@ -5,6 +5,7 @@ import {
   formatExchangeRate,
   formatMoneyInput,
   formatPercentInput,
+  parseCurrencyToCents,
   toNullableNumber,
 } from '@shared/logic/core/money';
 
@@ -82,6 +83,25 @@ describe('formatExchangeRate', () => {
     expect(formatExchangeRate(12650)).toBe('12,650');
     expect(formatExchangeRate(1 / 12650)).toBe('0.000079051');
     expect(formatExchangeRate(1.298701)).toBe('1.2987');
+  });
+});
+
+describe('parseCurrencyToCents', () => {
+  it.each([
+    ['12,50', 1250],
+    ['12,5', 1250],
+    ['-0,75', -75],
+    ['1.234,50', 123450],
+  ])('reads %s with a decimal comma', (input, cents) => {
+    expect(parseCurrencyToCents(input)).toBe(cents);
+  });
+
+  it.each([
+    ['1,250', 125000],
+    ['1,206,500', 120650000],
+    ['1,234.50', 123450],
+  ])('reads the commas in %s as grouping', (input, cents) => {
+    expect(parseCurrencyToCents(input)).toBe(cents);
   });
 });
 

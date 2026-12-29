@@ -1,0 +1,15 @@
+ts	phase	decision	why	evidence	result
+2026-12-27T05:16:04Z	measure	aimed at how long a pull request waits, not runner minutes	the repo is public, so GitHub's standard runners cost nothing	30 days of runs; from 26 December, 33 CI and 30 Journeys runs	CI 54s and Journeys 96s at the median, queue included; a pull request waits for the slower one
+2026-12-27T05:16:04Z	setup	cache node_modules itself and skip pnpm and setup-node when it hits	pnpm downloaded itself twice (4s) and setup-node spent 3s printing versions	.github/actions/setup	12s to 4s per job; the fallback to setup-node was run once with .nvmrc set to 22
+2026-12-27T05:16:04Z	setup	install Chromium without --with-deps	apt took 9s to add fonts for scripts no journey types; the image has every library	Journeys logs	14s to 4s; 24 of 24 journeys pass
+2026-12-27T05:16:04Z	browser	four runners, not more journeys at a time on one	the sweep keeps all four cores busy	3 to 12 journeys at a time took 42 to 54s, in no order; 162 CPU seconds busy, 4 idle	15 to 18s per shard
+2026-12-27T05:16:04Z	browser	not six shards or more	the account runs 20 jobs at once, and six were no faster	six shards took 8 to 20s	a pull request now starts at most six jobs
+2026-12-27T05:16:04Z	browser	split items-active-person in two	at 15 to 17s it set the pace of whichever shard it was in	run.json step times	every assertion kept, and it still replaces one split with another
+2026-12-27T05:16:04Z	browser	leave the trace filmstrip out of a sweep; run keeps it	an earlier entry said the trace costs almost nothing; on a runner the filmstrip costs a fifth	12 pairs on 6 runners: 215 to 174s in total	reverses part of the 25 December decision, so it is its own pull request
+2026-12-27T05:16:04Z	browser	rejected --disable-gpu and similar flags	software compositing is the largest CPU user, but the flags do not reduce it	12 pairs on 6 runners: 215 against 216s	not used
+2026-12-27T05:16:04Z	tests	rejected lint, build and tests at once in one job	the tests already use every core	27 to 36s together against 27 to 29s in turn	lint and the build get their own runner instead
+2026-12-27T05:16:04Z	tests	measure coverage with istanbul	v8 records every script a test loads, jsdom included	6 pairs on 3 runners: 20.2 to 16.4s	same coverage to within 0.1 points
+2026-12-27T05:16:04Z	tests	one worker per core	a first test said 13%, but its first run was always the cold one	12 runs each in balanced order on 6 runners: 22.5 to 21.6s	4%
+2026-12-27T05:16:04Z	tests	rejected sharding the tests	joining the coverage needs another job, which costs the time it saves	7s to queue, 4s to set up, then merge and upload	not used
+2026-12-27T05:16:04Z	runners	rejected Blacksmith and Depot	both only serve repositories owned by a GitHub organization, and this one is on a personal account	docs.blacksmith.sh quickstart, depot.dev GitHub Actions overview	not used
+2026-12-27T05:16:04Z	runners	rejected GitHub's ARM runners	tests 10% faster, lint 15% slower, browsers the same	8 cold runs each: 19.4 to 17.5s for the tests	not worth a second architecture

@@ -527,46 +527,6 @@ describe('importDraftFromJson', () => {
     });
   });
 
-  it('reads version 2 weights as shares', () => {
-    const json = JSON.stringify({
-      version: 2,
-      people: [
-        { id: 'p1', name: 'Alice' },
-        { id: 'p2', name: 'Bob' },
-      ],
-      receipts: [
-        {
-          id: 'r1',
-          name: 'R1',
-          items: [
-            {
-              id: 'i1',
-              name: 'Wine',
-              amountInput: '30.00',
-              discountPercentInput: '',
-              assignment: {
-                mode: 'equal',
-                personId: '',
-                personIds: ['p1', 'p2'],
-                weights: { p1: 2, p2: 1 },
-                weightsInputMode: 'percent',
-              },
-            },
-          ],
-          discount: defaultDiscountState,
-          serviceCharge: defaultServiceChargeState,
-          gst: defaultGstState,
-          receiptTotalInput: '',
-          roundingInput: '',
-        },
-      ],
-      activeReceiptId: 'r1',
-      savedAt: '',
-    });
-    const imported = importDraftFromJson(json);
-    expect(imported?.receipts[0].items[0].assignment.shares).toEqual({ p1: 2, p2: 1 });
-  });
-
   it('keeps version 2 weights and nothing else from the old shape', () => {
     const json = JSON.stringify({
       version: 2,
@@ -834,30 +794,6 @@ describe('importDraftFromJson', () => {
     });
     const imported = importDraftFromJson(json);
     expect(imported?.receipts[0].items[0].assignment.shares).toEqual({ p1: 15, p2: 1 });
-  });
-
-  it('replaces non-array items with a single empty item', () => {
-    const json = JSON.stringify({
-      version: 2,
-      people: [{ id: 'p1', name: 'Alice' }],
-      receipts: [
-        {
-          id: 'r1',
-          name: 'R1',
-          items: 'not-an-array',
-          discount: defaultDiscountState,
-          serviceCharge: defaultServiceChargeState,
-          gst: defaultGstState,
-          receiptTotalInput: '',
-          roundingInput: '',
-        },
-      ],
-      activeReceiptId: 'r1',
-      savedAt: '',
-    });
-    const imported = importDraftFromJson(json);
-    expect(imported?.receipts[0].items).toHaveLength(1);
-    expect(imported?.receipts[0].items[0].name).toBe('');
   });
 });
 

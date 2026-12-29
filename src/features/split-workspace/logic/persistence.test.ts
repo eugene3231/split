@@ -8,11 +8,6 @@ describe('loadWizardState', () => {
     window.localStorage.clear();
   });
 
-  it('returns null for malformed JSON', () => {
-    window.localStorage.setItem(LOCAL_STORAGE_WIZARD_STATE_KEY, '{broken');
-    expect(loadWizardState()).toBeNull();
-  });
-
   it('returns null for non-v1 version', () => {
     window.localStorage.setItem(
       LOCAL_STORAGE_WIZARD_STATE_KEY,

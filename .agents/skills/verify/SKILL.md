@@ -44,21 +44,21 @@ Read-only, and it needs nothing beyond Node, so it runs on macOS and Linux. For 
 To run every shipped journey, launching the app first if it is not up:
 
 ```bash
-.agents/skills/verify/scripts/verify.mjs sweep [--on head|base] [--viewport phone,desktop] [--jobs <n>]
+.agents/skills/verify/scripts/verify.mjs sweep [--on head|base] [--viewport phone,desktop] [--jobs <n>] [--shard <i>/<n>]
 ```
 
-It always runs `--offline`, prints one line per journey and the full log of any that failed, and exits 0 only if all passed. CI runs it on every pull request, so locally run just the journeys for the screens you changed.
+It always runs `--offline`, prints one line per journey and the full log of any that failed, and exits 0 only if all passed. CI runs it on every pull request, split with `--shard` over four runners, so locally run just the journeys for the screens you changed.
 
 Shipped journeys, all proven:
 
 - `manual-split` adds two people, types two receipt items, assigns them By person, and checks the summary totals and the saved draft.
-- `items-active-person` scrolls the Items step at several widths, with long names and after a change of person, and checks that the active person stays on screen.
+- `items-active-person` replaces Lunch for 3 with Dinner for 12, scrolls the Items step, changes person, and checks that the active person stays on screen.
+- `items-long-names` checks, at three phone widths or four wider ones depending on the viewport, that long person and receipt names fit the Items header and stay on screen while it scrolls.
 - `test-split-summary` loads `Lunch for 3` from the header menu, walks to the summary, checks each card's total, copies the text summary, saves the PNG, and reloads to prove persistence.
 - `foreign-totals` bills one receipt in MYR beside a blank SGD one, and checks that the Items rail, the bottom bar, the summary, the copied text and both PNGs stay in MYR.
 - `receipt-scan` saves a Gemini key, uploads a photo, answers Gemini with a fixture through `page.route`, and checks the request, the filled items, the detected charges, and the saved draft.
 - `receipt-tabs` adds three receipts, removes one that is not open with a real press and a confirm, and checks the open receipt stays open, focus lands on its tab, and the next new receipt gets an unused name and the open receipt's currency.
 - `confirm-destructive` proves `Remove all` and `Split all evenly` each ask first, that Cancel changes nothing, and that the saved draft changes only after the confirm.
-- `separate-profiles` opens a second browser profile beside the first and proves each keeps its own saved split. Copy it for any flow with two people on two devices.
 - `scan-next-step` adds a photo with and without a key, checks that scanning is the card's one solid action and clear of the bottom bar at phone widths, and that the emphasis goes away after a successful scan.
 - `confirm-scan-replace` scans an untouched receipt, then checks that scanning over entered items asks first, sends nothing on cancel, and sends one request on confirm.
 - `try-sample` taps the Lunch for 3 link on a blank first screen and lands on Items, after checking the link goes while someone is listed.
@@ -112,7 +112,7 @@ Each run writes to `.verify/evidence/<timestamp>-<journey>-<viewport>-<head|base
 
 - `NN-<step>.png` is a full-page screenshot after each step, and `NN-failure.png` is the one taken when a step throws. Before each shot the kit moves the pointer off the page, waits for web fonts, and ends CSS animations, so no hover fill, fallback font, or half-faded card gets in.
 - `run.json` holds the pass/fail, each step with its time and screenshot, console errors, page errors, and every request that left the app's origin.
-- `trace.zip` opens with `pnpm exec playwright show-trace <path>` and has DOM snapshots and a filmstrip.
+- `trace.zip` opens with `pnpm exec playwright show-trace <path>` and has DOM snapshots, and a filmstrip unless `sweep` made it. Use `run` on one journey to get the filmstrip.
 - Whatever the journey saved, such as `*.aria.yml`, `clipboard.txt`, or a downloaded `export-*.png`.
 
 Proof standards:

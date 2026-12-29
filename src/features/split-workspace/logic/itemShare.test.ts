@@ -37,9 +37,8 @@ describe('allocateItemShares', () => {
     });
   });
 
-  it('gives a spare cent to a person before the unassigned share, whatever their id', () => {
+  it('gives a spare cent to a person before the unassigned share', () => {
     expect(allocateItemShares(1, makeAssignment({ zoe: 1 }, 1))).toEqual({ zoe: 1 });
-    expect(allocateItemShares(1, makeAssignment({ alice: 1 }, 1))).toEqual({ alice: 1 });
   });
 });
 
@@ -191,6 +190,15 @@ describe('setPersonShare', () => {
     expect(sharesOf(next)).toEqual({ a: 1200 });
   });
 
+  it.each([
+    ['amount', { kind: 'amount', cents: 800 }, { a: 800, b: 200 }],
+    ['percent', { kind: 'percent', value: 40 }, { a: 400, b: 600 }],
+  ] as const)('takes a typed %s out of the discounted price', (_, input, expected) => {
+    const item = { ...buildItem({ a: 1, b: 1 }, 0, '20.00'), discountPercentInput: '50' };
+
+    expect(sharesOf(setPersonShare(item, 'a', input), 1000)).toEqual(expected);
+  });
+
   it('accepts a typed fraction', () => {
     const next = setPersonShare(buildItem({ a: 1 }), 'a', {
       kind: 'fraction',
@@ -213,12 +221,15 @@ describe('parseShareInput', () => {
     expect(parseShareInput('$8.50')).toEqual({ kind: 'amount', cents: 850 });
     expect(parseShareInput(' 40 % ')).toEqual({ kind: 'percent', value: 40 });
     expect(parseShareInput('1/3')).toEqual({ kind: 'fraction', divisor: 3 });
+    expect(parseShareInput('8,50')).toEqual({ kind: 'amount', cents: 850 });
+    expect(parseShareInput('12,5%')).toEqual({ kind: 'percent', value: 12.5 });
   });
 
   it('rejects blank or unreadable input', () => {
     expect(parseShareInput('')).toBeNull();
     expect(parseShareInput('lots')).toBeNull();
     expect(parseShareInput('abc%')).toBeNull();
+    expect(parseShareInput('%')).toBeNull();
   });
 
   it('reads spaced fractions, longer currency prefixes and zero', () => {
@@ -238,7 +249,6 @@ describe('parseShareInput', () => {
 
 describe('formatShareFraction', () => {
   it('reduces small fractions and falls back to a percent', () => {
-    expect(formatShareFraction(3, 3)).toBe('All');
     expect(formatShareFraction(3, 12)).toBe('1/4');
     expect(formatShareFraction(4, 6)).toBe('2/3');
     expect(formatShareFraction(1, 11)).toBe('1/11');

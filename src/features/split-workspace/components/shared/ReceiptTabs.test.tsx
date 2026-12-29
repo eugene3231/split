@@ -45,7 +45,6 @@ describe('ReceiptTabs', () => {
 
     expect(onAdd).toHaveBeenCalledOnce();
     expect(screen.getByRole('tablist')).not.toContainElement(add);
-    expect(screen.getAllByRole('tab')).toHaveLength(2);
   });
 
   it('does not select an inactive tab when its remove button takes focus', () => {

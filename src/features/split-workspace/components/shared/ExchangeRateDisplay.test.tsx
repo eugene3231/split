@@ -79,6 +79,17 @@ describe('ExchangeRateDisplay', () => {
     expect(screen.getByText('Auto')).toBeInTheDocument();
   });
 
+  it('stays on the live rate when the field is opened and left without typing', () => {
+    renderRate('USD');
+
+    fireEvent.click(screen.getByRole('button', { name: '1.3 SGD' }));
+    expect(screen.getByRole('spinbutton')).toHaveValue(1.3);
+    fireEvent.blur(screen.getByRole('spinbutton'));
+
+    expect(savedOverride()).toBeNull();
+    expect(screen.getByText('Auto')).toBeInTheDocument();
+  });
+
   it('goes back to the live rate when the manual one is reset', () => {
     renderRate('USD', 1.5);
 

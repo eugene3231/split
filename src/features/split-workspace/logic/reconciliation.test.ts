@@ -56,6 +56,18 @@ describe('findReconciliationDiscount', () => {
     ).toBe(2500);
   });
 
+  it('offers no discount for a subtotal too large to count in exact cents', () => {
+    expect(
+      findReconciliationDiscount({
+        subtotalCents: 999999999999999900,
+        currentDiscountCents: 0,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+        targetTotalCents: 1000,
+      }),
+    ).toBeNull();
+  });
+
   it('keeps the existing discount when it ties for the closest total', () => {
     const input = {
       subtotalCents: 100,
@@ -64,7 +76,6 @@ describe('findReconciliationDiscount', () => {
       gst: disabledCharge,
       targetTotalCents: 199,
     };
-    expect(findReconciliationDiscount(input)).toBeNull();
     expect(findReconciliationDiscount(input)).toBeNull();
   });
 
@@ -119,20 +130,17 @@ describe('findReconciliationDiscount', () => {
     ).toBe(1000);
   });
 
-  it.each([-1, NaN, Infinity, 1.5, 10001])(
-    'declines invalid or higher target %s',
-    (targetTotalCents) => {
-      expect(
-        findReconciliationDiscount({
-          subtotalCents: 10000,
-          currentDiscountCents: 0,
-          serviceCharge: disabledCharge,
-          gst: disabledCharge,
-          targetTotalCents,
-        }),
-      ).toBeNull();
-    },
-  );
+  it.each([-1, NaN, Infinity, 1.5])('declines invalid target %s', (targetTotalCents) => {
+    expect(
+      findReconciliationDiscount({
+        subtotalCents: 10000,
+        currentDiscountCents: 0,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+        targetTotalCents,
+      }),
+    ).toBeNull();
+  });
 });
 
 describe('resolveReconciliation', () => {

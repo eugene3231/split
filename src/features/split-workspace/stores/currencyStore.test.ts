@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCurrencyStore } from '@features/split-workspace/stores/currencyStore';
 import * as exchangeRateApi from '@features/split-workspace/api/exchangeRateApi';
