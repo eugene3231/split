@@ -40,14 +40,17 @@ The schema, row level security and functions are in `supabase/migrations/`. Eith
 
 The second migration, `20261229000000_broadcast_pokes.sql`, tells phones about new changes through Realtime broadcast. It adds a policy to `realtime.messages`, a table Realtime makes for itself. If it stops with `relation "realtime.messages" does not exist`, nothing was changed; Supabase asks for a support ticket in that case. It also stops, with `phones would never hear of new changes`, if the role running it may not write to that table.
 
-A poke that fails never fails the save, so nobody sees an error. If friends' expenses only show up after a reload, add one and run this in **SQL Editor**:
+The third, `20261229140000_carry_change.sql`, puts a small change inside that message and deletes the message in the same step, so Realtime keeps no copy of it. It stops with `may not delete` if the role running it can't.
+
+A poke that fails never fails the save, so nobody sees an error. If friends' expenses only show up after a reload, run this in **SQL Editor**, add an expense, wait ten seconds and run it again:
 
 ```sql
-select count(*) from realtime.messages
-where event = 'ops' and inserted_at > now() at time zone 'utc' - interval '1 hour';
+select (select count(*) from realtime.messages where event = 'ops')
+  + (select coalesce(sum(n_tup_del), 0) from pg_stat_user_tables
+     where schemaname = 'realtime' and relname like 'messages%') as pokes;
 ```
 
-Zero means the database sends no pokes. **Logs → Postgres** then has a warning that starts with `tell_members:` or `WarnSendingBroadcastMessage:` and gives the reason.
+If the number has not grown, the database sends no pokes. **Logs → Postgres** then has a warning that starts with `tell_members` or `WarnSendingBroadcastMessage` and gives the reason.
 
 It needs no project setting. Every channel the app opens is private, so you can also turn off **Allow public access to channels** in **Realtime → Settings**. That disconnects every phone once, and a version of the app from before that migration can no longer open its channels.
 
