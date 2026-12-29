@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GroupId, Ledger } from '@features/group-ledger/domain/types';
+import type { Change, GroupId, Ledger } from '@features/group-ledger/domain/types';
 import {
   FAKE_EMAIL_CODE,
   createFakeBackend,
@@ -435,6 +435,12 @@ describe('a group', () => {
     }
   };
 
+  const renameReceipt = (from: string, to: string) => {
+    const field = within(screen.getByTestId('grand-total-card')).getByText(from);
+    field.textContent = to;
+    fireEvent.blur(field);
+  };
+
   it('keeps the payer picked on a receipt after going back a step and returning', async () => {
     const groupId = makeGroup(['Ben']);
     const [, ben] = ledgerOf(groupId).members.map((member) => member.id);
@@ -462,19 +468,20 @@ describe('a group', () => {
       .toSorted();
     const entry = postSharedReceipt(groupId, '10.01', 'Snacks');
     groupSyncFor(groupId)?.submit({ kind: 'member.merged', from: first, into: second });
-    const before = ledgerOf(groupId).entries[0].entry;
+    const before = ledgerOf(groupId).entries[0];
     render(<GroupsApp />);
     go(`/g/${groupId}/e/${entry.id}`);
 
     toSaveStep();
+    renameReceipt('Snacks', 'Late snacks');
     fireEvent.click(screen.getByTestId('save-receipt-to-group'));
 
-    expect(await screen.findByText('Saved Snacks')).toBeInTheDocument();
+    expect(await screen.findByText('Saved Late snacks')).toBeInTheDocument();
     const after = ledgerOf(groupId).entries[0];
-    expect(after.rev).not.toBe(entry.id);
-    if (before.kind !== 'expense' || after.entry.kind !== 'expense')
+    expect(after.rev).not.toBe(before.rev);
+    if (before.entry.kind !== 'expense' || after.entry.kind !== 'expense')
       throw new Error('not an expense');
-    expect(after.entry.owed).toEqual(before.owed);
+    expect(after.entry.owed).toEqual(before.entry.owed);
   });
 
   it('leaves a bystander as they were when a foreign expense is renamed after a merge', async () => {
@@ -667,16 +674,20 @@ describe('a group', () => {
         pressed: true,
       }),
     ).toBeInTheDocument();
+    type('What was it for?', 'Late dinner');
     click('Save');
-    expect(await screen.findByText('you owe $10.00')).toBeInTheDocument();
+    expect(await screen.findByText('Saved Late dinner')).toBeInTheDocument();
+    expect(screen.getByText('you owe $10.00')).toBeInTheDocument();
 
     go(`/g/${groupId}/e/${snacks.id}`);
     while (!screen.queryByTestId('save-receipt-to-group')) {
       fireEvent.click(screen.getByTestId('wizard-continue-btn'));
     }
     expect(screen.getByLabelText('Paid by')).toHaveValue(ben);
+    renameReceipt('Snacks', 'Late snacks');
     fireEvent.click(screen.getByTestId('save-receipt-to-group'));
-    expect(await screen.findByText('you owe $10.00')).toBeInTheDocument();
+    expect(await screen.findByText('Saved Late snacks')).toBeInTheDocument();
+    expect(screen.getByText('you owe $10.00')).toBeInTheDocument();
 
     const saved = engine?.getSnapshot().log.pending.map((op) => JSON.stringify(op.change)) ?? [];
     expect(saved.slice(-2).some((change) => change.includes(benny))).toBe(false);
@@ -720,6 +731,198 @@ describe('a group', () => {
     });
 
     expect(screen.getByLabelText('What was it for?')).toHaveValue('Team lunch');
+  });
+
+  describe('saving something opened but not changed', () => {
+    const changesIn = (groupId: GroupId) => {
+      const log = groupSyncFor(groupId)?.getSnapshot().log;
+      return new Set([...(log?.confirmed ?? []), ...(log?.pending ?? [])].map((op) => op.id)).size;
+    };
+
+    const submit = (groupId: GroupId, change: Change) =>
+      act(() => {
+        groupSyncFor(groupId)?.submit(change);
+      });
+
+    function theExpense(groupId: GroupId) {
+      const [{ entry, rev }] = ledgerOf(groupId).entries;
+      if (entry.kind !== 'expense') throw new Error('expected an expense');
+      return { entry, rev };
+    }
+
+    async function openLunch(amount = '20') {
+      const groupId = makeGroup(['Ben']);
+      render(<GroupsApp />);
+      await addQuickExpense(groupId, amount, 'Lunch');
+      fireEvent.click(screen.getByRole('link', { name: /Lunch/ }));
+      return { groupId, opened: theExpense(groupId) };
+    }
+
+    function openReceipt() {
+      const groupId = makeGroup(['Ben']);
+      postSharedReceipt(groupId, '30.00', 'Dinner');
+      const opened = theExpense(groupId);
+      render(<GroupsApp />);
+      go(`/g/${groupId}/e/${opened.entry.id}`);
+      return { groupId, opened };
+    }
+
+    function openBen() {
+      const groupId = makeGroup(['Ben']);
+      const ben = ledgerOf(groupId).members[1];
+      const withMobile = { ...ben, paynowMobile: '+6591234567' };
+      groupSyncFor(groupId)?.submit({ kind: 'member.put', member: withMobile });
+      render(<GroupsApp />);
+      go(`/g/${groupId}`);
+      click('People');
+      click(/^Ben/);
+      return { groupId, ben: withMobile };
+    }
+
+    it('writes nothing for an expense, however its amount is typed, until it really changes', async () => {
+      const { groupId } = await openLunch('10');
+      const before = changesIn(groupId);
+
+      click('Save');
+      expect(changesIn(groupId)).toBe(before);
+      type('Amount', '10.00');
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+      type('Amount', '10');
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+      type('Amount', '10.50');
+      click('Save');
+      expect(await screen.findByText('Saved Lunch')).toBeInTheDocument();
+      expect(theExpense(groupId).entry.owed).toEqual(
+        Object.fromEntries(ledgerOf(groupId).members.map(({ id }) => [id, 525])),
+      );
+      expect(changesIn(groupId)).toBe(before + 1);
+    });
+
+    it('writes nothing for an expense whose cents a merge left as no even split', () => {
+      const groupId = makeGroup(['Ben', 'Cat']);
+      const [first, second, third] = ledgerOf(groupId)
+        .members.map((member) => member.id)
+        .toSorted();
+      const snack = postWeights(
+        {
+          id: newEntryId(),
+          title: 'Snacks',
+          date: asLocalDate('2026-11-19'),
+          currency: 'SGD',
+          rate: 1,
+          payment: { payer: first, others: {} },
+        },
+        1001,
+        { [first]: 1, [second]: 1, [third]: 1 },
+      );
+      if (!snack) throw new Error('did not post');
+      groupSyncFor(groupId)?.submit({ kind: 'entry.put', entry: snack, base: null });
+      groupSyncFor(groupId)?.submit({ kind: 'member.merged', from: first, into: second });
+      render(<GroupsApp />);
+      go(`/g/${groupId}/e/${snack.id}`);
+
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    });
+
+    it("keeps a friend's edit of an expense", async () => {
+      const { groupId, opened } = await openLunch();
+      submit(groupId, {
+        kind: 'entry.put',
+        entry: { ...opened.entry, title: 'Brunch' },
+        base: opened.rev,
+      });
+
+      click('Save');
+
+      expect(theExpense(groupId).entry.title).toBe('Brunch');
+    });
+
+    it('leaves an expense a friend deleted deleted', async () => {
+      const { groupId, opened } = await openLunch();
+      submit(groupId, { kind: 'entry.removed', entryId: opened.entry.id, base: opened.rev });
+
+      click('Save');
+
+      expect(ledgerOf(groupId).entries).toEqual([]);
+    });
+
+    it('writes nothing for a person, however their number is typed, until it really changes', () => {
+      const { groupId } = openBen();
+      const before = changesIn(groupId);
+
+      type('Name', ' Ben ');
+      type('PayNow mobile', '9123 4567');
+      click('Save');
+      expect(changesIn(groupId)).toBe(before);
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+      type('PayNow mobile', '8123 4567');
+      click('Save');
+      expect(ledgerOf(groupId).members[1]).toMatchObject({
+        name: 'Ben',
+        paynowMobile: '+6581234567',
+      });
+      expect(changesIn(groupId)).toBe(before + 1);
+    });
+
+    it("keeps a friend's edit of a person", () => {
+      const { groupId, ben } = openBen();
+      submit(groupId, {
+        kind: 'member.put',
+        member: { ...ben, name: 'Benedict', paynowMobile: '+6581234567' },
+      });
+
+      fireEvent.submit(screen.getByLabelText('Name'));
+
+      expect(ledgerOf(groupId).members[1]).toMatchObject({
+        name: 'Benedict',
+        paynowMobile: '+6581234567',
+      });
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    });
+
+    it('goes back from a receipt without a write or a message, and drops its draft', () => {
+      const { groupId, opened } = openReceipt();
+      const before = changesIn(groupId);
+      const draftKey = `group:${groupId}:receipt:${opened.entry.id}`;
+      const price = screen.getByRole('textbox', { name: 'Price' });
+      fireEvent.change(price, { target: { value: '31.00' } });
+      fireEvent.change(price, { target: { value: '30.00' } });
+      expect(window.localStorage.getItem(draftKey)).not.toBeNull();
+
+      toSaveStep();
+      fireEvent.click(screen.getByTestId('save-receipt-to-group'));
+
+      expect(window.location.pathname).toBe(`/g/${groupId}`);
+      expect(changesIn(groupId)).toBe(before);
+      expect(screen.queryByText(/^Saved/)).not.toBeInTheDocument();
+      expect(window.localStorage.getItem(draftKey)).toBeNull();
+    });
+
+    it("keeps a friend's edit of a receipt", () => {
+      const { groupId, opened } = openReceipt();
+      submit(groupId, {
+        kind: 'entry.put',
+        entry: { ...opened.entry, title: 'Supper' },
+        base: opened.rev,
+      });
+
+      toSaveStep();
+      fireEvent.click(screen.getByTestId('save-receipt-to-group'));
+
+      expect(theExpense(groupId).entry.title).toBe('Supper');
+    });
+
+    it('leaves a receipt a friend deleted deleted', () => {
+      const { groupId, opened } = openReceipt();
+      submit(groupId, { kind: 'entry.removed', entryId: opened.entry.id, base: opened.rev });
+
+      toSaveStep();
+      fireEvent.click(screen.getByTestId('save-receipt-to-group'));
+
+      expect(ledgerOf(groupId).entries).toEqual([]);
+    });
   });
 
   it('holds an app update at every step of a group receipt, where who paid lives only in memory', () => {

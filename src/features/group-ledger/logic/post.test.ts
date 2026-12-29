@@ -13,6 +13,7 @@ import {
   postAmounts,
   postReceipt,
   postWeights,
+  sameEntry,
   totalCents,
   type ExpenseHeader,
 } from './post';
@@ -386,5 +387,19 @@ describe('keepAsWritten', () => {
     const renamed = { ...written, title: 'Onigiri and tea' };
 
     expect(keepAsWritten(renamed, written, written)).toBe(renamed);
+  });
+});
+
+describe('sameEntry', () => {
+  const entry = makeExpense('e1', { [ana]: 100, [ben]: 200 });
+
+  it('ignores the order an entry was built in', () => {
+    const reordered = { ...entry, owed: { [ben]: 200, [ana]: 100 } };
+
+    expect(sameEntry(entry, reordered)).toBe(true);
+  });
+
+  it('tells two entries apart by a single cent', () => {
+    expect(sameEntry(entry, { ...entry, owed: { [ana]: 101, [ben]: 200 } })).toBe(false);
   });
 });

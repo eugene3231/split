@@ -10,7 +10,12 @@ import type { MyGroup } from '@features/group-ledger/hooks/useGroup';
 import { TOO_BIG, entryFits, receiptRate } from '@features/group-ledger/logic/expenseForm';
 import { newEntryId, todayLocalDate } from '@features/group-ledger/logic/ids';
 import { memberLabel } from '@features/group-ledger/logic/describe';
-import { keepAsWritten, keepSavedCents, postReceipt } from '@features/group-ledger/logic/post';
+import {
+  keepAsWritten,
+  keepSavedCents,
+  postReceipt,
+  sameEntry,
+} from '@features/group-ledger/logic/post';
 import { showToast } from '@features/group-ledger/stores/toastStore';
 import { actionBarButtonClass } from '@features/group-ledger/components/ui/classes';
 import { Icon } from '@features/group-ledger/components/ui/IconButton';
@@ -121,11 +126,14 @@ function SaveToGroup({
 
   const save = () => {
     if (entry === null || !fits) return;
-    if (base !== null) act.editEntry(entry, base);
-    else act.addExpense(entry);
+    const untouched = editing !== null && sameEntry(entry, editing.written);
+    if (!untouched) {
+      if (base !== null) act.editEntry(entry, base);
+      else act.addExpense(entry);
+    }
     discardGroupReceiptDraft(draftKey);
     navigate({ kind: 'group', groupId: ledger.groupId });
-    showToast(`${editing ? 'Saved' : 'Added'} ${entry.title}`);
+    if (!untouched) showToast(`${editing ? 'Saved' : 'Added'} ${entry.title}`);
   };
 
   return (

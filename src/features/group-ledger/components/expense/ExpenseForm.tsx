@@ -12,7 +12,7 @@ import {
   type ExpenseDraft,
 } from '@features/group-ledger/logic/expenseForm';
 import { asLocalDate, newEntryId, todayLocalDate } from '@features/group-ledger/logic/ids';
-import { keepAsWritten, totalCents } from '@features/group-ledger/logic/post';
+import { keepAsWritten, sameEntry, totalCents } from '@features/group-ledger/logic/post';
 import { showToast } from '@features/group-ledger/stores/toastStore';
 import { ActionBar } from '@features/group-ledger/components/ui/ActionBar';
 import { actionBarButtonClass } from '@features/group-ledger/components/ui/classes';
@@ -42,13 +42,16 @@ export function ExpenseForm({ group, editing }: ExpenseFormProps) {
       : blankDraft(ledger.members, ledger.me, ledger.currency, todayLocalDate()),
   );
   const check = checkExpense(draft, entryId, ledger.currency);
+  // Checked as the draft is: reading an entry into the form can rewrite how its split is stored.
+  const opened = editing && checkExpense(draftFromEntry(editing.entry), entryId, ledger.currency);
+  const canSave = check.ok && !(opened?.ok && sameEntry(check.entry, opened.entry));
   const members = formMembers(ledger.members, draft);
   const change = (patch: Partial<ExpenseDraft>) =>
     setDraft((current) => ({ ...current, ...patch }));
   const back = () => navigate({ kind: 'group', groupId: ledger.groupId });
 
   const save = () => {
-    if (!check.ok) return;
+    if (!canSave) return;
     if (editing)
       act.editEntry(keepAsWritten(check.entry, editing.entry, editing.written), editing.rev);
     else act.addExpense(check.entry);
@@ -141,9 +144,9 @@ export function ExpenseForm({ group, editing }: ExpenseFormProps) {
       >
         <button
           type="button"
-          disabled={!check.ok}
+          disabled={!canSave}
           onClick={save}
-          className={actionBarButtonClass(check.ok)}
+          className={actionBarButtonClass(canSave)}
         >
           {editing ? 'Save' : 'Add'}
           <Icon name="check" className="text-lg!" />
