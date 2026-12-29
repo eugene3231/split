@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fetchUntilSilent } from '@features/group-ledger/backend/fetchUntilSilent';
 import { parseJson } from '@shared/logic/jsonStorage';
 
 const REFRESH_LOCK = 'split.refresh';
@@ -51,7 +52,7 @@ function readStored(key: string): string | null {
  * stopped taking it. Without `expires_at`, auth-js counts `expires_in` from now on this clock.
  */
 async function fetchOnThisClock(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const reply = await fetch(input, init);
+  const reply = await fetchUntilSilent(input, init);
   if (!reply.ok || !String(input).includes('/auth/v1/')) return reply;
   const body: unknown = await reply
     .clone()
