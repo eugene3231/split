@@ -309,19 +309,25 @@ export function describeBackendContract(name: string, makeWorld: () => Promise<C
       expect(published.ok).toBe(false);
     });
 
-    it('lists the groups a user is in, with the code that opens each', async () => {
+    it('lists the groups a user is in, with the code that opens each and how long its log is', async () => {
       const { world, ana, group } = await publishedGroup();
       const second = newGroup();
       await value(ana.publishGroup(second, createdOp()));
       const ben = await world.phone();
       await value(ben.joinGroup(second.inviteCode));
+      await value(ben.push(second.groupId, [pendingOp(), pendingOp()]));
 
       const anaGroups = await value(ana.myGroups());
       const benGroups = await value(ben.myGroups());
 
       expect(anaGroups).toHaveLength(2);
-      expect(anaGroups).toEqual(expect.arrayContaining([group, second]));
-      expect(benGroups).toEqual([second]);
+      expect(anaGroups).toEqual(
+        expect.arrayContaining([
+          { ...group, head: 1 },
+          { ...second, head: 3 },
+        ]),
+      );
+      expect(benGroups).toEqual([{ ...second, head: 3 }]);
     });
 
     it('pulls a long log in pages of 500 and says when more remain', async () => {

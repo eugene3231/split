@@ -8,7 +8,7 @@ description: Model-check who a phone is in Split's group ledger (anonymous sign-
 `formal/identity/Identity.tla` is a TLA+ model of phones, their tabs and one shared group. TLC checks every order of the steps below within the bounds, not just the orders a test happens to run. Run it from the repo root:
 
 ```bash
-pnpm formal:identity                                    # every property, both configs, about 2 min
+pnpm formal:identity                                    # every property, both configs, several minutes
 sh formal/identity/run.sh --only SentAsShown            # one property
 sh formal/identity/run.sh --config TwoTabs --trace      # one config, full TLC states for each break
 sh formal/identity/run.sh --broken no-adopt             # a deliberately broken variant
@@ -24,8 +24,8 @@ Read every result with the pstack `/statechart` skill: give it `formal/identity/
 
 Two configs, because both phones with both tabs is too many states to check quickly:
 
-- `TwoTabs.cfg`: one phone with a home tab (account sheet open) and a group tab (invite link, group screen). Up to 3 users made by Auth, 2 claims of the person's own. The group tab may pick a name while the home tab checks a sign-in code (`ClaimDuringSignIn = TRUE`). About 590,000 states.
-- `TwoPhones.cfg`: Ana's two phones, one tab each. Up to 2 users made by Auth, so no new user after a sign-out (TwoTabs covers that). Members `ana`, `bo`, `ben`, so the account can hold one name while a phone carries another. Nobody picks a name on a phone while its sign-in code is checked (`ClaimDuringSignIn = FALSE`). About 2.5 million states.
+- `TwoTabs.cfg`: one phone with a home tab (account sheet open) and a group tab (invite link, group screen). Up to 3 users made by Auth, 2 claims of the person's own. The group tab may pick a name while the home tab checks a sign-in code (`ClaimDuringSignIn = TRUE`). About 2.9 million states.
+- `TwoPhones.cfg`: Ana's two phones, one tab each. Up to 2 users made by Auth, so no new user after a sign-out (TwoTabs covers that). Members `ana`, `bo`, `ben`, so the account can hold one name while a phone carries another. Nobody picks a name on a phone while its sign-in code is checked (`ClaimDuringSignIn = FALSE`). About 4.9 million states.
 
 Carrying names adds ops on every sign-in try, so both configs stop exploring past `MaxOps + 4` op ids (`OpBound`).
 
@@ -55,8 +55,8 @@ The model describes these, under `src/features/group-ledger/`, as of commit `6ff
 | Code                                                                                                                                                               | Model                                                                                                            |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | `sync/accountMachine.ts` `accountStep`, `identityChange` (`session-seen`, `session-loaded`, `code-accepted`, `code-refused`)                                       | `Become`, `Adopt`                                                                                                |
-| `sync/accountStore.ts` `load`, `adopt`, `startEmailSignIn`, `signOut`, `adoptAccountGroups`                                                                        | `Load`, `RunRead` (adopt), `SendCode`, `SignOut`, `FindGroups`                                                   |
-| `sync/accountStore.ts` `verifyEmailCode`: link; sign-in as release, check, then restore or reclaim                                                                 | `VerifyLink`; `ReleaseNames`, `ReleaseDone`, `WrongCode`, `VerifySignIn`, `FindGroups`, `Reclaim`                |
+| `sync/accountStore.ts` `load`, `adopt`, `startEmailSignIn`, `signOut`, `adoptAccountGroups`                                                                        | `Load`, `RunRead` (adopt), `SendCode`, `SignOut`, `FindGroups`, `SyncListed`                                     |
+| `sync/accountStore.ts` `verifyEmailCode`: link; sign-in as release, check, then restore or reclaim                                                                 | `VerifyLink`; `ReleaseNames`, `ReleaseDone`, `WrongCode`, `VerifySignIn`, `FindGroups`, `SyncListed`, `Reclaim`  |
 | `sync/carryNames.ts` `release`, `restore`, `reclaim`, `claim`, `ledgerFor`                                                                                         | `ReleaseNames` + `ReleaseDone`, `WrongCode` + `ReleaseDone`, `Reclaim`, `SubmitClaim`, `Me`/`Taken`              |
 | `backend/supabaseBackend.ts` `session`, `loadSession`, `startEmailSignIn`, `verifyEmailCode`, `signOut`, `rpc`                                                     | `NeedSession`, `AnonSignedIn`, `SessionFound`, `HasSession`, `SendCode`, `VerifyLink`, `VerifySignIn`, `SignOut` |
 | `hooks/useJoinGroup.ts` `useJoinGroup`                                                                                                                             | `OpenLink`, `Joined`, `JoinOffline`, `RetryJoin`                                                                 |

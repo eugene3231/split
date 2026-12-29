@@ -53,7 +53,7 @@ Each model action is one step in the code that runs without an `await` in it, or
 | `fakeServer.ts` `announce`, `supabaseBackend.ts` `subscribe`             | `Poke`                                                         |
 | `port.ts` `LedgerBackend` failures                                       | `Lose` (offline), `FailPush` (`failed`)                        |
 
-Not covered: `reentering` (an account switch mid-push), `rereadUnreadable`, ops held only in memory (`unstored`), `forgetGroup` and the `forgotten` flag, `syncNow`'s promise, `outboxStuck` and `lastSyncedAt`.
+Not covered: `reentering` (an account switch mid-push), `rereadUnreadable`, ops held only in memory (`unstored`), `forgetGroup` and the `forgotten` flag, `syncNow`'s promise, the `listed` event (it asks for a run or does nothing), `outboxStuck` and `lastSyncedAt`.
 
 ## Check a change
 

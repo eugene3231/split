@@ -282,6 +282,20 @@ describe('supabase backend replies', () => {
     expect(pushed).toMatchObject({ ok: false, failure: { kind: 'failed' } });
   });
 
+  it('lists groups from a server too old to say how long their logs are', async () => {
+    const { client, backend } = fakeClient();
+    const { groupId, inviteCode } = newGroup();
+    const row = { group_id: groupId, invite_code: inviteCode };
+    client.rpc.mockResolvedValueOnce({ data: [row], ...noError });
+    client.rpc.mockResolvedValueOnce({ data: [{ ...row, head: 41 }], ...noError });
+
+    const old = await backend.myGroups();
+    const current = await backend.myGroups();
+
+    expect(old).toEqual({ ok: true, value: [{ groupId, inviteCode, head: null }] });
+    expect(current).toEqual({ ok: true, value: [{ groupId, inviteCode, head: 41 }] });
+  });
+
   it('leaves out a rejected op that had no id', async () => {
     const { client, backend } = fakeClient();
     client.rpc.mockResolvedValue({ data: { accepted: [], rejected: [null, 'op-1'] }, ...noError });

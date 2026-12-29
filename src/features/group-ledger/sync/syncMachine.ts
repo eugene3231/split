@@ -81,6 +81,8 @@ export type SyncEvent =
   | { type: 'poked' }
   | { type: 'online' }
   | { type: 'visibility'; visible: boolean }
+  /** The server listed this group for the phone's user, with its log ending at `head`. */
+  | { type: 'listed'; userId: UserId; head: number }
   /**
    * Another tab wrote this group's log, and the engine reread it. `held` is how long the stored
    * confirmed log is now. `forgotten`: the group was taken off this phone.
@@ -190,6 +192,19 @@ function running(): SyncPhase {
 
 function withStep(machine: SyncMachine, again: boolean, step: RunStep): SyncMachine {
   return { ...machine, phase: { kind: 'running', again, step } };
+}
+
+/**
+ * A listed group needs a run unless this phone holds its whole log, entered it as this user, and
+ * has nothing to send. Only an idle engine can say so: any other has a run to finish or to retry.
+ */
+function listed(machine: SyncMachine, userId: UserId, head: number, reads: SyncReads): SyncStep {
+  const upToDate =
+    machine.phase.kind === 'idle' &&
+    reads.memberAs() === userId &&
+    reads.confirmed().length >= head &&
+    reads.outbox().length === 0;
+  return upToDate ? stay(machine) : ask(machine);
 }
 
 /** Ends the run: decides what is shown, whether to retry, and whether to go again. */
@@ -414,6 +429,8 @@ export function stepSync(machine: SyncMachine, event: SyncEvent, reads: SyncRead
     case 'online':
     case 'retry-due':
       return ask(machine);
+    case 'listed':
+      return listed(machine, event.userId, event.head, reads);
     case 'visibility':
       return event.visible ? ask(machine) : stay(machine);
     case 'other-tab-wrote': {

@@ -178,11 +178,13 @@ export function opsAfter(
 export function myGroups(
   state: ServerState,
   caller: string,
-): Step<Array<{ groupId: string; inviteCode: string }>> {
+): Step<Array<{ groupId: string; inviteCode: string; head: number }>> {
   return ok(
     state,
     Object.entries(state.groups).flatMap(([groupId, group]) =>
-      group.members.includes(caller) ? [{ groupId, inviteCode: group.inviteCode }] : [],
+      group.members.includes(caller)
+        ? [{ groupId, inviteCode: group.inviteCode, head: group.head }]
+        : [],
     ),
   );
 }
@@ -227,7 +229,9 @@ export interface FakeServer {
     afterSeq: number,
     limit: number,
   ): Promise<Result<StoredOp[]>>;
-  myGroups(caller: string): Promise<Result<Array<{ groupId: string; inviteCode: string }>>>;
+  myGroups(
+    caller: string,
+  ): Promise<Result<Array<{ groupId: string; inviteCode: string; head: number }>>>;
   emailOwner(email: string): Promise<Result<string | null>>;
   claimEmail(email: string, userId: string): Promise<Result<string>>;
   subscribe(groupId: string, onPoke: () => void): () => void;

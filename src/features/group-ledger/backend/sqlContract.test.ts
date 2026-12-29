@@ -149,10 +149,16 @@ describe('what the migration lets a client do to the tables', () => {
       'anon',
       `select public.append_ops('${group.groupId}', '[]') as data`,
     );
+    const listed = await project.sql(
+      ana.userId,
+      'anon',
+      'select count(*)::int as data from public.my_groups()',
+    );
 
     expect(read.error?.message).toMatch(/permission denied/);
     expect(joined.error?.message).toMatch(/permission denied/);
     expect(appended.error?.message).toMatch(/permission denied/);
+    expect(listed.error?.message).toMatch(/permission denied/);
   });
 
   it('keeps the log when the account that wrote it is deleted', async () => {

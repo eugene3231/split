@@ -117,7 +117,7 @@ describe('fake backend email sign-in', () => {
       value: { userId: before, account: { kind: 'linked', email: 'ana@example.com' } },
     });
     expect(await phone(server, 'ana').session()).toEqual(verified);
-    expect(await ana.myGroups()).toEqual({ ok: true, value: [group] });
+    expect(await ana.myGroups()).toEqual({ ok: true, value: [{ ...group, head: 1 }] });
   });
 
   it('signs a second phone in to the account that already has the email', async () => {
@@ -135,7 +135,7 @@ describe('fake backend email sign-in', () => {
     expect(started).toEqual({ ok: true, value: { mode: 'sign-in' } });
     expect(verified.ok && verified.value.userId).toBe(await userId(oldPhone));
     expect(verified.ok && verified.value.userId).not.toBe(anonymous);
-    expect(await newPhone.myGroups()).toEqual({ ok: true, value: [group] });
+    expect(await newPhone.myGroups()).toEqual({ ok: true, value: [{ ...group, head: 1 }] });
   });
 
   it('refuses a wrong code and leaves the phone as it was', async () => {

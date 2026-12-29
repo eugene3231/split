@@ -35,7 +35,7 @@ Anonymous sign-ins can be abused to create many users. Turn on **Authentication 
 
 The schema, row level security and functions are in `supabase/migrations/`. Either:
 
-- **Dashboard:** open **SQL Editor**, paste the migration file, and run it once.
+- **Dashboard:** open **SQL Editor**, then paste and run each migration file once, oldest first.
 - **CLI:** `pnpm dlx supabase login`, `pnpm dlx supabase link --project-ref <ref>`, then `pnpm dlx supabase db push`.
 
 The migration also adds the `ops` table to the `supabase_realtime` publication, so phones are told about new changes at once.
