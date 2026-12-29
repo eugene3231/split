@@ -28,4 +28,28 @@ describe('GET /api/v1/health', () => {
     expect(await response.json()).toEqual({ kind: 'unknown' });
     expect(harness.logs[0]).toBe('{"msg":"error","name":"Error"}');
   });
+
+  it('logs nothing for a check that succeeds', async () => {
+    harness = await startHarness();
+    const response = await harness.app.request('/api/v1/health');
+    expect(response.status).toBe(200);
+    expect(harness.logs).toEqual([]);
+  });
+
+  it('logs the request for a check that fails', async () => {
+    harness = await startHarness();
+    harness.db.exec('DROP TABLE schema_migrations');
+    await harness.app.request('/api/v1/health');
+    expect(harness.logs.map((line) => JSON.parse(line))).toContainEqual(
+      expect.objectContaining({ msg: 'request', route: '/api/v1/health', status: 500 }),
+    );
+  });
+
+  it('still logs a request to another route that succeeds', async () => {
+    harness = await startHarness();
+    await harness.mintToken();
+    expect(harness.logs.map((line) => JSON.parse(line))).toEqual([
+      expect.objectContaining({ msg: 'request', route: '/api/v1/devices', status: 200 }),
+    ]);
+  });
 });
