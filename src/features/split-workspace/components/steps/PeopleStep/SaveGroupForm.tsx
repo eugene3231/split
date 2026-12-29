@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { useSavedGroupsStore } from '@features/split-workspace/stores/savedGroupsStore';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 
 export function SaveGroupForm() {
   const people = useReceiptStore((state) => state.people);
@@ -18,7 +19,7 @@ export function SaveGroupForm() {
         onClick={() => setIsOpen(true)}
         className="flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-semibold text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
       >
-        <span className="material-symbols-outlined !text-base leading-none">bookmark_add</span>
+        <Icon name="bookmark_add" className="!text-base leading-none" />
         Save as group
       </button>
     );

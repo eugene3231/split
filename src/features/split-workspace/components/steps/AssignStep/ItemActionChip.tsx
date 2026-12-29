@@ -1,5 +1,7 @@
+import { Icon } from '@features/split-workspace/components/shared/Icon';
+import type { IconName } from '@features/split-workspace/components/shared/iconNames';
 interface Props {
-  icon: string;
+  icon: IconName;
   label: string;
   /** What the chip does, for screen readers and hover; the visible label stays short. */
   description: string;
@@ -21,7 +23,7 @@ export function ItemActionChip({ icon, label, description, disabled, onClick, te
     >
       {/* The icon font's own stylesheet sets display, so the wrapper hides it on phones. */}
       <span aria-hidden className="hidden sm:flex">
-        <span className="material-symbols-outlined text-base!">{icon}</span>
+        <Icon name={icon} className="text-base!" />
       </span>
       <span className="truncate">{label}</span>
     </button>

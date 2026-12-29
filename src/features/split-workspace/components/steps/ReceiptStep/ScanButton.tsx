@@ -1,5 +1,6 @@
 import type { Ref } from 'react';
 import { cn } from '@shared/utils/cn';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 import { OUTLINED_BUTTON, SOLID_BUTTON } from './buttonStyles';
 
 interface Props {
@@ -39,9 +40,7 @@ export function ScanButton({
           data-testid="scan-shimmer"
           className="absolute inset-0 hidden bg-linear-to-r from-transparent via-white/60 to-transparent motion-safe:block motion-safe:animate-scan-sweep"
         />
-        <span aria-hidden="true" className="material-symbols-outlined animate-spin text-xl">
-          progress_activity
-        </span>
+        <Icon name="progress_activity" aria-hidden className="animate-spin text-xl" />
         <span className="text-center text-xs font-semibold">{loadingMessage || 'Scanning…'}</span>
       </button>
     );
@@ -60,12 +59,11 @@ export function ScanButton({
         className,
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cn('material-symbols-outlined text-xl', isScanned && 'max-sm:hidden!')}
-      >
-        {hasApiKey ? 'document_scanner' : 'key'}
-      </span>
+      <Icon
+        name={hasApiKey ? 'document_scanner' : 'key'}
+        aria-hidden
+        className={cn('text-xl', isScanned && 'max-sm:hidden!')}
+      />
       {!hasApiKey && 'Add Gemini key to scan'}
       {hasApiKey && (isScanned ? 'Scan again' : 'Scan receipt')}
     </button>

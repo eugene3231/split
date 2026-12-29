@@ -17,6 +17,7 @@ import {
 } from '@features/split-workspace/summary/breakdown/breakdownFormat';
 import { buildDownloadFilename } from '@features/split-workspace/summary/shareSplit';
 import { cn } from '@shared/utils/cn';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 
 interface Props {
   breakdown: PersonBreakdown;
@@ -110,7 +111,7 @@ function PayNowQr({ qrDataUrl, personName }: { qrDataUrl: string; personName: st
           className="h-auto max-h-40 w-auto max-w-full"
         />
         <span className="flex items-center gap-1 text-xs text-on-surface-variant">
-          <span className="material-symbols-outlined text-sm">download</span>
+          <Icon name="download" className="text-sm" />
           Click to download
         </span>
       </button>

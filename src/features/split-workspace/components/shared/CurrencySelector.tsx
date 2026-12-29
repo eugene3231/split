@@ -1,5 +1,6 @@
 import { CURRENCY_CODES, isCurrencyCode, type CurrencyCode } from '@shared/constants';
 import { getCurrencySymbol } from '@shared/logic/core/money';
+import { Icon } from './Icon';
 
 interface Props {
   value: CurrencyCode;
@@ -23,12 +24,11 @@ export function CurrencySelector({ value, onChange }: Props) {
           </option>
         ))}
       </select>
-      <span
-        aria-hidden="true"
-        className="material-symbols-outlined pointer-events-none absolute right-2 text-lg text-on-surface-variant"
-      >
-        expand_more
-      </span>
+      <Icon
+        name="expand_more"
+        aria-hidden
+        className="pointer-events-none absolute right-2 text-lg text-on-surface-variant"
+      />
     </div>
   );
 }
