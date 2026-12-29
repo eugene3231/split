@@ -320,6 +320,102 @@ describe('sync machine', () => {
     expect(drive([poked(null)], holding3).effects).toEqual([{ type: 'ask-session' }]);
   });
 
+  describe('a poke that carries its op', () => {
+    const next = confirmedOf(4)[3];
+    const carrying = (op: ConfirmedOp, seq = op.seq): SyncEvent => ({ type: 'poked', seq, op });
+    const holding3 = reads({ confirmed: confirmedOf(3) });
+
+    it('stores the op with no run when it is exactly the next one', () => {
+      const { effects, state } = drive([carrying(next), stored(4)], holding3);
+
+      expect(effects).toEqual([{ type: 'confirm', ops: [next] }]);
+      expect(state).toBe('idle');
+    });
+
+    it.each<[string, SyncEvent[], SyncReads]>([
+      ['an op is missing before it', [carrying(next)], reads({ confirmed: confirmedOf(2) })],
+      ['it is not the op the poke names', [carrying(next, 5)], holding3],
+      ['it names the next op and carries a later one', [carrying(confirmedOf(5)[4], 4)], holding3],
+      ['this version cannot read it', [carrying(confirmedOf(4, 4)[3])], holding3],
+      ['the last run failed', [...failedRun(offline), carrying(next)], holding3],
+      [
+        'a newer poke came first, and another tab then cut what it brought',
+        [asked, poked(5), sessionOk, pulled([]), sessionOk, pulled([]), carrying(next)],
+        holding3,
+      ],
+      [
+        'a change is waiting to be sent',
+        [carrying(next)],
+        reads({ confirmed: confirmedOf(3), outbox: outboxOf(1) }),
+      ],
+    ])('asks the server when %s', (_when, events, world) => {
+      const { effects } = drive(events, world);
+
+      expect(effects.at(-1)).toEqual({ type: 'ask-session' });
+      expect(effects.some((effect) => effect.type === 'confirm')).toBe(false);
+    });
+
+    describe('after another tab cut the stored log', () => {
+      const [, second, third] = confirmedOf(3);
+      const holding = (count: number) => reads({ confirmed: confirmedOf(count) });
+      const asksTheServer = (machine: SyncMachine, op: ConfirmedOp, world: SyncReads) =>
+        expect(drive([carrying(op)], world, machine).effects).toEqual([{ type: 'ask-session' }]);
+
+      it('pulls on a late poke when a pull brought a newer op that was not kept', () => {
+        // The poke for 3 is lost, and the channel joins again.
+        const rejoined = [poked(null), sessionOk, pulled([second], true), stored(2)];
+        const { machine } = drive(rejoined, holding(1));
+        const { machine: cut, state } = drive([pulled([third]), stored(1)], holding(1), machine);
+
+        expect(state).toBe('idle');
+        asksTheServer(cut, second, holding(1));
+      });
+
+      it('pulls on a late poke when an empty pull started past it', () => {
+        const { machine } = drive([poked(null), sessionOk, pulled([])], holding(3));
+
+        asksTheServer(machine, second, holding(1));
+      });
+
+      it('pulls on every poke when a run stopped with pages left', () => {
+        const { machine } = drive([poked(null), sessionOk], holding(2));
+        const { machine: cut } = drive([pulled([third], true), stored(1)], holding(1), machine);
+
+        asksTheServer(cut, confirmedOf(4)[3], holding(3));
+      });
+    });
+
+    it('does nothing for an op already stored', () => {
+      const holding4 = reads({ confirmed: confirmedOf(4) });
+
+      expect(drive([carrying(next)], holding4)).toMatchObject({ state: 'idle', effects: [] });
+    });
+
+    it('leaves the op to the pull when it comes during a run', () => {
+      const { effects } = drive([asked, carrying(next), sessionOk, pulled([])], holding3);
+
+      expect(effects.map((effect) => effect.type)).toEqual([
+        'ask-session',
+        'tell-session',
+        'pull',
+        'ask-session',
+      ]);
+    });
+
+    it('pulls again when another tab cut the log short as it stored the op', () => {
+      const { effects } = drive([carrying(next), stored(2)], holding3);
+
+      expect(effects.at(-1)).toEqual({ type: 'pull', afterSeq: 2 });
+    });
+
+    it('rests, as after a pull, when the phone has no room for the op', () => {
+      const { effects, state } = drive([carrying(next), stored(3)], holding3);
+
+      expect(effects).toHaveLength(1);
+      expect(state).toBe('idle');
+    });
+  });
+
   it('settles after a run poked for ops its pull brought, in any order', () => {
     const holding3 = reads({ confirmed: confirmedOf(3) });
 
