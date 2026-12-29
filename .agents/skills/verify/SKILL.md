@@ -53,13 +53,12 @@ Shipped journeys, all proven:
 
 - `manual-split` adds two people, types two receipt items, assigns them By person, and checks the summary totals and the saved draft.
 - `items-active-person` replaces Lunch for 3 with Dinner for 12, scrolls the Items step, changes person, and checks that the active person stays on screen.
-- `items-long-names` checks at seven widths that long person and receipt names fit the Items header and stay on screen while it scrolls.
+- `items-long-names` checks, at three phone widths or four wider ones depending on the viewport, that long person and receipt names fit the Items header and stay on screen while it scrolls.
 - `test-split-summary` loads `Lunch for 3` from the header menu, walks to the summary, checks each card's total, copies the text summary, saves the PNG, and reloads to prove persistence.
 - `foreign-totals` bills one receipt in MYR beside a blank SGD one, and checks that the Items rail, the bottom bar, the summary, the copied text and both PNGs stay in MYR.
 - `receipt-scan` saves a Gemini key, uploads a photo, answers Gemini with a fixture through `page.route`, and checks the request, the filled items, the detected charges, and the saved draft.
 - `receipt-tabs` adds three receipts, removes one that is not open with a real press and a confirm, and checks the open receipt stays open, focus lands on its tab, and the next new receipt gets an unused name and the open receipt's currency.
 - `confirm-destructive` proves `Remove all` and `Split all evenly` each ask first, that Cancel changes nothing, and that the saved draft changes only after the confirm.
-- `separate-profiles` opens a second browser profile beside the first and proves each keeps its own saved split. Copy it for any flow with two people on two devices.
 - `scan-next-step` adds a photo with and without a key, checks that scanning is the card's one solid action and clear of the bottom bar at phone widths, and that the emphasis goes away after a successful scan.
 - `confirm-scan-replace` scans an untouched receipt, then checks that scanning over entered items asks first, sends nothing on cancel, and sends one request on confirm.
 - `try-sample` taps the Lunch for 3 link on a blank first screen and lands on Items, after checking the link goes while someone is listed.

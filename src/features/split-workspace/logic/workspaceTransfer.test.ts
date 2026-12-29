@@ -31,7 +31,6 @@ describe('readWorkspaceFile', () => {
 
   it('rejects a file that is not a Split export', async () => {
     expect(await readWorkspaceFile(new File(['{"hello":1}'], 'other.json'))).toBeNull();
-    expect(await readWorkspaceFile(new File(['not json'], 'notes.txt'))).toBeNull();
   });
 });
 

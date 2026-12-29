@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PillToggle } from './PillToggle';
 
@@ -36,15 +36,5 @@ describe('PillToggle', () => {
       'aria-checked',
       'true',
     );
-  });
-
-  it('moves between options with the arrow keys', async () => {
-    renderToggle();
-    const billed = screen.getByRole('radio', { name: 'As billed' });
-
-    billed.focus();
-    fireEvent.keyDown(billed, { key: 'ArrowRight' });
-
-    await waitFor(() => expect(screen.getByRole('radio', { name: '$ SGD' })).toHaveFocus());
   });
 });

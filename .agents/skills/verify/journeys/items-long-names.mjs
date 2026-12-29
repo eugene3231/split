@@ -79,7 +79,9 @@ export default async function itemsLongNames({ page, step, assert, evidenceDir }
   });
 
   await step('the long names fit the header at every width', async () => {
-    for (const width of [320, 360, 390, 768, 1024, 1180, viewport.width]) {
+    // The phone and the desktop run share the widths between them.
+    const phone = viewport.width < 768;
+    for (const width of phone ? [320, 360, 390] : [768, 1024, 1180, viewport.width]) {
       await page.setViewportSize({ width, height: viewport.height });
       viewport.width = width;
       await scroll();

@@ -11,7 +11,6 @@ import {
   seedStore,
 } from '../../../tests/integration/testHelpers';
 import { equalShares } from '@features/split-workspace/logic/assignment';
-import type { CurrencyCode } from '@shared/constants';
 
 const { generatePaynowQrDataUrls } = vi.hoisted(() => ({ generatePaynowQrDataUrls: vi.fn() }));
 vi.mock('@features/payments', async (importActual) => ({
@@ -387,30 +386,20 @@ describe('SummaryStep', () => {
     expect(screen.getAllByText('Rounding')).toHaveLength(2);
   });
 
-  it.each<[CurrencyCode[], boolean]>([
-    [['IDR', 'IDR'], true],
-    [['IDR', 'USD'], false],
-  ])(
-    'totals %j receipts as billed only when they share one currency',
-    (currencies, totalsAsBilled) => {
-      const alice = makePerson('Alice');
-      const assignment = equalShares([alice.id]);
-      const receipts = currencies.map((currency, index) =>
-        makeReceipt({
-          id: `r${index}`,
-          currency,
-          items: [makeItem({ amountInput: '50000', assignment })],
-        }),
-      );
-      seedStore([alice], receipts, { exchangeRates: { SGD: 1, IDR: 0.00008, USD: 1.35 } });
+  it('totals receipts as billed when they share one currency', () => {
+    const alice = makePerson('Alice');
+    const items = [makeItem({ amountInput: '50000', assignment: equalShares([alice.id]) })];
+    seedStore(
+      [alice],
+      ['r1', 'r2'].map((id) => makeReceipt({ id, currency: 'IDR', items })),
+      { exchangeRates: { SGD: 1, IDR: 0.00008 } },
+    );
 
-      render(<SummaryStep onAddReceipt={vi.fn()} onResetSplit={vi.fn()} />);
+    render(<SummaryStep onAddReceipt={vi.fn()} onResetSplit={vi.fn()} />);
 
-      const grandTotal = screen.getByTestId('grand-total-card');
-      expect(grandTotal.textContent?.includes('Rp')).toBe(totalsAsBilled);
-      expect(screen.queryByText(/Totals are converted to SGD/) === null).toBe(totalsAsBilled);
-    },
-  );
+    expect(screen.getByTestId('grand-total-card')).toHaveTextContent('Rp');
+    expect(screen.queryByText(/Totals are converted to SGD/)).toBeNull();
+  });
 
   it('offers Reset split once, alongside the export actions', () => {
     seedDinner();

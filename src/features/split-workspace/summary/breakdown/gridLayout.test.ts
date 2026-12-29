@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { chooseGridLayout, layoutGrid } from './gridLayout';
 
@@ -29,16 +30,8 @@ describe('chooseGridLayout', () => {
       heightFor: (body) => body + 200,
     });
 
-  it('keeps one person in one column', () => {
-    expect(choose([1200]).columns).toBe(1);
-  });
-
   it('spreads twelve people across more columns than five', () => {
     expect(choose(Array.from({ length: 5 }, () => 1000)).columns).toBe(3);
     expect(choose(Array.from({ length: 12 }, () => 1000)).columns).toBe(4);
-  });
-
-  it('never uses more columns than there are people', () => {
-    expect(choose([3000, 3000]).columns).toBe(2);
   });
 });

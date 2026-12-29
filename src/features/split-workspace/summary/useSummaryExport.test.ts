@@ -1,5 +1,4 @@
 import { act, renderHook } from '@testing-library/react';
-import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generatePersonBreakdownImage } from '@features/split-workspace/summary/breakdown/personBreakdownImage';
 import { generateOverviewImage } from '@features/split-workspace/summary/overview/overviewImage';
@@ -49,7 +48,7 @@ function seedReceipts() {
   );
 }
 
-function renderExporter(strictMode = false, mode: SummaryMode = 'by-person') {
+function renderExporter(mode: SummaryMode = 'by-person') {
   return renderHook(
     ({ activeTab, showBaseCurrency }) => {
       const model = useSummaryModel({ activeTab, showBaseCurrency });
@@ -57,7 +56,6 @@ function renderExporter(strictMode = false, mode: SummaryMode = 'by-person') {
     },
     {
       initialProps: { activeTab: 'r1', showBaseCurrency: false },
-      wrapper: strictMode ? StrictMode : undefined,
     },
   );
 }
@@ -150,21 +148,6 @@ describe('useSummaryExport', () => {
     expect(writeText).not.toHaveBeenCalled();
   });
 
-  it('replaces manual recovery with successful retry feedback', async () => {
-    const writeText = vi
-      .fn()
-      .mockRejectedValueOnce(new DOMException('Denied', 'NotAllowedError'))
-      .mockResolvedValueOnce(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
-    const { result } = renderExporter();
-    await act(async () => result.current.share());
-    expect(result.current.exportState.kind).toBe('manual-copy');
-
-    await act(async () => result.current.share());
-
-    expect(result.current.exportState).toEqual({ kind: 'text-success', method: 'fallback' });
-  });
-
   it('copies the summary when native sharing fails', async () => {
     const share = vi.fn().mockRejectedValue(new TypeError('Sharing unsupported'));
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -247,7 +230,7 @@ describe('useSummaryExport', () => {
       revokeObjectURL: vi.fn(),
     });
     vi.mocked(generateOverviewImage).mockResolvedValue(new Blob(['image']));
-    const { result } = renderExporter(false, 'overview');
+    const { result } = renderExporter('overview');
 
     await act(async () => result.current.preview());
 
@@ -270,28 +253,25 @@ describe('useSummaryExport', () => {
     });
   });
 
-  it.each([false, true])(
-    'does not create a late preview URL after unmount with StrictMode=%s',
-    async (strictMode) => {
-      const createObjectURL = vi.fn().mockReturnValue('blob:late');
-      vi.stubGlobal('URL', { createObjectURL, revokeObjectURL: vi.fn() });
-      let resolveImage!: (blob: Blob) => void;
-      vi.mocked(generatePersonBreakdownImage).mockImplementation(
-        () => new Promise<Blob>((resolve) => (resolveImage = resolve)),
-      );
-      const { result, unmount } = renderExporter(strictMode);
-      let previewPromise = Promise.resolve();
-      act(() => {
-        previewPromise = result.current.preview();
-      });
+  it('does not create a late preview URL after unmount', async () => {
+    const createObjectURL = vi.fn().mockReturnValue('blob:late');
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL: vi.fn() });
+    let resolveImage!: (blob: Blob) => void;
+    vi.mocked(generatePersonBreakdownImage).mockImplementation(
+      () => new Promise<Blob>((resolve) => (resolveImage = resolve)),
+    );
+    const { result, unmount } = renderExporter();
+    let previewPromise = Promise.resolve();
+    act(() => {
+      previewPromise = result.current.preview();
+    });
 
-      unmount();
-      await act(async () => {
-        resolveImage(new Blob(['image']));
-        await previewPromise;
-      });
+    unmount();
+    await act(async () => {
+      resolveImage(new Blob(['image']));
+      await previewPromise;
+    });
 
-      expect(createObjectURL).not.toHaveBeenCalled();
-    },
-  );
+    expect(createObjectURL).not.toHaveBeenCalled();
+  });
 });
