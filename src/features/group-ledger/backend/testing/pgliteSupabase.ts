@@ -32,11 +32,21 @@ const REALTIME_BASELINE = `
     payload jsonb,
     event text,
     private boolean default false,
-    inserted_at timestamp not null default now(),
+    inserted_at timestamp not null default timezone('utc', clock_timestamp()),
     primary key (id, inserted_at)
   ) partition by range (inserted_at);
   create table realtime.messages_today partition of realtime.messages default;
   alter table realtime.messages enable row level security;
+  -- Realtime sends what it reads in the write-ahead log: every committed insert, even of a row that
+  -- is gone again by then.
+  create table realtime.told (like realtime.messages);
+  create function realtime.tell() returns trigger language plpgsql security definer as $$
+  begin
+    insert into realtime.told select new.*;
+    return null;
+  end;
+  $$;
+  create trigger tell after insert on realtime.messages for each row execute function realtime.tell();
   grant usage on schema realtime to anon, authenticated;
   grant select, insert, update on realtime.messages to anon, authenticated;
   create function realtime.topic() returns text language sql stable as $$
@@ -57,7 +67,7 @@ const REALTIME_BASELINE = `
 const POKES_MIGRATION = '/supabase/migrations/20261229000000_broadcast_pokes.sql';
 
 /**
- * Runs the pokes migration as a role that is not a superuser, as on a hosted project, after
+ * Runs the pokes migration and those after it as a role that is not a superuser, as on a hosted project, after
  * `change` has altered what that role may do. Gives the error that stopped it, or null.
  */
 export async function installPokesAfter(change: string): Promise<string | null> {
@@ -79,7 +89,9 @@ export async function installPokesAfter(change: string): Promise<string | null> 
       ${change};
       set role project_owner;
     `);
-    await db.exec(migrations[POKES_MIGRATION]);
+    for (const path of Object.keys(migrations).sort()) {
+      if (path >= POKES_MIGRATION) await db.exec(migrations[path]);
+    }
     return null;
   } catch (error) {
     return (error as Error).message;
@@ -118,10 +130,11 @@ export interface Broadcast {
 
 export interface PgliteProject {
   client(): Promise<{ userId: string; client: SupabaseClient }>;
-  sql(userId: string, role: Role, query: string): Promise<Reply>;
+  /** `before` runs first in the same transaction, as the same role. */
+  sql(userId: string, role: Role, query: string, before?: string): Promise<Reply>;
   /** Runs a statement as the project's owner. */
   owner<T>(query: string): Promise<T[]>;
-  /** What the database has told phones since this was last asked. */
+  /** What the database has told phones since this was last asked, in the order it was written. */
   takeBroadcasts(): Promise<Broadcast[]>;
   /** What Realtime allows on a private channel, worked out as it does when a phone joins one. */
   channelRights(
@@ -223,9 +236,9 @@ export async function createPgliteProject(): Promise<PgliteProject> {
     },
     async takeBroadcasts() {
       const sent = await db.query<Broadcast>(
-        'select topic, event, payload, private from realtime.messages order by topic',
+        `select topic, event, payload, private from realtime.told order by payload -> 'seq', topic`,
       );
-      await db.query('delete from realtime.messages');
+      await db.query('delete from realtime.told');
       return sent.rows;
     },
     async channelRights(userId, role, topic, extension = 'broadcast') {

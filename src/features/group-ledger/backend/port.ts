@@ -87,7 +87,8 @@ export interface LedgerBackend {
   /**
    * Calls `onPoke` when the group may have new ops. `seq` is the last op's place in the log, so a
    * phone that already holds it need not pull; null when the server did not say, as on a
-   * reconnect. It never carries the op: pull is the one way in.
+   * reconnect. `op` is that op as a pull would give it, when the server sent it along. It may be
+   * left out at any time, so a listener must work without it.
    */
-  subscribe(groupId: GroupId, onPoke: (seq: number | null) => void): () => void;
+  subscribe(groupId: GroupId, onPoke: (seq: number | null, op?: ConfirmedOp) => void): () => void;
 }

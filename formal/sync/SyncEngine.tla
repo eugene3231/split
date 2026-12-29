@@ -26,7 +26,7 @@ CONSTANTS
     Bad,         \* ops the server rejects for good (too large)
     BatchSize,   \* PUSH_BATCH_SIZE (50 in backend/limits.ts)
     PageSize,    \* PULL_PAGE_SIZE (500 in backend/limits.ts)
-    MaxFaults,   \* lost requests, lost replies, failed pushes and pokes without a seq, in all
+    MaxFaults,   \* lost requests, lost replies, failed pushes, lost pokes and repeated pokes, in all
     MaxCrashes,  \* tabs closed at any point (a crash, a reload, dispose)
     FriendOps,   \* ops a phone outside the model writes to the server, at any time once the group exists
     Variant      \* "code", or a broken variant: formal/sync/README.md lists them
@@ -65,7 +65,7 @@ Fresh(p) ==
     [phase |-> "running", step |-> "session", again |-> FALSE,
      batches |-> <<>>, pushFailed |-> FALSE, net |-> NoNet,
      snapLen |-> SnapLen(Len(confirmed[p])), snapPending |-> Cardinality(outbox[p]),
-     heldHead |-> 0, pokedSeq |-> 0, events |-> <<>>, pokes |-> {}]
+     heldHead |-> 0, pokedSeq |-> 0, toldHead |-> 0, events |-> <<>>, pokes |-> {}, missedPoke |-> FALSE]
 
 -----------------------------------------------------------------------------
 (* syncMachine.ts *)
@@ -89,6 +89,19 @@ PokeAt(r, seq, stored) ==
             ELSE [r EXCEPT !.pokedSeq = Max(@, seq)]
       [] r.phase = "idle" /\ stored >= seq -> [r EXCEPT !.heldHead = Max(@, seq)]
       [] OTHER -> Ask(r)
+
+\* poke() with the op at `seq` in hand. An idle engine stores it at once when its stored log ends right
+\* before it, no newer poke came first and nothing is queued. It uses the step that stores a pulled
+\* page: only the write is left to do (ConfirmWrite). In every other case the op is not looked at.
+\* Two broken variants each leave out one of the first two.
+PokeCarrying(r, seq, stored, queued) ==
+    LET next == seq = Len(stored) + 1 \/ (Variant = "carry-past-gap" /\ seq > Len(stored))
+        newest == seq >= r.toldHead \/ Variant = "carry-late-poke"
+    IN IF r.phase = "idle" /\ next /\ newest /\ queued = {}
+       THEN [r EXCEPT !.phase = "running", !.step = "pulling", !.pokedSeq = 0,
+                      !.net = [NoNet EXCEPT !.st = "confirming", !.kind = "pull", !.after = seq - 1,
+                                            !.ops = <<serverLog[seq]>>, !.readBuf = stored]]
+       ELSE PokeAt(r, seq, Len(stored))
 
 \* settle(): outcome is "ok" | "lockout" | "retry" (offline or failed: both arm the timer).
 \* A run that worked goes again when asked to, or when it left the stored log short of a poke.
@@ -355,22 +368,45 @@ RetryDue(t) ==
     /\ tab' = [tab EXCEPT ![t] = Ask(@)]
     /\ UNCHANGED <<serverLog, exists, members, outbox, confirmed, memberAs, submitted, faults, crashes, friendWrote>>
 
+\* toldHead is the highest seq poked so far. Only a poke below it, still to come, reads it, so it goes
+\* back to 0 when there is none: states that differ only there count once.
+Heard(r, seq) ==
+    LET told == Max(r.toldHead, seq)
+    IN [r EXCEPT !.toldHead = IF \E late \in r.pokes : late < told THEN told ELSE 0]
+
+\* What a tab does with a poke. It may carry its op or not (the server leaves out a large one, and
+\* sends one poke for a push of several). The op is always the server's op at that seq.
+Told(t, r, seq) ==
+    LET stored == confirmed[PhoneOf[t]]
+    IN CASE Variant = "ignore-pokes" -> {r}
+         [] OTHER -> {Heard(PokeAt(r, seq, Len(stored)), seq), Heard(PokeCarrying(r, seq, stored, outbox[PhoneOf[t]]), seq)}
+
 \* A poke arrives, in any order.
 Poked(t) ==
     /\ Open(t)
     /\ \E seq \in tab[t].pokes :
-         LET r == [tab[t] EXCEPT !.pokes = @ \ {seq}]
-         IN tab' = [tab EXCEPT ![t] = IF Variant = "ignore-pokes" THEN r
-                                      ELSE PokeAt(r, seq, Len(confirmed[PhoneOf[t]]))]
+         \E next \in Told(t, [tab[t] EXCEPT !.pokes = @ \ {seq}], seq) : tab' = [tab EXCEPT ![t] = next]
     /\ UNCHANGED <<serverLog, exists, members, outbox, confirmed, memberAs, submitted, faults, crashes, friendWrote>>
 
-\* A poke arrives without its seq, so it always asks: an error payload, or the poke a reconnect
-\* sends in place of the ones a dropped socket lost.
-PokedWithoutSeq(t) ==
-    /\ faults < MaxFaults /\ Open(t) /\ Variant # "ignore-pokes"
-    /\ \E seq \in tab[t].pokes : tab' = [tab EXCEPT ![t] = Ask([@ EXCEPT !.pokes = @ \ {seq}])]
+\* A poke arrives and will arrive again.
+PokedTwice(t) ==
+    /\ faults < MaxFaults /\ Open(t)
+    /\ \E seq \in tab[t].pokes : \E next \in Told(t, tab[t], seq) : tab' = [tab EXCEPT ![t] = next]
     /\ faults' = faults + 1
     /\ UNCHANGED <<serverLog, exists, members, outbox, confirmed, memberAs, submitted, crashes, friendWrote>>
+
+\* A poke is lost with the socket, or cannot be read.
+LosePoke(t) ==
+    /\ faults < MaxFaults /\ Open(t) /\ Variant # "ignore-pokes"
+    /\ \E seq \in tab[t].pokes : tab' = [tab EXCEPT ![t] = Heard([@ EXCEPT !.pokes = @ \ {seq}, !.missedPoke = TRUE], 0)]
+    /\ faults' = faults + 1
+    /\ UNCHANGED <<serverLog, exists, members, outbox, confirmed, memberAs, submitted, crashes, friendWrote>>
+
+\* The poke without a seq that follows a lost one, some time later: the channel joined again.
+PokedWithoutSeq(t) ==
+    /\ Open(t) /\ tab[t].missedPoke
+    /\ tab' = [tab EXCEPT ![t] = Ask([@ EXCEPT !.missedPoke = FALSE])]
+    /\ UNCHANGED <<serverLog, exists, members, outbox, confirmed, memberAs, submitted, faults, crashes, friendWrote>>
 
 \* groupSync.ts onStorage: reload, then 'other-tab-wrote' with what the reload showed.
 StorageEvent(t) ==
@@ -397,7 +433,7 @@ UserReturns(t) ==
 Crash(t) ==
     /\ crashes < MaxCrashes /\ Open(t)
     /\ tab' = [tab EXCEPT ![t] = [@ EXCEPT !.phase = "closed", !.net = NoNet, !.events = <<>>,
-                                          !.pokes = {}, !.pokedSeq = 0, !.step = "none", !.again = FALSE]]
+                                          !.pokes = {}, !.missedPoke = FALSE, !.pokedSeq = 0, !.toldHead = 0, !.step = "none", !.again = FALSE]]
     /\ crashes' = crashes + 1
     /\ UNCHANGED <<serverLog, exists, members, outbox, confirmed, memberAs, submitted, faults, friendWrote>>
 
@@ -411,10 +447,10 @@ Reopen(t) ==
 Engine(t) ==
     \/ SessionReplied(t) \/ ServerEnter(t) \/ ServerPush(t) \/ ServerPull(t)
     \/ EnterReplied(t) \/ PushReplied(t) \/ PullReplied(t) \/ ConfirmWrite(t)
-    \/ RetryDue(t) \/ Poked(t) \/ StorageEvent(t) \/ UserReturns(t) \/ Reopen(t)
+    \/ RetryDue(t) \/ Poked(t) \/ PokedWithoutSeq(t) \/ StorageEvent(t) \/ UserReturns(t) \/ Reopen(t)
 
 Next ==
-    \/ \E t \in Tabs : Engine(t) \/ Submit(t) \/ Lose(t) \/ FailPush(t) \/ PokedWithoutSeq(t) \/ Crash(t)
+    \/ \E t \in Tabs : Engine(t) \/ Submit(t) \/ Lose(t) \/ FailPush(t) \/ LosePoke(t) \/ PokedTwice(t) \/ Crash(t)
     \/ ServerLateFirstOp \/ FriendWrites
 
 Spec == Init /\ [][Next]_vars
@@ -437,6 +473,11 @@ ConfirmedIsPrefix ==
     \A p \in Phones :
         Len(confirmed[p]) <= Len(serverLog)
         /\ \A n \in 1..Len(confirmed[p]) : confirmed[p][n] = serverLog[n]
+
+StoresNoGap ==
+    \* The ops a tab is about to store start right after the stored log, or before its end. Only
+    \* with one tab: another tab can cut the log while a page is on its way (ConfirmWrite).
+    \A t \in Tabs : tab[t].net.st = "confirming" => tab[t].net.after <= Len(confirmed[PhoneOf[t]])
 
 NothingDropped ==
     \* A submitted op is on the server, or still queued on its phone, unless the server rejects it.

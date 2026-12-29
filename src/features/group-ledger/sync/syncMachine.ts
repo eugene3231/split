@@ -71,6 +71,8 @@ export interface SyncMachine {
   heldHead: number;
   /** The highest `seq` poked during this run. A run that leaves the stored log short of it goes again. */
   pokedSeq: number;
+  /** The highest `seq` ever poked. A poke below it came late, and this tab knows of newer ops. */
+  toldHead: number;
   lastSyncedAt: string | null;
   rejected: OpId[];
   outboxStuck: boolean;
@@ -79,8 +81,11 @@ export interface SyncMachine {
 export type SyncEvent =
   /** `syncNow()`, or a change submitted on this tab. */
   | { type: 'sync-asked' }
-  /** The server says the group has a new op at `seq`, or, when null, that it may have new ops. */
-  | { type: 'poked'; seq: number | null }
+  /**
+   * The server says the group has a new op at `seq`, or, when null, that it may have new ops.
+   * `op` is the op at `seq`, when the server sent it along.
+   */
+  | { type: 'poked'; seq: number | null; op?: ConfirmedOp }
   | { type: 'online' }
   | { type: 'visibility'; visible: boolean }
   /**
@@ -136,6 +141,7 @@ export const initialSyncMachine: SyncMachine = {
   rereadUnreadable: true,
   heldHead: 0,
   pokedSeq: 0,
+  toldHead: 0,
   lastSyncedAt: null,
   rejected: [],
   outboxStuck: false,
@@ -200,17 +206,48 @@ function started(machine: SyncMachine): SyncMachine {
  * A poke for an op already stored needs no run: `seq` is commit order and the stored log has no
  * gaps. It asks the stored log, which another tab can cut short, and not `heldHead`. Only an idle
  * engine skips; one that is waiting or locked out may still have changes to send.
+ *
+ * An idle engine stores the op a poke carries only when a run would do just that: nothing to push,
+ * and a pull of this one op. So the op is the next one after the stored log and the newest the tab
+ * knows of. After a late poke, the pull also brings newer ops that another tab cut from the log.
  */
-function poke(machine: SyncMachine, seq: number | null, reads: SyncReads): SyncStep {
+function poke(
+  machine: SyncMachine,
+  seq: number | null,
+  reads: SyncReads,
+  op?: ConfirmedOp,
+): SyncStep {
   if (seq === null) return ask(machine);
+  const newest = seq >= machine.toldHead;
+  machine = { ...machine, toldHead: Math.max(machine.toldHead, seq) };
   if (machine.phase.kind === 'running') {
     return stay({ ...machine, pokedSeq: Math.max(machine.pokedSeq, seq) });
   }
-  if (machine.phase.kind === 'idle' && reads.confirmed().length >= seq) {
+  if (machine.phase.kind !== 'idle') return ask(machine);
+  const held = reads.confirmed().length;
+  if (held >= seq) {
     // Another tab may have stored it. Counting it as seen makes a later cut below it pull again.
     return stay({ ...machine, heldHead: Math.max(machine.heldHead, seq) });
   }
+  const isNext = op?.seq === seq && seq === held + 1 && op.change !== null;
+  if (isNext && newest && reads.outbox().length === 0) return storeCarried(machine, op);
   return ask(machine);
+}
+
+/** The end of a run that pulled `op` and nothing more, with no run before it. */
+function storeCarried(machine: SyncMachine, op: ConfirmedOp): SyncStep {
+  const held = op.seq - 1;
+  return {
+    machine: withStep({ ...machine, pokedSeq: 0 }, false, {
+      at: 'confirming',
+      afterSeq: held,
+      last: op.seq,
+      more: false,
+      storedBefore: held,
+      pushFailure: null,
+    }),
+    effects: [{ type: 'confirm', ops: [op] }],
+  };
 }
 
 function withStep(machine: SyncMachine, again: boolean, step: RunStep): SyncMachine {
@@ -434,7 +471,7 @@ export function stepSync(machine: SyncMachine, event: SyncEvent, reads: SyncRead
         effects: phase.kind === 'waiting' ? [{ type: 'clear-retry' }] : [],
       };
     case 'poked':
-      return poke(machine, event.seq, reads);
+      return poke(machine, event.seq, reads, event.op);
     case 'sync-asked':
     case 'online':
     case 'retry-due':

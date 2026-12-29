@@ -5,7 +5,7 @@ import {
   type User,
 } from '@supabase/supabase-js';
 import { z } from 'zod';
-import type { GroupId, UserId } from '@features/group-ledger/domain/types';
+import type { ConfirmedOp, GroupId, UserId } from '@features/group-ledger/domain/types';
 import { changeText, PULL_PAGE_SIZE } from '@features/group-ledger/backend/limits';
 import type {
   BackendFailure,
@@ -88,12 +88,22 @@ const myGroupsReplySchema = z.array(
     .transform((row) => ({ groupId: row.group_id, inviteCode: row.invite_code })),
 );
 
-const opRowsSchema = z.array(
-  z.preprocess((row) => (isRecord(row) ? { ...row, userId: row.user_id } : row), confirmedOpSchema),
+const opRowSchema = z.preprocess(
+  (row) => (isRecord(row) ? { ...row, userId: row.user_id } : row),
+  confirmedOpSchema,
 );
 
-/** What the server tells each member after a push: which group's log grew, and how far. */
-const pokeSchema = z.object({ payload: z.object({ group: idSchemas.groupId, seq: z.number() }) });
+/**
+ * What the server tells each member after a push: which group's log grew, and how far. A push of
+ * one small change comes with the op. One that can't be read is left out, and the phone pulls.
+ */
+const pokeSchema = z.object({
+  payload: z.object({
+    group: idSchemas.groupId,
+    seq: z.number(),
+    op: opRowSchema.optional().catch(undefined),
+  }),
+});
 
 /**
  * An op as `append_ops` and `create_group` take it. The change goes as text, so the server counts
@@ -117,7 +127,10 @@ const REOPEN_AFTER_MS = 10_000;
  * because the user can change with the channel open: here, or in another tab.
  */
 function listenForPokes(client: SupabaseClient): LedgerBackend['subscribe'] {
-  const listeners = new Set<{ groupId: GroupId; onPoke: (seq: number | null) => void }>();
+  const listeners = new Set<{
+    groupId: GroupId;
+    onPoke: (seq: number | null, op?: ConfirmedOp) => void;
+  }>();
   let signedInAs: string | null = null;
   let open: { userId: string; channel: RealtimeChannel } | null = null;
 
@@ -129,7 +142,9 @@ function listenForPokes(client: SupabaseClient): LedgerBackend['subscribe'] {
         const poke = pokeSchema.safeParse(message);
         for (const { groupId, onPoke } of listeners) {
           if (!poke.success) onPoke(null);
-          else if (poke.data.payload.group === groupId) onPoke(poke.data.payload.seq);
+          else if (poke.data.payload.group === groupId) {
+            onPoke(poke.data.payload.seq, poke.data.payload.op);
+          }
         }
       })
       .subscribe((status) => {
@@ -327,7 +342,7 @@ export function createSupabaseBackend(client: SupabaseClient): LedgerBackend {
           .order('seq', { ascending: true })
           .limit(PULL_PAGE_SIZE + 1);
         if (error) return fail(toFailure(error));
-        const rows = opRowsSchema.safeParse(data);
+        const rows = z.array(opRowSchema).safeParse(data);
         if (!rows.success) return UNREADABLE;
         return ok({
           ops: rows.data.slice(0, PULL_PAGE_SIZE),

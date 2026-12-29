@@ -360,6 +360,27 @@ describe('supabase backend pokes', () => {
     ]);
   });
 
+  it('hands on the op a poke carries as a pull would give it, and drops one it cannot read', () => {
+    const { backend, channels, signIn } = fakeClient();
+    const onPoke = vi.fn();
+    backend.subscribe(trip, onPoke);
+    signIn('u-ana');
+    const row = { id: 'op-1', seq: 2, at: '2026-11-19T10:00:00+00:00', user_id: 'u-ben' };
+    const change = { kind: 'group.renamed', name: 'Japan' };
+
+    for (const op of [{ ...row, change }, undefined, 'op-1', { ...row, seq: '2', change }]) {
+      channels[0].send({ group: trip, seq: 2, op });
+    }
+
+    const { user_id: userId, ...rest } = row;
+    expect(onPoke.mock.calls).toEqual([
+      [2, { ...rest, change, userId }],
+      [2, undefined],
+      [2, undefined],
+      [2, undefined],
+    ]);
+  });
+
   it('pokes every group again on each rejoin, and not when a join fails', () => {
     const { channels, signIn, takeHeard } = listeningPhone();
     signIn('u-ana');

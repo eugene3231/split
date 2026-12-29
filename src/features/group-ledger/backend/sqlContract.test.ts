@@ -169,6 +169,7 @@ describe('what the migration lets a client do to the tables', () => {
 
 describe('who the migration tells about new ops', () => {
   async function groupOfTwo() {
+    await project.takeBroadcasts();
     const ana = await project.client();
     const ben = await project.client();
     const group = newGroup();
@@ -176,18 +177,27 @@ describe('who the migration tells about new ops', () => {
     await anaPhone.publishGroup(group, createdOp());
     const founded = await project.takeBroadcasts();
     await createSupabaseBackend(ben.client).joinGroup(group.inviteCode);
-    const poke = (userId: string, seq: number) => ({
+    const poke = (userId: string, seq: number, op?: unknown) => ({
       topic: `user:${userId}`,
       event: 'ops',
-      payload: { group: group.groupId, seq },
+      payload: { group: group.groupId, seq, ...(op ? { op } : {}) },
       private: true,
     });
+    /** The op at `seq` as PostgREST gives it to a pull. */
+    const row = async (seq: number) =>
+      (
+        await project.owner<{ row: unknown }>(
+          `select to_jsonb(o) as row from (select id, seq, at, change, user_id from public.ops
+           where group_id = '${group.groupId}' and seq = ${seq}) o`,
+        )
+      )[0].row;
     const byTopic = (a: { topic: string }, b: { topic: string }) => (a.topic < b.topic ? -1 : 1);
-    const both = (seq: number) => [poke(ana.userId, seq), poke(ben.userId, seq)].sort(byTopic);
-    return { ana, ben, anaPhone, group, founded, poke, both };
+    const both = (seq: number, op?: unknown) =>
+      [poke(ana.userId, seq, op), poke(ben.userId, seq, op)].sort(byTopic);
+    return { ana, ben, anaPhone, group, founded, poke, row, both };
   }
 
-  it('tells each member once for a whole push, and says only the group and its new head', async () => {
+  it('tells each member once for a push of several, and says only the group and its new head', async () => {
     const { anaPhone, group, both } = await groupOfTwo();
     const outsider = await project.client();
     await createSupabaseBackend(outsider.client).publishGroup(newGroup(), createdOp());
@@ -198,10 +208,100 @@ describe('who the migration tells about new ops', () => {
     expect(await project.takeBroadcasts()).toEqual(both(4));
   });
 
-  it('tells the phone that makes a group about its first op', async () => {
-    const { ana, founded, poke } = await groupOfTwo();
+  const keptByRealtime = async () =>
+    (await project.owner<{ payload: unknown }>('select payload from realtime.messages')).map(
+      ({ payload }) => payload,
+    );
+  const ofBytes = (count: number) => ({
+    kind: 'x',
+    p: 'y'.repeat(count - `{"p": "", "kind": "x"}`.length),
+  });
 
-    expect(founded).toEqual([poke(ana.userId, 1)]);
+  it('sends a push of one along with the op, the same as a pull gives it, and keeps no copy', async () => {
+    const { anaPhone, group, row, both } = await groupOfTwo();
+    await project.owner('delete from realtime.messages');
+
+    await anaPhone.push(group.groupId, [pendingOp()]);
+
+    expect(await project.takeBroadcasts()).toEqual(both(2, await row(2)));
+    expect(await keptByRealtime()).toEqual([]);
+  });
+
+  it('leaves out an op over 8 kB', async () => {
+    const { anaPhone, group, row, both } = await groupOfTwo();
+
+    for (const bytes of [8192, 8193]) {
+      await anaPhone.push(group.groupId, [{ ...pendingOp(), change: ofBytes(bytes) }]);
+    }
+
+    expect(await project.takeBroadcasts()).toEqual([...both(2, await row(2)), ...both(3)]);
+  });
+
+  it.each([
+    [
+      'may no longer delete them',
+      `create function realtime.keep() returns trigger language plpgsql as $$ begin raise 'no'; end $$;
+       create trigger keep before delete on realtime.messages for each row execute function realtime.keep()`,
+      'drop function realtime.keep cascade',
+    ],
+    [
+      'cannot find them to delete',
+      `alter table realtime.messages alter inserted_at set default '2020-01-01'`,
+      `alter table realtime.messages alter inserted_at set default timezone('utc', clock_timestamp())`,
+    ],
+  ])(
+    'sends the poke without the op when it %s, and keeps no copy',
+    async (_what, breakIt, mend) => {
+      const { anaPhone, group, poke, ana, ben } = await groupOfTwo();
+      await project.owner('delete from realtime.messages');
+
+      for (const statement of breakIt.split(/(?<=\$\$);/)) await project.owner(statement);
+      await anaPhone.push(group.groupId, [pendingOp()]);
+      await project.owner(mend);
+
+      const plain = [poke(ana.userId, 2), poke(ben.userId, 2)];
+      expect(await project.takeBroadcasts()).toEqual(expect.arrayContaining(plain));
+      const kept = await keptByRealtime();
+      expect(kept).toEqual(plain.map(({ payload }) => payload));
+    },
+  );
+
+  it('writes the time as a pull does when the sender asks for another time zone', async () => {
+    const { ana, group, row, both } = await groupOfTwo();
+    const { id, at, change } = pendingOp();
+    const ops = JSON.stringify([{ id, at, change: JSON.stringify(change) }]);
+
+    await project.sql(
+      ana.userId,
+      'authenticated',
+      `select public.append_ops('${group.groupId}', '${ops}') as data
+       from (select set_config('timezone', 'Asia/Tokyo', true)) zone`,
+    );
+
+    expect(await project.takeBroadcasts()).toEqual(both(2, await row(2)));
+  });
+
+  it('lets a user who reaches the messages table read only rows sent to them', async () => {
+    const { ana, ben, anaPhone, group } = await groupOfTwo();
+    await anaPhone.push(group.groupId, [pendingOp(), pendingOp()]);
+    const readAs = async (userId: string, topic: string) =>
+      (
+        await project.sql(
+          userId,
+          'authenticated',
+          `select coalesce(jsonb_agg(distinct topic), '[]') as data from realtime.messages`,
+          `set local realtime.topic to '${topic}'`,
+        )
+      ).data;
+
+    expect(await readAs(ben.userId, `user:${ben.userId}`)).toEqual([`user:${ben.userId}`]);
+    expect(await readAs(ben.userId, `user:${ana.userId}`)).toEqual([]);
+  });
+
+  it('tells the phone that makes a group about its first op', async () => {
+    const { ana, founded, poke, row } = await groupOfTwo();
+
+    expect(founded).toEqual([poke(ana.userId, 1, await row(1))]);
   });
 
   it('tells nobody about a push that adds nothing', async () => {
@@ -218,7 +318,7 @@ describe('who the migration tells about new ops', () => {
   });
 
   it('stops telling a member who was removed, and starts again once they are back', async () => {
-    const { ana, ben, anaPhone, group, poke, both } = await groupOfTwo();
+    const { ana, ben, anaPhone, group, poke, row, both } = await groupOfTwo();
     await project.owner(`delete from public.memberships where user_id = '${ben.userId}'`);
 
     await anaPhone.push(group.groupId, [pendingOp()]);
@@ -226,8 +326,8 @@ describe('who the migration tells about new ops', () => {
     await createSupabaseBackend(ben.client).joinGroup(group.inviteCode);
     await anaPhone.push(group.groupId, [pendingOp()]);
 
-    expect(whileOut).toEqual([poke(ana.userId, 2)]);
-    expect(await project.takeBroadcasts()).toEqual(both(3));
+    expect(whileOut).toEqual([poke(ana.userId, 2, await row(2))]);
+    expect(await project.takeBroadcasts()).toEqual(both(3, await row(3)));
   });
 
   it('lets a signed-in phone hear its own topic and no other, and send on none', async () => {
@@ -316,7 +416,7 @@ describe('who the migration tells about new ops', () => {
   });
 });
 
-describe('installing the pokes migration', () => {
+describe('installing the poke migrations', () => {
   it('works for a project owner who is not a superuser', async () => {
     expect(await installPokesAfter('')).toBeNull();
   }, 60_000);
@@ -334,4 +434,9 @@ describe('installing the pokes migration', () => {
     },
     60_000,
   );
+  it('stops, rather than keep what people wrote, when the owner may not delete a message', async () => {
+    const error = await installPokesAfter('revoke delete on realtime.messages from project_owner');
+
+    expect(error).toMatch(/project_owner may not delete/);
+  }, 60_000);
 });

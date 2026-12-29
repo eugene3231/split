@@ -1,5 +1,6 @@
 import type {
   Change,
+  ConfirmedOp,
   GroupId,
   GroupLog,
   InviteCode,
@@ -241,7 +242,7 @@ export function createGroupSync({
     return drained?.promise ?? Promise.resolve();
   }
 
-  const onPoke = (seq: number | null) => deliver({ type: 'poked', seq });
+  const onPoke = (seq: number | null, op?: ConfirmedOp) => deliver({ type: 'poked', seq, op });
   const onOnline = () => deliver({ type: 'online' });
   const onVisibility = () =>
     deliver({ type: 'visibility', visible: document.visibilityState === 'visible' });

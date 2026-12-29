@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Model-checks the group sync engine (formal/sync/SyncEngine.tla). `pnpm formal:sync` runs it.
-#   formal/sync/run.sh                 the code, in all three models: every property must hold
+#   formal/sync/run.sh                 the code, in all four models: every property must hold
 #   formal/sync/run.sh <variant>       one deliberately broken variant: its property must fail
 #   formal/sync/run.sh --variants      every broken variant; says whether each one was caught
 # Needs java 11+ and tla2tools 1.7.4: `mise use -g java@temurin-25 http:tla2tools@1.7.4`, or set
@@ -20,8 +20,8 @@ if [[ ! -f "$jar" ]]; then
   exit 2
 fi
 
-# The three models the code must pass. README.md says how many states each has and how long it took.
-models=(TwoTabs TwoPhones Liveness)
+# The four models the code must pass. README.md says how many states each has and how long it took.
+models=(Pokes TwoTabs TwoPhones Liveness)
 
 # variant:model:property. Each variant breaks the code the way its name says (see README.md),
 # and checking only `property` on `model` must find the break.
@@ -35,6 +35,8 @@ variants=(
   "ignore-pokes:Liveness:Converges"
   "forget-mid-run-poke:TwoTabs:QuietMeansConverged"
   "poke-old-head:TwoPhones:QuietMeansConverged"
+  "carry-past-gap:Pokes:StoresNoGap"
+  "carry-late-poke:TwoTabs:QuietMeansConverged"
 )
 temporal=" Delivered Converges "
 
