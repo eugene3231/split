@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { cn } from '@shared/utils/cn';
 import type { WizardStep } from '@features/split-workspace/types';
+import { Icon } from './shared/Icon';
 
 interface Props {
   activeStep: WizardStep;
@@ -89,7 +90,7 @@ export function BottomNav({
               onClick={onBack}
               className="flex shrink-0 items-center gap-1.5 rounded-2xl px-3 py-3 text-sm font-semibold text-white/70 transition-colors hover:bg-white/10 hover:text-white"
             >
-              <span className="material-symbols-outlined text-xl">arrow_back</span>
+              <Icon name="arrow_back" className="text-xl" />
               <span className="hidden md:inline">Back</span>
             </button>
           )}
@@ -123,7 +124,7 @@ export function BottomNav({
               <span key={continueLabel} className="block truncate motion-safe:animate-nudge">
                 {continueLabel}
               </span>
-              <span className="material-symbols-outlined text-lg">arrow_forward</span>
+              <Icon name="arrow_forward" className="text-lg" />
             </button>
           )}
         </div>

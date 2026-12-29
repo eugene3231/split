@@ -4,6 +4,7 @@ import { formatMoneyAmount, getCurrencySymbol } from '@shared/logic/core/money';
 import { ReceiptNameField } from '@features/split-workspace/components/shared/ReceiptNameField';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { cn } from '@shared/utils/cn';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 import { PayNowField } from './PayNowField';
 import { SlipTotal } from './SlipTotal';
 import type { PayNowStatus } from './useSummaryModel';
@@ -79,13 +80,12 @@ export function GrandTotalCard({
           </SlipTotal>
         </p>
         <p className="flex items-center gap-1.5 text-sm text-white/70">
-          <span
-            aria-hidden="true"
-            className="material-symbols-outlined !text-base"
+          <Icon
+            name="group"
+            aria-hidden
+            className="!text-base"
             style={{ fontVariationSettings: "'FILL' 1" }}
-          >
-            group
-          </span>
+          />
           Split across {people.length} {people.length === 1 ? 'person' : 'people'}
         </p>
       </div>

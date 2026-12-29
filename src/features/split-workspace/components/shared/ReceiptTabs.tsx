@@ -2,6 +2,8 @@ import { Children, useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { Tabs } from 'radix-ui';
 import { cn } from '@shared/utils/cn';
+import { Icon } from './Icon';
+import type { IconName } from './iconNames';
 
 interface ReceiptTabsProps {
   value: string;
@@ -145,7 +147,11 @@ export function ReceiptTab({
   );
 }
 
-function TabIconButton({ icon, className, ...props }: { icon: string } & ComponentProps<'button'>) {
+function TabIconButton({
+  icon,
+  className,
+  ...props
+}: { icon: IconName } & ComponentProps<'button'>) {
   return (
     <button
       type="button"
@@ -159,9 +165,7 @@ function TabIconButton({ icon, className, ...props }: { icon: string } & Compone
       )}
       {...props}
     >
-      <span aria-hidden="true" className="material-symbols-outlined !text-sm leading-none">
-        {icon}
-      </span>
+      <Icon name={icon} aria-hidden className="!text-sm leading-none" />
     </button>
   );
 }
@@ -179,9 +183,7 @@ export function AddReceiptButton({ labelOnPhones = false, ...props }: AddReceipt
       className="mb-1.5 flex flex-shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-semibold whitespace-nowrap text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-primary"
       {...props}
     >
-      <span aria-hidden="true" className="material-symbols-outlined text-lg leading-none">
-        add
-      </span>
+      <Icon name="add" aria-hidden className="text-lg leading-none" />
       <span aria-hidden="true" className={cn(!labelOnPhones && 'hidden md:inline')}>
         Add receipt
       </span>

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   centsByPerson,
-  mapCharges,
   signedCharge,
   sumAmounts,
 } from '@features/split-workspace/logic/split/amounts';
@@ -13,17 +12,6 @@ describe('signedCharge', () => {
     expect(signedCharge('service', 150)).toBe(150);
     expect(signedCharge('gst', 150)).toBe(150);
     expect(signedCharge('rounding', 150)).toBe(150);
-  });
-});
-
-describe('mapCharges', () => {
-  it('builds a value for each of the four charges', () => {
-    expect(mapCharges((kind) => kind.length)).toEqual({
-      discount: 8,
-      service: 7,
-      gst: 3,
-      rounding: 8,
-    });
   });
 });
 

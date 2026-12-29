@@ -3,6 +3,7 @@ import { Dialog } from 'radix-ui';
 import { DEFAULT_GEMINI_MODEL, GEMINI_MODELS } from '@features/receipt-scanner/constants';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import { cn } from '@shared/utils/cn';
+import { Icon } from './shared/Icon';
 
 export function GeminiApiKeyModal() {
   const isOpen = useGeminiStore((state) => state.showApiKeyModal);
@@ -68,9 +69,7 @@ function GeminiApiKeyModalContent({
                 aria-label="Close"
                 className="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-on-surface-variant transition-colors hover:bg-surface-container-low"
               >
-                <span aria-hidden="true" className="material-symbols-outlined text-xl">
-                  close
-                </span>
+                <Icon name="close" aria-hidden className="text-xl" />
               </Dialog.Close>
             </div>
             <Dialog.Description className="mt-2 font-body text-sm text-on-surface-variant">
@@ -95,12 +94,7 @@ function GeminiApiKeyModalContent({
                   )}
                 >
                   Get a free key
-                  <span
-                    aria-hidden="true"
-                    className="material-symbols-outlined text-sm! leading-none!"
-                  >
-                    open_in_new
-                  </span>
+                  <Icon name="open_in_new" aria-hidden className="text-sm! leading-none!" />
                   <span className="sr-only">(opens Google AI Studio in a new tab)</span>
                 </a>
               </div>
@@ -126,18 +120,15 @@ function GeminiApiKeyModalContent({
                   onClick={() => setIsKeyVisible((visible) => !visible)}
                   className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container-low"
                 >
-                  <span aria-hidden="true" className="material-symbols-outlined text-xl!">
-                    {isKeyVisible ? 'visibility_off' : 'visibility'}
-                  </span>
+                  <Icon
+                    name={isKeyVisible ? 'visibility_off' : 'visibility'}
+                    aria-hidden
+                    className="text-xl!"
+                  />
                 </button>
               </div>
               <p className="flex items-start gap-1 font-body text-xs text-pretty text-on-surface-variant">
-                <span
-                  aria-hidden="true"
-                  className="material-symbols-outlined mt-px -ml-px text-sm! leading-none!"
-                >
-                  lock
-                </span>
+                <Icon name="lock" aria-hidden className="mt-px -ml-px text-sm! leading-none!" />
                 Your key stays in this tab and goes only to Google.
               </p>
             </div>
@@ -146,12 +137,11 @@ function GeminiApiKeyModalContent({
               <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-md text-sm text-on-surface-variant [&::-webkit-details-marker]:hidden">
                 <span className="font-semibold">Model</span>
                 <span className="min-w-0 truncate">{localModel}</span>
-                <span
-                  aria-hidden="true"
-                  className="material-symbols-outlined text-lg! transition-transform group-open:rotate-180"
-                >
-                  expand_more
-                </span>
+                <Icon
+                  name="expand_more"
+                  aria-hidden
+                  className="text-lg! transition-transform group-open:rotate-180"
+                />
               </summary>
               <div className="relative mt-2 flex items-center field">
                 <select
@@ -166,12 +156,11 @@ function GeminiApiKeyModalContent({
                     </option>
                   ))}
                 </select>
-                <span
-                  aria-hidden="true"
-                  className="material-symbols-outlined pointer-events-none absolute right-3 text-xl text-on-surface-variant"
-                >
-                  expand_more
-                </span>
+                <Icon
+                  name="expand_more"
+                  aria-hidden
+                  className="pointer-events-none absolute right-3 text-xl text-on-surface-variant"
+                />
               </div>
             </details>
 

@@ -21,9 +21,15 @@ Every feature and bug fix ships with tests.
 
 A `.test.ts` file in a `logic/` folder runs in plain Node, which starts faster; every other test runs in jsdom. A `logic/` test that needs the browser, such as one that reads `localStorage`, starts with `// @vitest-environment jsdom`. Without that line it fails with `window is not defined`.
 
+Outside `logic/`, a `.test.ts` file that never touches the page starts with `// @vitest-environment node`, so it skips loading a browser it does not use.
+
+DOM matchers such as `toBeInTheDocument` load only for `.test.tsx` files. A `.test.ts` that needs one imports `@testing-library/jest-dom/vitest` itself.
+
 `pnpm check` runs only the tests that import something your branch changed. `pnpm check --all` runs every test, as the pre-push hook and CI do. Lint and format work the same way: without `--all`, they check only the files your branch changed.
 
 Outside CI, a run uses two workers, because several checkouts often share one machine. Pass `--maxWorkers=<n>` or set `VITEST_MAX_WORKERS` to change that for one run.
+
+CI keeps Vitest's compiled files between runs, so a pull request compiles only what it changed. A pull request that adds, renames or removes a file in `src/` or `scripts/` starts from nothing, because a compiled file remembers where its imports were.
 
 ## What to test
 
@@ -42,6 +48,8 @@ Outside CI, a run uses two workers, because several checkouts often share one ma
 
 **Don't default to testing:**
 
+- What the types already prove, or what React, Radix or the browser does by itself
+- That something removed is still gone
 - Pure rendering with no meaningful behaviour — test the logic underneath instead
 - Implementation details — assert on outputs and observable state only
 - The real model API — mock it at the module boundary

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ResetSplitDialog } from '@features/split-workspace/components/ResetSplitDialog';
 import { cn } from '@shared/utils/cn';
+import { Icon } from './shared/Icon';
 
 interface ResetSplitActionProps {
   onConfirm: () => void;
@@ -20,9 +21,7 @@ export function ResetSplitAction({ onConfirm, className }: ResetSplitActionProps
           className,
         )}
       >
-        <span aria-hidden="true" className="material-symbols-outlined text-base">
-          restart_alt
-        </span>
+        <Icon name="restart_alt" aria-hidden className="text-base" />
         Reset split
       </button>
       {showConfirmation && (

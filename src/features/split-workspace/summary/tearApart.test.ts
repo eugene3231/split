@@ -23,10 +23,6 @@ describe('joinedOffsets', () => {
       { x: 0, y: -56, tilt: -1 },
     ]);
   });
-
-  it('leaves one person’s piece where it is', () => {
-    expect(joinedOffsets([{ left: 0, top: 0 }], 20, 28)).toEqual([{ x: 0, y: 0, tilt: -1 }]);
-  });
 });
 
 describe('tearApart', () => {

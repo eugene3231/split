@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react';
 import { cn } from '@shared/utils/cn';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 import type { SummaryExportState } from './useSummaryExport';
 
 interface SaveImageButtonProps {
@@ -18,9 +19,7 @@ export function SaveImageButton({ exportState, onDownload }: SaveImageButtonProp
       disabled={busy !== null}
       className="flex shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-white px-5 py-3 text-sm font-semibold text-primary transition-all active:scale-95 disabled:opacity-60"
     >
-      <span aria-hidden="true" className="material-symbols-outlined text-lg">
-        image
-      </span>
+      <Icon name="image" aria-hidden className="text-lg" />
       {busy === 'download' ? 'Generating…' : 'Save image'}
     </button>
   );
@@ -75,9 +74,11 @@ export function ExportActions({
           aria-live="polite"
           className={secondaryClass}
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-lg">
-            {textSuccess ? 'check' : nativeShareSupported ? 'share' : 'content_copy'}
-          </span>
+          <Icon
+            name={textSuccess ? 'check' : nativeShareSupported ? 'share' : 'content_copy'}
+            aria-hidden
+            className="text-lg"
+          />
           {shareLabel}
         </button>
         {import.meta.env.DEV && onPreview && (
@@ -87,9 +88,7 @@ export function ExportActions({
             disabled={busy !== null}
             className={secondaryClass}
           >
-            <span aria-hidden="true" className="material-symbols-outlined text-lg">
-              preview
-            </span>
+            <Icon name="preview" aria-hidden className="text-lg" />
             {busy === 'preview' ? 'Generating…' : 'Preview'}
           </button>
         )}

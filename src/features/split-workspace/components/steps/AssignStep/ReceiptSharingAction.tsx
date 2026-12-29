@@ -7,6 +7,7 @@ import {
   hasReceiptSelections,
 } from '@features/split-workspace/logic/evenSplit';
 import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 
 interface Props {
   receiptId: string;
@@ -36,9 +37,7 @@ export function ReceiptSharingAction({ receiptId }: Props) {
         onClick={() => setConfirming(true)}
         className="flex min-h-9 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
       >
-        <span aria-hidden="true" className="material-symbols-outlined text-base">
-          groups
-        </span>
+        <Icon name="groups" aria-hidden className="text-base" />
         <span className="max-[359px]:sr-only">Split all evenly</span>
       </button>
       {confirming && (

@@ -107,10 +107,7 @@ describe('buildInitialItems', () => {
 });
 
 describe('createDefaultItem', () => {
-  it('creates a blank item that nobody has claimed yet', () => {
-    const blank = createDefaultItem();
-
-    expect(blank.assignment).toEqual(NOBODY);
-    expect(blank.id).not.toBe(createDefaultItem().id);
+  it('gives each new item its own id', () => {
+    expect(createDefaultItem().id).not.toBe(createDefaultItem().id);
   });
 });

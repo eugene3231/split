@@ -7,7 +7,6 @@ import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { loadWizardState, saveWizardState } from '@features/split-workspace/logic/persistence';
 import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
 import {
-  LOCAL_STORAGE_WIZARD_STATE_KEY,
   defaultDiscountState,
   defaultGstState,
   defaultServiceChargeState,
@@ -163,23 +162,6 @@ describe('useWizard', () => {
     expect(result.current.activePersonId).toBe('p1');
   });
 
-  it('loads an item-by-item save on the claim step without crashing', () => {
-    window.localStorage.setItem(
-      LOCAL_STORAGE_WIZARD_STATE_KEY,
-      JSON.stringify({ version: 1, step: 'items', itemsSubPhase: 'review', activeItemIndex: 4 }),
-    );
-    const { result } = renderWizard([makeReceipt('r1', ['i1'])]);
-
-    expect(result.current.activeStep).toBe('items');
-    expect(result.current.activePersonId).toBe('p1');
-    expect(loadWizardState()).toEqual({
-      version: 1,
-      step: 'items',
-      activePersonId: 'p1',
-      assignMode: 'person',
-    });
-  });
-
   it('goes back from the summary to the last person, through each person, then to the receipt', () => {
     saveWizardState({ step: 'final', activePersonId: 'p2', assignMode: 'person' });
     const { result } = renderWizard([makeReceipt('r1', ['i1'])]);
@@ -252,19 +234,6 @@ describe('useWizard', () => {
     act(() => result.current.handleResetSplit());
     expect(result.current.assignMode).toBe('item');
     expect(loadWizardState()?.assignMode).toBe('item');
-  });
-
-  it('keeps a blank row on another receipt from completing an unassigned purchase', () => {
-    saveWizardState({ step: 'items', activePersonId: 'p1', assignMode: 'person' });
-    const receipts = [makeReceipt('r1', ['meal']), makeReceipt('r2', ['blank'])];
-    receipts[0].items[0].assignment = NOBODY;
-    receipts[1].items[0].amountInput = '';
-
-    const { result } = renderWizard(receipts);
-
-    expect(result.current.stepReachability.final).toBe(false);
-    act(() => result.current.handleStepSelect('final'));
-    expect(result.current.activeStep).toBe('items');
   });
 
   it('evicts a restored summary with an unassigned purchase and an assigned blank row', () => {

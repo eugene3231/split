@@ -26,10 +26,21 @@ export default defineConfig({
       '@pages': path.resolve(import.meta.dirname, 'src/pages'),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // A deploy that only changes app code leaves this file in the browser cache.
+        codeSplitting: { groups: [{ name: 'vendor', test: /node_modules/ }] },
+      },
+    },
+  },
   test: {
     // Only to catch a hang. The default 5s fails good tests while other checkouts use the CPU.
     testTimeout: 30_000,
     setupFiles: ['./src/tests/setup.ts'],
+    // The CI workflow keeps the compiled files between runs. Not used locally, where a renamed file
+    // would leave its importers pointing at the old path.
+    experimental: { fsModuleCache: Boolean(process.env.CI) },
     // No test imports the setup files, so `--changed` would not see an edit to them.
     forceRerunTriggers: [...configDefaults.forceRerunTriggers, '**/src/tests/setup*.ts'],
     projects: [
@@ -43,7 +54,7 @@ export default defineConfig({
           environment: 'node',
           // Each file still gets its own globals and modules, without booting a process for them.
           pool: 'vmThreads',
-          include: ['src/**/logic/**/*.test.ts', 'scripts/**/*.test.mjs'],
+          include: ['src/**/logic/**/*.test.ts', '{scripts,evals}/**/*.test.mjs'],
           exclude: ['src/tests/integration/**'],
         },
       },

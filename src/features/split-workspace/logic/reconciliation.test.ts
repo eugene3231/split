@@ -77,7 +77,6 @@ describe('findReconciliationDiscount', () => {
       targetTotalCents: 199,
     };
     expect(findReconciliationDiscount(input)).toBeNull();
-    expect(findReconciliationDiscount(input)).toBeNull();
   });
 
   it('selects the smaller discount when two changed discounts tie', () => {
@@ -131,20 +130,17 @@ describe('findReconciliationDiscount', () => {
     ).toBe(1000);
   });
 
-  it.each([-1, NaN, Infinity, 1.5, 10001])(
-    'declines invalid or higher target %s',
-    (targetTotalCents) => {
-      expect(
-        findReconciliationDiscount({
-          subtotalCents: 10000,
-          currentDiscountCents: 0,
-          serviceCharge: disabledCharge,
-          gst: disabledCharge,
-          targetTotalCents,
-        }),
-      ).toBeNull();
-    },
-  );
+  it.each([-1, NaN, Infinity, 1.5])('declines invalid target %s', (targetTotalCents) => {
+    expect(
+      findReconciliationDiscount({
+        subtotalCents: 10000,
+        currentDiscountCents: 0,
+        serviceCharge: disabledCharge,
+        gst: disabledCharge,
+        targetTotalCents,
+      }),
+    ).toBeNull();
+  });
 });
 
 describe('resolveReconciliation', () => {

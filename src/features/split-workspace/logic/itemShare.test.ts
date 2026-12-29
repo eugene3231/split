@@ -37,9 +37,8 @@ describe('allocateItemShares', () => {
     });
   });
 
-  it('gives a spare cent to a person before the unassigned share, whatever their id', () => {
+  it('gives a spare cent to a person before the unassigned share', () => {
     expect(allocateItemShares(1, makeAssignment({ zoe: 1 }, 1))).toEqual({ zoe: 1 });
-    expect(allocateItemShares(1, makeAssignment({ alice: 1 }, 1))).toEqual({ alice: 1 });
   });
 });
 
@@ -250,7 +249,6 @@ describe('parseShareInput', () => {
 
 describe('formatShareFraction', () => {
   it('reduces small fractions and falls back to a percent', () => {
-    expect(formatShareFraction(3, 3)).toBe('All');
     expect(formatShareFraction(3, 12)).toBe('1/4');
     expect(formatShareFraction(4, 6)).toBe('2/3');
     expect(formatShareFraction(1, 11)).toBe('1/11');

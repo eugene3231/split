@@ -9,6 +9,7 @@ import {
 } from '@shared/logic/core/money';
 import { cn } from '@shared/utils/cn';
 import { FormattedNumberInput } from '@features/split-workspace/components/shared/FormattedNumberInput';
+import { Icon } from './Icon';
 
 interface Props {
   item: EditableItem;
@@ -71,9 +72,7 @@ export function LineItemCard({ item, discount, currency, onUpdate, onRemove }: P
       {discountVisible ? (
         <div className="col-span-full row-start-2 mt-2 flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-sm font-medium text-secondary">
-            <span aria-hidden="true" className="material-symbols-outlined text-base">
-              sell
-            </span>
+            <Icon name="sell" aria-hidden className="text-base" />
             Discount
           </span>
           <div className="flex items-center gap-1">
@@ -103,9 +102,7 @@ export function LineItemCard({ item, discount, currency, onUpdate, onRemove }: P
             wasUsed ? 'flex' : 'hidden',
           )}
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-sm!">
-            add
-          </span>
+          <Icon name="add" aria-hidden className="text-sm!" />
           Discount
         </button>
       )}
@@ -135,9 +132,7 @@ function RemoveButton({ label, onClick }: RemoveButtonProps) {
       aria-label={label}
       className="flex size-9 items-center justify-center rounded-lg text-outline transition-colors hover:bg-error-container/50 hover:text-error focus-visible:text-error focus-visible:ring-2 focus-visible:ring-error/30 focus-visible:outline-none"
     >
-      <span aria-hidden="true" className="material-symbols-outlined text-lg!">
-        close
-      </span>
+      <Icon name="close" aria-hidden className="text-lg!" />
     </button>
   );
 }

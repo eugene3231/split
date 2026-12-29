@@ -38,6 +38,7 @@ Preconditions:
 - `person-total-<id>` exists only at 1024px and wider, with 5 or more people. On `phone`, read totals from the cards.
 - Screen and PNG are drawn by separate renderers. A matching screen does not prove the PNG. Read the image. Intended differences are listed in `docs/EXPORT-PARITY.md`.
 - The text summary formats a total as `Name: $22.78`, one line per person, after the receipt total.
+- To read a PayNow code, decode the `src` of `getByAltText('PayNow QR for <name>')`, which is a PNG of that code alone. A QR reader such as jsQR expects one code in a picture and finds none in the saved image, which has one per person. Crop that to each card first.
 - The exported file name carries the date (`split-lunch-08-11-2026.png`), so do not hardcode it.
 - A receipt with no priced item, charge or printed total has no say in the currency of the combined total. Its tab stays.
 - The grand total card splits the symbol from the amount (`RM\n19.18` in `innerText`). Match on `textContent()`.
