@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyzeReceiptWithGemini } from '@features/receipt-scanner/api/geminiApi';
+import { preconnectToGemini } from '@features/receipt-scanner/api/preconnectToGemini';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
 import type { OcrResponse, Receipt } from '@shared/types';
@@ -20,6 +21,10 @@ vi.mock('@features/receipt-scanner/api/geminiApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@features/receipt-scanner/api/geminiApi')>();
   return { ...actual, analyzeReceiptWithGemini: vi.fn() };
 });
+
+vi.mock('@features/receipt-scanner/api/preconnectToGemini', () => ({
+  preconnectToGemini: vi.fn(),
+}));
 
 const scanReceiptMock = vi.mocked(analyzeReceiptWithGemini);
 
@@ -63,7 +68,30 @@ describe('useReceiptImport', () => {
   beforeEach(() => {
     resetAllStores();
     scanReceiptMock.mockReset();
+    vi.mocked(preconnectToGemini).mockClear();
     useGeminiStore.setState({ geminiApiKeyInput: 'test-key' });
+  });
+
+  it('connects to Gemini each time a photo is picked, not when it is removed', () => {
+    seedStore([], [makeReceipt({ id: 'r1' })], { activeReceiptId: 'r1' });
+    const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
+
+    act(() => result.current.handleReceiptFileChange(new File(['a'], 'a.jpg')));
+    expect(preconnectToGemini).toHaveBeenCalledTimes(1);
+    act(() => result.current.handleReceiptFileChange(null));
+    expect(preconnectToGemini).toHaveBeenCalledTimes(1);
+    act(() => result.current.handleReceiptFileChange(new File(['b'], 'b.jpg')));
+    expect(preconnectToGemini).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not connect to Gemini without a key', () => {
+    useGeminiStore.setState({ geminiApiKeyInput: ' ' });
+    seedStore([], [makeReceipt({ id: 'r1' })], { activeReceiptId: 'r1' });
+    const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
+
+    act(() => result.current.handleReceiptFileChange(new File(['a'], 'a.jpg')));
+
+    expect(preconnectToGemini).not.toHaveBeenCalled();
   });
 
   it('applies scan results when the receipt file is unchanged', async () => {

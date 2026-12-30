@@ -2,6 +2,7 @@ import { useShallow } from 'zustand/shallow';
 import { scanReceipt, shrinkPhoto, useScanStore } from '@features/receipt-scanner';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
+import { preconnectToGemini } from '@features/receipt-scanner/api/preconnectToGemini';
 
 interface UseReceiptImportArgs {
   activeReceiptId: string;
@@ -22,6 +23,7 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
     if (file) void shrinkPhoto(file);
     useScanStore.getState().clearScanFeedback(activeReceiptId);
     useScanStore.getState().setPhotoState(activeReceiptId, undefined);
+    if (file && geminiApiKeyInput.trim()) preconnectToGemini();
   };
 
   /** Resolves to whether the scan filled in the receipt. */
