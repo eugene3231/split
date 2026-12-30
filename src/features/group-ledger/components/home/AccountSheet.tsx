@@ -4,7 +4,7 @@ import { supabaseConfig } from '@features/group-ledger/config';
 import type { BackendFailure } from '@features/group-ledger/backend/port';
 import { useAccount } from '@features/group-ledger/hooks/useAccount';
 import { Button } from '@features/group-ledger/components/ui/Button';
-import { Icon } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { Sheet } from '@features/group-ledger/components/ui/Sheet';
 import { TextField } from '@features/group-ledger/components/ui/TextField';
 import { useHoldAppUpdate } from '@shared/hooks/useHoldAppUpdate';
@@ -41,7 +41,7 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
       {linkedEmail ? (
         <div className="space-y-4">
           <div className="flex items-center gap-3 rounded-2xl bg-surface-container p-4">
-            <Icon name="verified_user" className="text-secondary" />
+            <Icon name="verified_user" className="text-[1.375rem]! text-secondary" />
             <div className="min-w-0">
               <p className="text-xs text-on-surface-variant">Signed in as</p>
               <p className="truncate font-semibold">{linkedEmail}</p>

@@ -16,7 +16,8 @@ import { keepAsWritten, sameEntry, totalCents } from '@features/group-ledger/log
 import { showToast } from '@features/group-ledger/stores/toastStore';
 import { ActionBar } from '@features/group-ledger/components/ui/ActionBar';
 import { actionBarButtonClass } from '@features/group-ledger/components/ui/classes';
-import { Icon, IconButton } from '@features/group-ledger/components/ui/IconButton';
+import { IconButton } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { ScreenHeader, ScreenTitle } from '@features/group-ledger/components/ui/ScreenHeader';
 import { TextField } from '@features/group-ledger/components/ui/TextField';
 import { useCurrencyStore } from '@features/split-workspace';

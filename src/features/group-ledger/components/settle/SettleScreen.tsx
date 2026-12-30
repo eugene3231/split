@@ -9,7 +9,7 @@ import {
 } from '@features/group-ledger/logic/describe';
 import { showToast } from '@features/group-ledger/stores/toastStore';
 import { Button } from '@features/group-ledger/components/ui/Button';
-import { Icon } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { MemberAvatar } from '@features/group-ledger/components/ui/MemberAvatar';
 import { ScreenHeader, ScreenTitle } from '@features/group-ledger/components/ui/ScreenHeader';
 import { buttonClass } from '@features/group-ledger/components/ui/classes';
@@ -156,7 +156,10 @@ function PaynowQr({ mobile, cents, alt }: { mobile: string; cents: Cents; alt: s
     <div className="mt-3 flex min-h-[180px] items-center justify-center rounded-xl bg-white p-2 text-center motion-safe:animate-rise-in">
       {qr.status === 'ready' && <img src={qr.url} alt={alt} className="max-h-[180px] max-w-full" />}
       {qr.status === 'loading' && (
-        <Icon name="progress_activity" className="text-outline motion-safe:animate-spin" />
+        <Icon
+          name="progress_activity"
+          className="text-[1.375rem]! text-outline motion-safe:animate-spin"
+        />
       )}
       {qr.status === 'failed' && (
         <p className="text-sm text-on-surface-variant">

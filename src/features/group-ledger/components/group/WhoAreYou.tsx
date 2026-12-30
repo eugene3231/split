@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReadyGroup } from '@features/group-ledger/hooks/useGroup';
 import { Button } from '@features/group-ledger/components/ui/Button';
-import { Icon } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { MemberAvatar } from '@features/group-ledger/components/ui/MemberAvatar';
 import { ScreenHeader } from '@features/group-ledger/components/ui/ScreenHeader';
 import { TextField } from '@features/group-ledger/components/ui/TextField';
@@ -58,7 +58,7 @@ export function WhoAreYou({ group }: { group: ReadyGroup }) {
                   {taken ? (
                     <span className="text-sm">Taken</span>
                   ) : (
-                    <Icon name="chevron_right" className="text-outline" />
+                    <Icon name="chevron_right" className="text-[1.375rem]! text-outline" />
                   )}
                 </button>
               </li>

@@ -4,7 +4,7 @@ import { dateLabel } from '@features/group-ledger/logic/dates';
 import { describeEntryRow, describeMyShare } from '@features/group-ledger/logic/describe';
 import { DIRECTION_TEXT } from '@features/group-ledger/components/ui/classes';
 import { todayLocalDate } from '@features/group-ledger/logic/ids';
-import { Icon } from '@features/group-ledger/components/ui/IconButton';
+import { Icon } from '@features/split-workspace';
 import { MemberAvatar } from '@features/group-ledger/components/ui/MemberAvatar';
 import { Link } from '@shared/routing';
 import { cn } from '@shared/utils/cn';

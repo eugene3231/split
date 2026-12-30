@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'node:path';
+import { iconFont } from './scripts/iconFont.ts';
+import { ICON_NAMES } from './src/features/split-workspace/components/shared/iconNames.ts';
 
 const surfaceColor = '#f4f5f7';
 
@@ -12,6 +14,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    iconFont(ICON_NAMES),
     VitePWA({
       registerType: 'prompt',
       includeManifestIcons: false,
@@ -92,7 +95,7 @@ export default defineConfig({
             color: 'magenta',
           },
           environment: 'node',
-          include: ['server/**/*.test.ts'],
+          include: ['server/**/*.test.ts', 'scripts/**/*.test.mjs'],
           exclude: ['**/node_modules/**', '.claude/**', '.worktrees/**'],
         },
       },

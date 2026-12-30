@@ -210,10 +210,7 @@ describe('ReceiptImportActions – Image thumbnail (F001)', () => {
 
     render(<ReceiptImportActions {...makeProps()} />);
 
-    const descIcons = screen
-      .queryAllByText('description')
-      .filter((el) => el.classList.contains('material-symbols-outlined'));
-    expect(descIcons).toHaveLength(0);
+    expect(screen.queryByText('description')).not.toBeInTheDocument();
   });
 
   it('shows the description icon when the file row is visible and no thumbnail', () => {

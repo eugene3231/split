@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { cn } from '@shared/utils/cn';
+import { Icon } from './Icon';
 
 interface Props {
   name: string;
@@ -41,14 +42,13 @@ export function ReceiptNameField({ name, onRename, className, iconClassName }: P
       >
         {name}
       </span>
-      <span
+      <Icon
+        name="edit"
         className={cn(
-          'material-symbols-outlined flex-shrink-0 !text-xs opacity-60',
+          'flex-shrink-0 !text-xs opacity-60',
           iconClassName ?? 'text-on-surface-variant',
         )}
-      >
-        edit
-      </span>
+      />
     </span>
   );
 }

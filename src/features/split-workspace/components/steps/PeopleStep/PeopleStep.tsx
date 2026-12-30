@@ -4,6 +4,7 @@ import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { StepHeader } from '@features/split-workspace/components/shared/StepHeader';
 import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
 import { usePersonRemoval } from '@features/split-workspace/hooks/usePersonRemoval';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 import { PersonRow } from './PersonRow';
 import { SavedGroups } from './SavedGroups';
 import { SaveGroupForm } from './SaveGroupForm';
@@ -58,12 +59,7 @@ export function PeopleStep() {
             data-testid="people-add-btn"
             className="flex h-11 items-center gap-1 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary transition-transform active:scale-95"
           >
-            <span
-              aria-hidden="true"
-              className="material-symbols-outlined text-xl max-[359px]:hidden!"
-            >
-              add
-            </span>
+            <Icon name="add" aria-hidden className="text-xl max-[359px]:hidden!" />
             Add
           </button>
         </form>

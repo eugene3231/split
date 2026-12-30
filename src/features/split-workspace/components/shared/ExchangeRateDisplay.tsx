@@ -11,6 +11,7 @@ import {
   resolveReadableRateDirection,
   type RateDirection,
 } from '@features/split-workspace/logic/exchangeRateDisplay';
+import { Icon } from './Icon';
 
 interface Props {
   receiptId: string;
@@ -65,7 +66,7 @@ export function ExchangeRateDisplay({ receiptId, currency, exchangeRateOverride 
 
   return (
     <div className="flex items-center gap-2 text-xs text-on-surface-variant">
-      <span className="material-symbols-outlined text-sm">currency_exchange</span>
+      <Icon name="currency_exchange" className="text-sm" />
       <span className="flex items-center gap-1">
         <button
           type="button"
@@ -107,7 +108,7 @@ export function ExchangeRateDisplay({ receiptId, currency, exchangeRateOverride 
             className="text-xs text-on-surface-variant transition-colors hover:text-primary"
             title="Reset to auto rate"
           >
-            <span className="material-symbols-outlined text-sm">refresh</span>
+            <Icon name="refresh" className="text-sm" />
           </button>
         </>
       ) : (

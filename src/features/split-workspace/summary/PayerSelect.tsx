@@ -1,3 +1,4 @@
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 
 /** Says who paid the bill, so everyone else's card can say who to pay. */
@@ -22,12 +23,11 @@ export function PayerSelect() {
             </option>
           ))}
         </select>
-        <span
-          aria-hidden="true"
-          className="material-symbols-outlined pointer-events-none absolute inset-y-0 right-1.5 flex items-center !text-base text-white/70"
-        >
-          expand_more
-        </span>
+        <Icon
+          name="expand_more"
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center !text-base text-white/70"
+        />
       </span>
     </label>
   );

@@ -4,6 +4,7 @@ import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { useSavedGroupsStore } from '@features/split-workspace/stores/savedGroupsStore';
 import { namesMissingFromSplit } from '@features/split-workspace/logic/savedGroups';
 import type { SavedGroup } from '@features/split-workspace/logic/savedGroups';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 
 export function SavedGroups() {
   const groups = useSavedGroupsStore((state) => state.groups);
@@ -49,9 +50,7 @@ export function SavedGroups() {
                     onClick={() => removeGroup(group.id)}
                     className="flex size-11 shrink-0 items-center justify-center rounded-xl text-error transition-colors hover:bg-error/10"
                   >
-                    <span aria-hidden="true" className="material-symbols-outlined !text-xl">
-                      delete
-                    </span>
+                    <Icon name="delete" aria-hidden className="!text-xl" />
                   </button>
                 </div>
               );
@@ -66,12 +65,11 @@ export function SavedGroups() {
                 className="flex items-center gap-3 rounded-xl border border-surface-container-highest bg-surface-container-lowest p-4 text-left transition-colors hover:border-outline-variant disabled:hover:border-surface-container-highest"
               >
                 <GroupDetails group={group} />
-                <span
-                  aria-hidden="true"
-                  className="material-symbols-outlined shrink-0 !text-xl text-on-surface-variant"
-                >
-                  {missing.length === 0 ? 'check' : 'group_add'}
-                </span>
+                <Icon
+                  name={missing.length === 0 ? 'check' : 'group_add'}
+                  aria-hidden
+                  className="shrink-0 !text-xl text-on-surface-variant"
+                />
               </button>
             );
           })}

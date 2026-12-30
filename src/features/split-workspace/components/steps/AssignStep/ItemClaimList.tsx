@@ -4,6 +4,7 @@ import {
   resolveNextOpenItemId,
   type ItemClaimSection,
 } from '@features/split-workspace/logic/claim';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 import { ItemClaimRow } from './ItemClaimRow';
 import { ReceiptClaimSection } from './ReceiptClaimSection';
 import { ReceiptLeftPill } from './ReceiptLeftPill';
@@ -31,11 +32,7 @@ export function ItemClaimList({ sections, onCommand }: Props) {
       key={section.receiptId}
       receiptId={section.receiptId}
       name={section.name}
-      leading={
-        <span aria-hidden className="material-symbols-outlined text-on-surface-variant">
-          receipt_long
-        </span>
-      }
+      leading={<Icon name="receipt_long" aria-hidden className="text-on-surface-variant" />}
       heading={
         <>
           <h2 className="min-w-0 flex-1 truncate font-headline text-lg font-bold">
