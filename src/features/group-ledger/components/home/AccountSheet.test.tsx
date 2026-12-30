@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LedgerBackend, Result } from '@features/group-ledger/backend/port';
+import type { LedgerBackend, Result, Session } from '@features/group-ledger/backend/port';
 import { asUserId } from '@features/group-ledger/logic/ids';
 import { useAccountStore } from '@features/group-ledger/sync/accountStore';
 import { ledgerBackend } from '@features/group-ledger/sync/groupSync';
@@ -124,6 +124,8 @@ describe('AccountSheet and a waiting app update', () => {
   });
 
   it('does not hold the update for a code that arrives after the sheet was closed', async () => {
+    const session: Session = { userId: asUserId('ana'), account: { kind: 'anonymous' } };
+    useAccountStore.setState({ session });
     render(<HomeScreen />);
     const answerSend = askForCode();
     click('Close');

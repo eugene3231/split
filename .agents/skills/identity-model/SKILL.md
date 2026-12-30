@@ -44,18 +44,19 @@ Assumptions and what is left out:
 
 - The backend is Supabase (`supabaseBackend.ts`): every tab of a phone shares one stored session, and row level security answers a pull by a non-member with no rows and no error. The fake backend makes its session in one synchronous step, so it can never show the two-tab races.
 - Within one tab, the continuation after an await runs as one step with the code up to the next await. A sync run reads the session and calls `onSession` -> `accountStore.adopt` in one step; `verifyEmailCode` stores the session and the store takes it in one step. A run's pull and the confirm that stores it are one step.
+- Home loads the session on mount only when a tab of the phone has saved one (`Remembered`), and saving always works. A tab that knows no session loads it before it asks for an email code, and asks for none when that fails, so `SendCode` needs `seen` set. No config can show the harm of leaving that out (a name another tab picked is not carried), because it takes two phones with two tabs each: `sync/accountStore.test.ts` checks it.
 - One group, so `carryNames` loops over one group. A run pushes its whole outbox in one batch. `syncNow` resolves when the tab's engine stops running, which the model reads as the engine back to `none`.
 - The invite code always opens the group (no rotation, no bad code: `useJoinGroup` bad-link handling is checked by `logic/joinState.test.ts`, not here). No signal is modelled only for joining. `myGroups` always answers. Pushes are never rejected. No member merges. Pull paging, realtime pokes, visibility and online events, other-tab-wrote, retry timers, cancel, reopening the account sheet and `forgetGroup` are left out.
 - One email (`ana@example.com`), one group made by Ben (user 0, who holds member "ben").
 
 ## Coverage, and when to rerun
 
-The model describes these, under `src/features/group-ledger/`, as of commit `6ff0a07` (last synced). When any of them changes after that commit, reread the matching action in `Identity.tla`, update it, and rerun. Move the commit forward only after you have confirmed the model describes the code at the new commit.
+The model describes these, under `src/features/group-ledger/`, as of commit `6ff0a07` (last synced). When any of them changes after that commit, reread the matching action in `Identity.tla`, update it, and rerun. The account store and `useAccount` rows also cover the later change that added `loadRemembered`. Move the commit forward only after you have confirmed the model describes the code at the new commit.
 
 | Code                                                                                                                                                               | Model                                                                                                            |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | `sync/accountMachine.ts` `accountStep`, `identityChange` (`session-seen`, `session-loaded`, `code-accepted`, `code-refused`)                                       | `Become`, `Adopt`                                                                                                |
-| `sync/accountStore.ts` `load`, `adopt`, `startEmailSignIn`, `signOut`, `adoptAccountGroups`                                                                        | `Load`, `RunRead` (adopt), `SendCode`, `SignOut`, `FindGroups`                                                   |
+| `sync/accountStore.ts` `load`, `loadRemembered`, `adopt`, `startEmailSignIn`, `signOut`, `adoptAccountGroups`                                                      | `SkipLoad`, `Load`, `RunRead` (adopt), `SendCode`, `SignOut`, `FindGroups`                                       |
 | `sync/accountStore.ts` `verifyEmailCode`: link; sign-in as release, check, then restore or reclaim                                                                 | `VerifyLink`; `ReleaseNames`, `ReleaseDone`, `WrongCode`, `VerifySignIn`, `FindGroups`, `Reclaim`                |
 | `sync/carryNames.ts` `release`, `restore`, `reclaim`, `claim`, `ledgerFor`                                                                                         | `ReleaseNames` + `ReleaseDone`, `WrongCode` + `ReleaseDone`, `Reclaim`, `SubmitClaim`, `Me`/`Taken`              |
 | `backend/supabaseBackend.ts` `session`, `loadSession`, `startEmailSignIn`, `verifyEmailCode`, `signOut`, `rpc`                                                     | `NeedSession`, `AnonSignedIn`, `SessionFound`, `HasSession`, `SendCode`, `VerifyLink`, `VerifySignIn`, `SignOut` |
@@ -64,7 +65,7 @@ The model describes these, under `src/features/group-ledger/`, as of commit `6ff
 | `logic/fold.ts` `foldLedger` (pending ops as `self`), `logic/claims.ts` `stepClaim`                                                                                | `FoldClaims`, `TabLog`, `Me`, `Taken`                                                                            |
 | `sync/syncMachine.ts` `stepSync` (`session-replied`, `entered`, `pushed` with one re-enter, `pulled`, `confirmed`, `settle`, `ask`); `sync/groupSync.ts` `syncNow` | `RunRead`, `RunEnter`, `RunPush`, `RunReenter`, `RunPull`, `SyncNowSet`                                          |
 | `sync/joinedGroupsStore.ts` `add`                                                                                                                                  | `held` in `Joined`, `FindGroups`                                                                                 |
-| `components/home/AccountSheet.tsx` (the one caller of `useAccount`, so the one tab that calls `load`)                                                              | `Home` tab                                                                                                       |
+| `components/home/AccountSheet.tsx` (the one caller of `useAccount`, so the one tab that calls `loadRemembered`)                                                    | `Home` tab                                                                                                       |
 
 ## A change touches covered code
 
@@ -84,7 +85,7 @@ To check that the model can still catch a break, run a broken variant. Each one 
 | `claim-steals`        | `stepClaim` drops the held-by-another check                                    | `OneHolderPerMember` (both)                   |
 | `no-reenter`          | the sync machine does not re-enter on `not-a-member`                           | `LinkKeepsWorking` (both)                     |
 | `no-session-lock`     | `loadSession` without the `split.session` Web Lock (the code before `60cbbe2`) | `OneAnonymousUserPerPhone` (TwoTabs)          |
-| `no-release`          | `carryNames.release` finds the name but does not give it up                    | `NoOrphanedMember` (TwoPhones, 24 steps)      |
+| `no-release`          | `carryNames.release` finds the name but does not give it up                    | `NoOrphanedMember` (TwoPhones, 25 steps)      |
 | `reclaim-early`       | `reclaim` runs before `findGroups` has synced the account's own names          | `CarryKeepsAccountName` (TwoPhones, 39 steps) |
 | `reclaim-ignores-own` | `reclaim` skips the "account holds no member yet" check                        | `CarryKeepsAccountName` (TwoPhones, 40 steps) |
 
