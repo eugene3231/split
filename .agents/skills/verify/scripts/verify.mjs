@@ -31,7 +31,6 @@ const BASE_WORKTREE = join(
   'base',
 );
 
-const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 // A wrong selector fails in 8s instead of Playwright's 30s.
 const ACTION_TIMEOUT_MS = 8_000;
 
@@ -367,8 +366,7 @@ async function drive(options, instance, browser, log = console.log) {
     context.setDefaultNavigationTimeout(30_000);
     if (options.offline)
       await context.route(
-        // Icons are a Google Fonts ligature font; without it they render as words.
-        (url) => ![appHost, ...FONT_HOSTS].includes(url.host),
+        (url) => url.host !== appHost,
         (route) => route.abort('internetdisconnected'),
       );
     const page = await context.newPage();

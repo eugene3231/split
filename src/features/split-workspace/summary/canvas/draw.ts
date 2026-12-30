@@ -200,9 +200,17 @@ function traceSlip(
   ctx.closePath();
 }
 
-/** A canvas draws with whatever is loaded, so the headline font has to be there first. */
+const FONT_WAIT_MS = 3000;
+
+/**
+ * A canvas draws with whatever is loaded, so the headline font has to be there first. A font that
+ * fails, or has not come after three seconds, leaves the image in the phone's own font.
+ */
 export async function loadHeadlineFont(): Promise<void> {
-  await document.fonts.load(`700 48px ${HEADLINE_FONT}`).catch(() => []);
+  await Promise.race([
+    document.fonts.load(`700 48px ${HEADLINE_FONT}`).catch(() => []),
+    new Promise((resolve) => setTimeout(resolve, FONT_WAIT_MS)),
+  ]);
 }
 
 interface PersonAvatarArgs {

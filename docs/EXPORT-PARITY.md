@@ -35,6 +35,7 @@ When you change how one renderer looks, open the other and make the matching cha
 | Overview wider than a phone         | "Swipe for all N" beside the table's heading                             | Not drawn                                                                  | The image shows every column at once                                |
 | Arrival                             | The cards tear apart, and cards settle on scroll                         | Drawn at rest                                                              | A PNG does not move                                                 |
 | Who owes what list                  | Beside the By person cards from 1024px wide, each name jumps to its card | Not drawn                                                                  | The image shows every card at once                                  |
+| A font that has not arrived         | Drawn in the phone's own font until it comes                             | Waits three seconds, then uses the phone's own font                        | A saved image cannot swap its font later                            |
 
 ## Overview columns
 

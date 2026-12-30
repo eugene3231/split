@@ -1,6 +1,6 @@
 /**
- * Every icon the app draws, in alphabetical order. The font in index.html holds these and no
- * others, so a name added here also goes in its `icon_names`.
+ * Every icon the app draws, in alphabetical order. `scripts/iconFont.ts` makes a font that holds
+ * these and no others, so adding a name here is all a new icon needs.
  */
 export const ICON_NAMES = [
   'add',

@@ -37,7 +37,7 @@ Read-only, and it needs nothing beyond Node, so it runs on macOS and Linux. For 
 
 - `<journey>` is a file name in `journeys/` (with or without `.mjs`) or a path to any `.mjs` file. Scratch journeys can live outside the repo.
 - `phone` (default) is 390x844 at 2x scale with touch, as on a phone, so screenshots are 780px wide. `desktop` is 1280x900 and `wide` is 1440x900. Any `<W>x<H>` works, such as `1024x768` for the `lg` breakpoint's edge.
-- `--offline` aborts every request that leaves the app except Google Fonts. Exchange rates then use the built-in fallback, so two runs see the same numbers. Use it for every screenshot comparison.
+- `--offline` aborts every request that leaves the app. Exchange rates then use the built-in fallback, so two runs see the same numbers. Use it for every screenshot comparison.
 - Actions time out after 8 seconds, not Playwright's 30. A timeout almost always means a wrong selector, not a slow app.
 - The process exits 0 only if the journey passed with no uncaught page errors.
 
@@ -127,7 +127,7 @@ Proof standards:
 - Look at the screenshots you cite. A run that passed can still show a broken layout.
 - Claim only what a file in the evidence folder shows. Name that folder in the report.
 - Never commit screenshots. If one belongs in a PR, give the user its path; they upload it by hand.
-- The only external calls are Google Fonts, `open.er-api.com` for exchange rates, and Gemini for scanning. Mock Gemini with `page.route('https://generativelanguage.googleapis.com/**', …)`, since it is a paid API behind one `fetch`. Never call the real one. Do not mock anything inside the app.
+- The only external calls are `open.er-api.com` for exchange rates and Gemini for scanning. Mock Gemini with `page.route('https://generativelanguage.googleapis.com/**', …)`, since it is a paid API behind one `fetch`. Never call the real one. Do not mock anything inside the app.
 
 ## When a run fails
 
