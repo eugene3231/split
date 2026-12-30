@@ -94,10 +94,8 @@ describe('useReceiptImport', () => {
   it('keeps a loaded preset workspace when an older scan finishes', async () => {
     seedReceiptWithFile(new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
 
-    let resolveScan!: (payload: OcrResponse) => void;
-    scanReceiptMock.mockImplementation(
-      () => new Promise<OcrResponse>((resolve) => (resolveScan = resolve)),
-    );
+    const deferred = Promise.withResolvers<OcrResponse>();
+    scanReceiptMock.mockReturnValue(deferred.promise);
 
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
     let scanPromise: Promise<unknown> = Promise.resolve();
@@ -107,7 +105,7 @@ describe('useReceiptImport', () => {
     });
 
     await act(async () => {
-      resolveScan(makeOcrPayload());
+      deferred.resolve(makeOcrPayload());
       await scanPromise;
     });
 
@@ -126,10 +124,8 @@ describe('useReceiptImport', () => {
     const fileA = new File(['a'], 'a.jpg', { type: 'image/jpeg' });
     seedReceiptWithFile(fileA);
 
-    let resolveScan!: (payload: OcrResponse) => void;
-    scanReceiptMock.mockImplementation(
-      () => new Promise<OcrResponse>((resolve) => (resolveScan = resolve)),
-    );
+    const deferred = Promise.withResolvers<OcrResponse>();
+    scanReceiptMock.mockReturnValue(deferred.promise);
 
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
 
@@ -144,7 +140,7 @@ describe('useReceiptImport', () => {
     });
 
     await act(async () => {
-      resolveScan(makeOcrPayload());
+      deferred.resolve(makeOcrPayload());
       await scanPromise;
     });
 
@@ -159,10 +155,8 @@ describe('useReceiptImport', () => {
     const file = new File(['a'], 'a.jpg', { type: 'image/jpeg' });
     seedReceiptWithFile(file);
 
-    let resolveScan!: (payload: OcrResponse) => void;
-    scanReceiptMock.mockImplementation(
-      () => new Promise<OcrResponse>((resolve) => (resolveScan = resolve)),
-    );
+    const deferred = Promise.withResolvers<OcrResponse>();
+    scanReceiptMock.mockReturnValue(deferred.promise);
 
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
 
@@ -176,7 +170,7 @@ describe('useReceiptImport', () => {
     });
 
     await act(async () => {
-      resolveScan(makeOcrPayload());
+      deferred.resolve(makeOcrPayload());
       await scanPromise;
     });
 

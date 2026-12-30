@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { assetCacheHeaders } from './scripts/assetCacheHeaders.ts';
+import { inlineWorkers } from './scripts/inlineWorkers.ts';
 
 // Several checkouts share one machine, and past two workers a run mostly gains memory and CPU use.
 // CI has its machine to itself, so it uses every core; Vitest's own default leaves one free.
@@ -18,7 +19,7 @@ const testWorkers: Plugin = {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), assetCacheHeaders, testWorkers],
+  plugins: [react(), tailwindcss(), assetCacheHeaders, inlineWorkers, testWorkers],
   resolve: {
     alias: {
       '@shared': path.resolve(import.meta.dirname, 'src/shared'),

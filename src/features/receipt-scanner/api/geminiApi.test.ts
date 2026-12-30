@@ -47,6 +47,16 @@ describe('analyzeReceiptWithGemini', () => {
     expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('secret-key');
   });
 
+  it('labels a HEIC photo that came with no type as HEIC, not JPEG', async () => {
+    stubFetch('');
+
+    await analyzeReceiptWithGemini(new File(['x'], 'IMG_0042.HEIC'), 'abc', 'm').catch(() => null);
+
+    const [, init] = vi.mocked(globalThis.fetch).mock.calls[0];
+    const { contents } = JSON.parse(init?.body as string);
+    expect(contents[0].parts[1].inlineData.mimeType).toBe('image/heic');
+  });
+
   it('throws when Gemini response is empty or not parseable', async () => {
     stubFetch('');
     await expect(analyzeReceiptWithGemini(createFile(), 'abc', 'gemini-2.5-flash')).rejects.toThrow(

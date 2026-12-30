@@ -1,5 +1,5 @@
 import { useShallow } from 'zustand/shallow';
-import { scanReceipt, useScanStore } from '@features/receipt-scanner';
+import { scanReceipt, shrinkPhoto, useScanStore } from '@features/receipt-scanner';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 
@@ -18,6 +18,8 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
 
   const handleReceiptFileChange = (file: File | null) => {
     patchReceipt(activeReceiptId, { receiptFile: file });
+    // Done while the user looks at the photo, so the scan does not wait for it.
+    if (file) void shrinkPhoto(file);
     useScanStore.getState().clearScanFeedback(activeReceiptId);
     useScanStore.getState().setPhotoState(activeReceiptId, undefined);
   };
