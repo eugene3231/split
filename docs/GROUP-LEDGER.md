@@ -122,7 +122,7 @@ The app is installable (manifest, icons, a service worker that precaches the she
 A new version of the app installs in the background (`src/serviceWorker.ts`) and takes over in one of two ways:
 
 - **At launch.** When a version was already waiting as the page loaded, the page switches to it at once.
-- **While open.** The page reloads the next time it is hidden, unless a screen holds unsaved work (`useHoldAppUpdate`): the expense and payment forms, a group receipt, and in the quick split the receipt step or a picked photo.
+- **While open.** The page reloads the next time it is hidden, unless a screen holds unsaved work (`useHoldAppUpdate`): the expense and payment forms, a group receipt, the account sheet from sending an email code until it is accepted, and in the quick split the receipt step or a picked photo.
 
 When one tab lets the update in, the others follow the second rule rather than reloading at once.
 
