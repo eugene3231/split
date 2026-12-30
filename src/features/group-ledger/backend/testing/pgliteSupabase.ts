@@ -8,6 +8,22 @@ const migrations = import.meta.glob<string>('/supabase/migrations/*.sql', {
   eager: true,
 });
 
+/** The parts of a query plan that say how many rows of a table were looked at. */
+interface PlanNode {
+  'Relation Name'?: string;
+  'Actual Rows': number;
+  'Actual Loops': number;
+  'Rows Removed by Filter'?: number;
+  Plans?: PlanNode[];
+}
+
+function rowsReadBy(node: PlanNode): number {
+  const here = node['Relation Name']
+    ? (node['Actual Rows'] + (node['Rows Removed by Filter'] ?? 0)) * node['Actual Loops']
+    : 0;
+  return (node.Plans ?? []).reduce((sum, child) => sum + rowsReadBy(child), here);
+}
+
 const SUPABASE_BASELINE = `
   create role anon nologin;
   create role authenticated nologin;
@@ -44,9 +60,12 @@ function literal(value: unknown): string {
 }
 
 export interface PgliteProject {
+  /** How many table rows the server looks at to answer a signed-in user, shown to them or not. */
+  rowsRead(userId: string, query: string): Promise<number>;
   client(): Promise<{ userId: string; client: SupabaseClient }>;
   sql(userId: string, role: Role, query: string): Promise<Reply>;
-  deleteUser(userId: string): Promise<void>;
+  /** Runs a statement as the project's owner. */
+  owner<T>(query: string): Promise<T[]>;
   close(): Promise<void>;
 }
 
@@ -84,6 +103,18 @@ export async function createPgliteProject(): Promise<PgliteProject> {
     return sql(userId, 'authenticated', query);
   }
 
+  async function rowsRead(userId: string, query: string): Promise<number> {
+    return db.transaction(async (tx) => {
+      await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [userId]);
+      // A table this small is quicker to read whole, so an index is used only if it must be.
+      await tx.exec('set local role authenticated; set local enable_seqscan = off');
+      const explained = await tx.query<{ 'QUERY PLAN': { Plan: PlanNode }[] }>(
+        `explain (analyze, format json) ${query}`,
+      );
+      return rowsReadBy(explained.rows[0]['QUERY PLAN'][0].Plan);
+    });
+  }
+
   function select(userId: string, table: string, columns: string) {
     const where: string[] = [];
     let tail = '';
@@ -117,6 +148,7 @@ export async function createPgliteProject(): Promise<PgliteProject> {
   }
 
   return {
+    rowsRead,
     async client() {
       const userId = newUuid();
       await db.query('insert into auth.users (id) values ($1)', [userId]);
@@ -131,8 +163,8 @@ export async function createPgliteProject(): Promise<PgliteProject> {
       return { userId, client: client as unknown as SupabaseClient };
     },
     sql,
-    async deleteUser(userId) {
-      await db.query('delete from auth.users where id = $1', [userId]);
+    async owner<T>(query: string) {
+      return (await db.query<T>(query)).rows;
     },
     close: () => db.close(),
   };

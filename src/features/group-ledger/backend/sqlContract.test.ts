@@ -10,14 +10,13 @@ import {
   createPgliteProject,
   type PgliteProject,
 } from '@features/group-ledger/backend/testing/pgliteSupabase';
-
 import { newUuid } from '@features/group-ledger/logic/ids';
 
 let project: PgliteProject;
 
 beforeAll(async () => {
   project = await createPgliteProject();
-});
+}, 60_000);
 
 afterAll(async () => {
   await project.close();
@@ -48,6 +47,66 @@ describe('what the migration lets a client do to the tables', () => {
 
     expect(asMember.data).toBe(1);
     expect(asOutsider.data).toBe(0);
+  });
+
+  it('shows each caller the groups they are in now, and no others', async () => {
+    const { ana, group } = await groupWithOneOp();
+    const second = newGroup();
+    await createSupabaseBackend(ana.client).publishGroup(second, createdOp());
+    const ben = await project.client();
+    await createSupabaseBackend(ben.client).joinGroup(group.inviteCode);
+    const formerMember = await project.client();
+    await createSupabaseBackend(formerMember.client).joinGroup(group.inviteCode);
+    await project.owner(`delete from public.memberships where user_id = '${formerMember.userId}'`);
+    const { ana: stranger, group: strangersGroup } = await groupWithOneOp();
+
+    const callers = {
+      memberOfTwo: ana.userId,
+      memberOfOne: ben.userId,
+      formerMember: formerMember.userId,
+      stranger: stranger.userId,
+      unknownUser: newUuid(),
+      noUserId: '',
+    };
+    const seen: Record<string, unknown> = {};
+    for (const [caller, userId] of Object.entries(callers)) {
+      const reply = await project.sql(
+        userId,
+        'authenticated',
+        `select jsonb_build_object(
+           'groups', (select coalesce(jsonb_agg(id order by id), '[]') from public.groups),
+           'ops', (select coalesce(jsonb_agg(group_id order by group_id), '[]') from public.ops),
+           'ids', (select coalesce(jsonb_agg(id order by id), '[]') from public.my_group_ids() id)
+         ) as data`,
+      );
+      seen[caller] = reply.error ?? reply.data;
+    }
+
+    const only = (...groups: { groupId: string }[]) => {
+      const ids = groups.map((each) => each.groupId).sort();
+      return { groups: ids, ops: ids, ids };
+    };
+    expect(seen).toEqual({
+      memberOfTwo: only(group, second),
+      memberOfOne: only(group),
+      formerMember: only(),
+      stranger: only(strangersGroup),
+      unknownUser: only(),
+      noUserId: only(),
+    });
+  });
+
+  it("looks at only the caller's own rows, even when asked for a whole table", async () => {
+    const { ana, group } = await groupWithOneOp();
+    await createSupabaseBackend(ana.client).push(group.groupId, [pendingOp(), pendingOp()]);
+    const outsider = await project.client();
+    const rowsRead = async (userId: string) => ({
+      ops: await project.rowsRead(userId, 'select id from public.ops'),
+      groups: await project.rowsRead(userId, 'select id from public.groups'),
+    });
+
+    expect(await rowsRead(ana.userId)).toEqual({ ops: 3, groups: 1 });
+    expect(await rowsRead(outsider.userId)).toEqual({ ops: 0, groups: 0 });
   });
 
   it('rejects a change that is not the text of a JSON object, without failing the ops around it', async () => {
@@ -149,7 +208,9 @@ describe('what the migration lets a client do to the tables', () => {
       'anon',
       `select public.append_ops('${group.groupId}', '[]') as data`,
     );
+    const listed = await project.sql(ana.userId, 'anon', 'select public.my_group_ids() as data');
 
+    expect(listed.error?.message).toMatch(/permission denied/);
     expect(read.error?.message).toMatch(/permission denied/);
     expect(joined.error?.message).toMatch(/permission denied/);
     expect(appended.error?.message).toMatch(/permission denied/);
@@ -160,7 +221,7 @@ describe('what the migration lets a client do to the tables', () => {
     const ben = await project.client();
     await createSupabaseBackend(ben.client).joinGroup(group.inviteCode);
 
-    await project.deleteUser(ana.userId);
+    await project.owner(`delete from auth.users where id = '${ana.userId}'`);
     const asBen = await project.sql(ben.userId, 'authenticated', countOps(group.groupId));
 
     expect(asBen.data).toBe(1);
