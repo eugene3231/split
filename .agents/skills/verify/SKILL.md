@@ -55,6 +55,7 @@ Shipped journeys, all proven:
 - `confirm-destructive` proves `Remove all`, `Split all evenly` and removing a receipt each ask first, that Cancel changes nothing, and that the saved draft changes only after the confirm.
 - `separate-profiles` opens a second browser profile beside the first and proves each keeps its own saved split. Copy it for any flow with two people on two devices.
 - `group-two-phones` makes a group on one tab, joins it on another, adds an expense from each (one with no signal), adds a receipt split item by item, settles up, and reopens the quick split left before. Run it at `phone` and `desktop`.
+- `group-long-list` adds 45 expenses to a group and checks that all of them are on the page, and that Back, a sheet, a friend's change and a turned phone keep the row being read. Run it at `phone` and `desktop`.
 - `scan-next-step` adds a photo with and without a key, checks that scanning is the card's one solid action and clear of the bottom bar at phone widths, and that the emphasis goes away after a successful scan.
 - `confirm-scan-replace` scans an untouched receipt, then checks that scanning over entered items asks first, sends nothing on cancel, and sends one request on confirm.
 - `try-sample` taps the Lunch for 3 link on a blank first screen and lands on Items, after checking the link goes while an item is typed, without the row moving.

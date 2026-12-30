@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { MyGroup } from '@features/group-ledger/hooks/useGroup';
+import { useFirstRowsFirst } from '@features/group-ledger/hooks/useFirstRowsFirst';
 import { useJoinedGroupsStore } from '@features/group-ledger/sync/joinedGroupsStore';
 import { describeBalance, describeMyBalance } from '@features/group-ledger/logic/describe';
 import { memberIdsOf } from '@features/group-ledger/logic/ids';
@@ -29,6 +30,7 @@ export function GroupScreen({ group }: { group: MyGroup }) {
     if (window.history.state === OPEN_INVITE_STATE) window.history.replaceState(null, '');
     setSheet(next);
   };
+  const listed = useFirstRowsFirst(group, 'entries');
   const me = ledger.me;
   useEffect(() => useJoinedGroupsStore.getState().markOpened(ledger.groupId), [ledger.groupId]);
   const mine = describeMyBalance(balances[me] ?? 0, ledger.currency);
@@ -144,7 +146,7 @@ export function GroupScreen({ group }: { group: MyGroup }) {
             )}
           </div>
         ) : (
-          <EntryList group={group} />
+          <EntryList group={listed} />
         )}
       </main>
 

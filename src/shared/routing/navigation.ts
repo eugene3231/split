@@ -7,14 +7,26 @@ function notify() {
   for (const listener of listeners) listener();
 }
 
+let restoresScroll = true;
+
+function onPopState() {
+  restoresScroll = true;
+  notify();
+}
+
+/** Whether Back, Forward or a page load opened this screen, so the browser may restore its scroll. */
+export function browserRestoresScroll(): boolean {
+  return restoresScroll;
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  window.addEventListener('popstate', notify);
+  window.addEventListener('popstate', onPopState);
   window.addEventListener('hashchange', notify);
   return () => {
     listeners.delete(listener);
     if (listeners.size > 0) return;
-    window.removeEventListener('popstate', notify);
+    window.removeEventListener('popstate', onPopState);
     window.removeEventListener('hashchange', notify);
   };
 }
@@ -40,6 +52,7 @@ export function navigate(
 ): void {
   if (replace) window.history.replaceState(state, '', href(route));
   else window.history.pushState(state, '', href(route));
+  restoresScroll = false;
   notify();
 }
 

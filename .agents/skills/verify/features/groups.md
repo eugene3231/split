@@ -5,6 +5,7 @@ A group is a running tab between friends. Each friend adds what they paid from t
 ## Sub-features
 
 - `group-create`, `group-join`, `group-expense`, `group-offline`, `group-receipt`, `group-settle`, `group-activity`. **Proven by `group-two-phones`.**
+- `group-long-list` keeps the place in a list longer than its first draw: on Back, when a friend's change arrives, when a sheet opens and when the phone turns. **Proven by `group-long-list`.**
 - `group-off` shows the wizard at every address in a production build without the env vars. **Not yet driven**, because the kit runs the dev server. `src/App.test.tsx` covers it.
 - `group-conflict` flags two offline edits of one expense in Activity and offers a restore. **Not yet driven.**
 - `group-paynow` shows a PayNow code beside a payment. **Not yet driven.**

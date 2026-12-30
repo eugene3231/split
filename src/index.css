@@ -376,6 +376,39 @@
   filter: drop-shadow(0 1px 1px rgb(27 33 48 / 0.06)) drop-shadow(0 8px 16px rgb(27 33 48 / 0.06));
 }
 
+/* A list row two lines of text tall, whose one child is left blank until it is near the screen.
+   Two empty lines give the row its height at any text size, and the child adds nothing to it, so
+   the row is as tall blank as drawn and Back lands on the row it left.
+   Safari 18 can't find text in a blank row. It has no `anchor-name`, and Safari 26 has both. */
+@utility two-line-row {
+  display: grid;
+  &::before,
+  &::after {
+    content: '';
+    box-sizing: content-box;
+    height: 1lh;
+  }
+  &::before {
+    grid-area: 1 / 1;
+    padding-top: 0.75rem;
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+  }
+  &::after {
+    grid-area: 2 / 1;
+    padding-bottom: 0.75rem;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+  & > * {
+    grid-area: 1 / 1 / 3 / 2;
+    contain: size;
+    @supports (anchor-name: --row) {
+      content-visibility: auto;
+    }
+  }
+}
+
 /* Shrinks a headline total that would run off its slip. Needs an `@container` around it,
    `--chars` for its length, `--fit-size` for the size it has otherwise and `--fit-inset` for the
    width it can't use. 0.54em is a hair over the average character. */

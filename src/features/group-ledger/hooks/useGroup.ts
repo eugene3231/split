@@ -55,7 +55,7 @@ const noSnapshot = () => null;
 
 export function useGroup(groupId: GroupId): GroupView {
   const held = useJoinedGroupsStore((state) =>
-    state.groups.find((group) => group.groupId === groupId),
+    state.groups.some((group) => group.groupId === groupId),
   );
   const self = useAccountStore((state) => state.session?.userId ?? null);
   const engine: GroupSync | null = held ? groupSyncFor(groupId) : null;

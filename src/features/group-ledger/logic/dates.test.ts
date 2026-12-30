@@ -1,15 +1,48 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dateLabel, timeAgo } from './dates';
 import { asLocalDate } from './ids';
 
 const today = asLocalDate('2026-11-19');
 
 describe('dateLabel', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it.each([
+    ['America/Los_Angeles', 'Asia/Singapore'],
+    ['Asia/Singapore', 'America/Los_Angeles'],
+    ['Pacific/Kiritimati', 'Pacific/Pago_Pago'],
+  ])('keeps the day when the phone lands in another time zone: %s to %s', async (from, to) => {
+    vi.stubEnv('TZ', from);
+    vi.resetModules();
+    const opened = await import('./dates');
+    opened.dateLabel(asLocalDate('2026-11-16'), today);
+
+    vi.stubEnv('TZ', to);
+
+    expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(to);
+    expect(opened.dateLabel(asLocalDate('2026-11-16'), today)).toBe('Mon 16 Nov');
+    expect(opened.dateLabel(asLocalDate('2025-12-31'), today)).toBe('Wed 31 Dec 2025');
+    expect(opened.dateLabel(asLocalDate('2026-11-18'), today)).toBe('Yesterday');
+  });
+
   it('names today and yesterday, and spells out other days', () => {
     expect(dateLabel(today, today)).toBe('Today');
     expect(dateLabel(asLocalDate('2026-11-18'), today)).toBe('Yesterday');
     expect(dateLabel(asLocalDate('2026-11-16'), today)).toBe('Mon 16 Nov');
     expect(dateLabel(asLocalDate('2025-12-31'), today)).toBe('Wed 31 Dec 2025');
+  });
+
+  it('reuses its date formats, which are slow to build', () => {
+    const build = vi.spyOn(Intl, 'DateTimeFormat');
+
+    dateLabel(asLocalDate('2026-11-16'), today);
+    dateLabel(asLocalDate('2025-12-31'), today);
+
+    expect(build).not.toHaveBeenCalled();
+    build.mockRestore();
   });
 
   it('knows yesterday across a month end', () => {

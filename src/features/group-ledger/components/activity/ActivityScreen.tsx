@@ -1,5 +1,7 @@
+import { memo } from 'react';
 import type { Activity } from '@features/group-ledger/domain/types';
 import type { MyGroup } from '@features/group-ledger/hooks/useGroup';
+import { useFirstRowsFirst } from '@features/group-ledger/hooks/useFirstRowsFirst';
 import { timeAgo } from '@features/group-ledger/logic/dates';
 import { describeActivity, describeEntry } from '@features/group-ledger/logic/describe';
 import { showToast } from '@features/group-ledger/stores/toastStore';
@@ -11,7 +13,7 @@ import { cn } from '@shared/utils/cn';
 
 export function ActivityScreen({ group }: { group: MyGroup }) {
   const { ledger } = group;
-  const now = new Date();
+  const listed = useFirstRowsFirst(group, 'activity');
   return (
     <div className="min-h-dvh bg-surface pb-10 font-body text-on-surface">
       <ScreenHeader
@@ -20,17 +22,24 @@ export function ActivityScreen({ group }: { group: MyGroup }) {
         title={<ScreenTitle>Activity</ScreenTitle>}
       />
       <main className="mx-auto max-w-xl px-4 pt-5 motion-safe:animate-slide-in-forward">
-        <ul className="divide-y divide-surface-container-high surface-card">
-          {ledger.activity.map((activity) => (
-            <li key={activity.opId}>
-              <ActivityRow group={group} activity={activity} now={now} />
-            </li>
-          ))}
-        </ul>
+        <ActivityList group={listed} />
       </main>
     </div>
   );
 }
+
+const ActivityList = memo(function ActivityList({ group }: { group: MyGroup }) {
+  const now = new Date();
+  return (
+    <ul className="divide-y divide-surface-container-high surface-card">
+      {group.ledger.activity.map((activity) => (
+        <li key={activity.opId}>
+          <ActivityRow group={group} activity={activity} now={now} />
+        </li>
+      ))}
+    </ul>
+  );
+});
 
 function ActivityRow({ group, activity, now }: { group: MyGroup; activity: Activity; now: Date }) {
   const { ledger, act } = group;

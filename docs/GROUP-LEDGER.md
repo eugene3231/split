@@ -88,7 +88,7 @@ src/features/group-ledger/
   logic/                       pure: ids, codec (zod), fold, post, balances, settleUp, duplicates
   backend/                     port.ts, fake (memory + localStorage servers), supabase adapter, createBackend
   sync/                        deviceLog, groupSync engine, joinedGroups store, account store
-  hooks/                       useGroup, useCreateGroup, useJoinGroup, useAccount
+  hooks/                       useGroup, useFirstRowsFirst, useCreateGroup, useJoinGroup, useAccount
   components/                  screens and sheets for the routes below
 src/features/split-workspace/  ReceiptEditor: the existing wizard with people fixed and a save slot
 src/pages/                     one shell per route
@@ -114,6 +114,15 @@ These exist only while groups are on (`groupsEnabled()` in `config.ts`). Otherwi
 | `/g/:groupId/activity`   | Who changed what, with restore                            |
 
 Routing is a typed `Route` union with an exhaustive switch, about 80 lines. A router library would add more than it hides for flat routes with no loaders.
+
+## Long lists
+
+A group screen and its activity list hold every row ever, and a shared flat can reach a thousand. This keeps them quick, and every row stays on the page for find, a screen reader and Back:
+
+- **First rows first.** `useFirstRowsFirst` draws 40 rows, then all of them right after. When the browser is about to restore a scroll position (Back, Forward, a reload) it draws them all at once, or the page would be too short to scroll to.
+- **Off-screen rows are skipped.** An expense row is a `two-line-row` (`src/index.css`): its link has `content-visibility: auto`, so the browser does not style, lay out or paint what is inside until it is near the screen. Two empty lines of text on the row itself set its height and the link adds nothing to it, so the height is the same skipped or drawn, at any text size. A row's title and detail must each stay on one line. Safari before 26 draws every row, because its find on page misses skipped ones.
+- **The link carries its words.** Chromium leaves the inside of a skipped row out of what a screen reader gets, so the link has them as an `aria-label`. `GroupScreen.test.tsx` compares the label with the words each kind of row shows. An activity row is not a link and wraps to any height, so it is not skipped.
+- **`memo` on both lists.** Opening a sheet draws no row again, and a change draws the list once, in the background.
 
 ## Offline
 

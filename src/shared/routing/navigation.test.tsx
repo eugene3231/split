@@ -1,9 +1,25 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Link, navigate, useRoute } from '.';
+import { Link, browserRestoresScroll, navigate, useRoute } from '.';
 
 afterEach(() => {
   window.history.replaceState(null, '', '/');
+});
+
+describe('browserRestoresScroll', () => {
+  it('is so on a page load and on Back, and not after a move within the app', () => {
+    expect(browserRestoresScroll()).toBe(true);
+    const { unmount } = renderHook(() => useRoute());
+
+    act(() => navigate({ kind: 'settle', groupId: 'g1' }));
+    expect(browserRestoresScroll()).toBe(false);
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(browserRestoresScroll()).toBe(true);
+    unmount();
+  });
 });
 
 describe('useRoute', () => {
