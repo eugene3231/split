@@ -109,6 +109,7 @@ export function createFakeBackend({
           value: groups.value.map((group) => ({
             groupId: group.groupId as GroupId,
             inviteCode: group.inviteCode as InviteCode,
+            head: group.head,
           })),
         };
       }),

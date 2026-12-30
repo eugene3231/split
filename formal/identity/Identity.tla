@@ -83,6 +83,11 @@ tab == <<seen, upToDate, acct, loadSt, anonWait, find, run, runUser, requested, 
 ghost == <<badStamp, everHeld, signedInHad, replacedAnon, nameReplaced>>
 vars == <<server, phone, tab, ghost>>
 
+\* find[k] is one of these, or, once myGroups has listed G, how long slog was then (from 0 up).
+NotLooking == -3
+ToAsk == -2
+NotListed == -1
+
 Linked(u) == u # NoUser /\ u = emailOwner
 SessionOf(u) == [u |-> u, linked |-> Linked(u)]
 NoSession == [u |-> NoUser, linked |-> FALSE]
@@ -121,7 +126,7 @@ Taken(p, t) == {TabClaims(p, t)[a] : a \in Authors} \ {None}
 Become(k, s) ==
   /\ seen' = [seen EXCEPT ![k] = s]
   /\ find' = [find EXCEPT ![k] =
-        find[k] \/ (seen[k].u # NoUser /\ seen[k].u # s.u) \/ s.linked]
+        IF (seen[k].u # NoUser /\ seen[k].u # s.u) \/ s.linked THEN ToAsk ELSE find[k]]
 
 \* accountStep 'session-seen': ignored when it is the same session.
 Adopt(k, s) ==
@@ -163,7 +168,7 @@ Init ==
   /\ acct = [k \in TabIds |-> Idle]
   /\ loadSt = [k \in TabIds |-> IF k[2] = Home THEN "todo" ELSE "done"]
   /\ anonWait = [k \in TabIds |-> FALSE]
-  /\ find = [k \in TabIds |-> FALSE]
+  /\ find = [k \in TabIds |-> NotLooking]
   /\ run = [k \in TabIds |-> "none"]
   /\ runUser = [k \in TabIds |-> NoUser]
   /\ requested = [k \in TabIds |-> FALSE]
@@ -346,7 +351,7 @@ VerifySignIn(p, t) ==
                  pulled, loadSt, anonWait, run, runUser, requested, syncSt, join, badStamp,
                  everHeld, replacedAnon, nameReplaced>>
 
-\* carryNames.reclaim, once findGroups (myGroups, then syncAllGroups awaited) has ended: fold
+\* carryNames.reclaim, once findGroups (myGroups, then syncToListed awaited) has ended: fold
 \* as the account; claim the carried name only if the account holds no member in G and
 \* nobody holds the name. Records whether the account's name on the server gets replaced.
 Reclaim(p, t) ==
@@ -380,23 +385,43 @@ SignOut(p, t) ==
   /\ UNCHANGED <<server, memberAs, outbox, confirmed, pulled, seen, acct, anonWait, find, run,
                  runUser, requested, syncSt, join, badStamp, everHeld, replacedAnon, nameReplaced>>
 
-\* sync/accountStore.ts adoptAccountGroups: myGroups as the phone's user adds what it is in,
-\* then syncAllGroups. Assumes myGroups answers (no signal is not modelled here). A sign-in
-\* waiting on it (verifyEmailCode awaits the 'code-accepted' dispatch) then waits for the syncs.
+\* sync/accountStore.ts adoptAccountGroups, up to its second await: myGroups as the phone's user
+\* adds what it is in, and says how long G's log is. Assumes myGroups answers (no signal is not
+\* modelled here).
 FindGroups(p, t) ==
   LET k == <<p, t>>
-      nowHeld == held[p] \/ (sess[p] \in members /\ Broken # "no-find-add")
+      listed == sess[p] \in members
+      nowHeld == held[p] \/ (listed /\ Broken # "no-find-add")
   IN
-  /\ find[k]
+  /\ find[k] = ToAsk
   /\ HasSession(p, k)
-  /\ find' = [find EXCEPT ![k] = FALSE]
+  /\ find' = [find EXCEPT ![k] = IF listed THEN Len(slog) ELSE NotListed]
   /\ held' = [held EXCEPT ![p] = nowHeld]
   /\ everHeld' = [everHeld EXCEPT ![p] = everHeld[p] \/ nowHeld]
-  /\ IF nowHeld THEN SyncNowSet(k) ELSE UNCHANGED <<run, requested>>
+  /\ UNCHANGED <<server, sess, memberAs, outbox, confirmed, pulled, seen, upToDate, acct,
+                 loadSt, anonWait, run, runUser, requested, syncSt, join, badStamp, signedInHad,
+                 replacedAnon, nameReplaced>>
+
+\* The rest of adoptAccountGroups: the session again, then groupSync.syncToListed. An idle engine
+\* that holds the whole listed log as this user, with nothing to send, may be left alone
+\* (syncMachine.listed). It may also run, since the engine may be starting only now. A sign-in
+\* waiting on it (verifyEmailCode awaits the 'code-accepted' dispatch) then waits for the sync.
+SyncListed(p, t) ==
+  LET k == <<p, t>>
+      upToDateAs == /\ find[k] # NotListed
+                    /\ run[k] = "none" /\ syncSt[k] = "idle"
+                    /\ memberAs[p] = sess[p]
+                    /\ pulled[p] /\ confirmed[p] >= find[k]
+                    /\ outbox[p] = <<>>
+  IN
+  /\ find[k] >= NotListed
+  /\ HasSession(p, k)
+  /\ find' = [find EXCEPT ![k] = NotLooking]
+  /\ \/ held[p] /\ SyncNowSet(k)
+     \/ (upToDateAs \/ ~held[p]) /\ UNCHANGED <<run, requested>>
   /\ acct' = IF acct[k].step = "finding" THEN [acct EXCEPT ![k].step = "syncing-all"] ELSE acct
-  /\ UNCHANGED <<server, sess, memberAs, outbox, confirmed, pulled, seen, upToDate,
-                 loadSt, anonWait, runUser, syncSt, join, badStamp, signedInHad, replacedAnon,
-                 nameReplaced>>
+  /\ UNCHANGED <<server, sess, held, memberAs, outbox, confirmed, pulled, seen, upToDate,
+                 loadSt, anonWait, runUser, syncSt, join, ghost>>
 
 (***************************************************************************)
 (* Joining (hooks/useJoinGroup.ts) and claiming (components/group/WhoAreYou) *)
@@ -568,6 +593,7 @@ Next ==
          \/ AnonSignedIn(p, t)
          \/ SessionFound(p, t)
          \/ FindGroups(p, t)
+         \/ SyncListed(p, t)
          \/ RunRead(p, t)
          \/ RunEnter(p, t)
          \/ RunPush(p, t)
@@ -591,7 +617,7 @@ KeepsGroups == \A p \in Phones : everHeld[p] => held[p]
 
 \* 3. After signing in on a phone, once it has finished looking, every group of the account
 \*    is back on it.
-Settled(p) == \A t \in Tabs : ~find[<<p, t>>] /\ ~anonWait[<<p, t>>] /\ loadSt[<<p, t>>] = "done"
+Settled(p) == \A t \in Tabs : find[<<p, t>>] = NotLooking /\ ~anonWait[<<p, t>>] /\ loadSt[<<p, t>>] = "done"
 GroupsComeBack ==
   \A p \in Phones : (signedInHad[p] /\ Settled(p)) => held[p]
 

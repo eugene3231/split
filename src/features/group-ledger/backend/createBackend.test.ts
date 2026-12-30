@@ -82,7 +82,7 @@ describe('a backend loaded on first use', () => {
     expect(joined).toEqual({ ok: true, value: group });
     expect(pushed).toEqual({ ok: true, value: { accepted: [op.id], rejected: [] } });
     expect(pulled.ok && pulled.value.ops.map((pulledOp) => pulledOp.id)).toEqual([op.id]);
-    expect(groups).toEqual({ ok: true, value: [group] });
+    expect(groups).toEqual({ ok: true, value: [{ ...group, head: 2 }] });
     expect(started).toEqual({ ok: true, value: { mode: 'link' } });
     expect(verified.ok).toBe(true);
     expect(signedOut).toEqual({ ok: true, value: undefined });

@@ -53,6 +53,11 @@ export interface JoinedGroup {
   inviteCode: InviteCode;
 }
 
+export interface ListedGroup extends JoinedGroup {
+  /** The last `seq` in the group's log. Null when the server is too old to say. */
+  head: number | null;
+}
+
 export interface LedgerBackend {
   /** Signs in anonymously the first time, then answers from the stored session. */
   session(): Promise<Result<Session>>;
@@ -67,7 +72,7 @@ export interface LedgerBackend {
   signOut(): Promise<Result<void>>;
 
   /** Groups this identity has joined, on any device. */
-  myGroups(): Promise<Result<JoinedGroup[]>>;
+  myGroups(): Promise<Result<ListedGroup[]>>;
 
   /**
    * Creates the group with `firstOp`, its `group.created`, at `seq` 1, and makes the caller a

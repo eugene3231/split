@@ -79,8 +79,16 @@ const pushReplySchema = z.object({
 
 const myGroupsReplySchema = z.array(
   z
-    .object({ group_id: idSchemas.groupId, invite_code: idSchemas.inviteCode })
-    .transform((row) => ({ groupId: row.group_id, inviteCode: row.invite_code })),
+    .object({
+      group_id: idSchemas.groupId,
+      invite_code: idSchemas.inviteCode,
+      head: z.number().int().nonnegative().optional(),
+    })
+    .transform((row) => ({
+      groupId: row.group_id,
+      inviteCode: row.invite_code,
+      head: row.head ?? null,
+    })),
 );
 
 const opRowsSchema = z.array(

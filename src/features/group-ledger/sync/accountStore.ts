@@ -10,7 +10,12 @@ import {
   type AccountState,
 } from '@features/group-ledger/sync/accountMachine';
 import { carryNames, type NameCarrier } from '@features/group-ledger/sync/carryNames';
-import { ledgerBackend, onSessionSeen, syncAllGroups } from '@features/group-ledger/sync/groupSync';
+import {
+  ledgerBackend,
+  onSessionSeen,
+  syncAllGroups,
+  syncToListed,
+} from '@features/group-ledger/sync/groupSync';
 import { useJoinedGroupsStore } from '@features/group-ledger/sync/joinedGroupsStore';
 import { jsonStorage } from '@shared/logic/jsonStorage';
 
@@ -42,8 +47,9 @@ export interface AccountStoreOptions {
   backend: () => LedgerBackend;
   profile: string;
   /**
-   * Adds the groups this identity holds that the phone doesn't, then syncs. Runs whenever the
-   * user changes, and whenever a signed-in phone loads, since another phone may have joined a group.
+   * Adds the groups this identity holds that the phone doesn't, then syncs those the phone is
+   * behind on. Runs whenever the user changes, and whenever a signed-in phone loads, since another
+   * phone may have joined a group. Resolves once each group is entered as the user and synced.
    */
   findGroups: () => Promise<void>;
   /** Keeps the names this phone picked when it signs in to an account the email already has. */
@@ -134,12 +140,13 @@ export function createAccountStore({
 
 async function adoptAccountGroups(): Promise<void> {
   const mine = await ledgerBackend().myGroups();
-  if (mine.ok) {
-    for (const group of mine.value) {
-      useJoinedGroupsStore.getState().add({ ...group, createdHere: false, name: '' });
-    }
+  if (!mine.ok) return syncAllGroups();
+  for (const { groupId, inviteCode } of mine.value) {
+    useJoinedGroupsStore.getState().add({ groupId, inviteCode, createdHere: false, name: '' });
   }
-  await syncAllGroups();
+  const session = await ledgerBackend().session();
+  if (!session.ok) return syncAllGroups();
+  await syncToListed(session.value.userId, mine.value);
 }
 
 export const useAccountStore = createAccountStore({

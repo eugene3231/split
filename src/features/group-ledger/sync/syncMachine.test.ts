@@ -344,6 +344,31 @@ describe('sync machine', () => {
     expect(wrote(true, 0, false)).toBe('idle');
   });
 
+  it('leaves a listed group alone only when it holds the whole log, as this user, with nothing to send', () => {
+    const upToDate = { memberAs: ana, confirmed: confirmedOf(3) };
+    const listed = (head: number, held: Parameters<typeof reads>[0], from = initialSyncMachine) =>
+      drive([{ type: 'listed', userId: ana, head }], reads(held), from);
+
+    expect(listed(3, upToDate)).toMatchObject({ state: 'idle', effects: [] });
+    expect(listed(2, upToDate)).toMatchObject({ state: 'idle', effects: [] });
+    expect(listed(4, upToDate).state).toBe('syncing');
+    expect(listed(3, { ...upToDate, memberAs: 'user-old' as UserId }).state).toBe('syncing');
+    expect(listed(3, { ...upToDate, outbox: outboxOf(1) }).state).toBe('syncing');
+  });
+
+  it('runs a listed group again when its last run failed or is still going, however much it holds', () => {
+    const held = reads({ confirmed: confirmedOf(3) });
+    const listed: SyncEvent = { type: 'listed', userId: ana, head: 3 };
+    const after = (events: SyncEvent[]) => drive([listed], held, drive(events, held).machine);
+
+    expect(after(failedRun(offline)).effects).toEqual([
+      { type: 'clear-retry' },
+      { type: 'ask-session' },
+    ]);
+    expect(after(failedRun({ kind: 'invite-not-found' })).state).toBe('syncing');
+    expect(after([asked]).machine.phase).toMatchObject({ kind: 'running', again: true });
+  });
+
   it('ignores a reply the current state is not waiting for', () => {
     const idle = drive([pulled(confirmedOf(1))]);
     const atSession = drive([asked, pushedOk()]);

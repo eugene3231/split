@@ -6,9 +6,15 @@ import type {
   OpId,
   PendingOp,
   UnreadablePendingOp,
+  UserId,
 } from '@features/group-ledger/domain/types';
 import { createBackend, deviceProfile } from '@features/group-ledger/backend/createBackend';
-import type { BackendFailure, LedgerBackend, Session } from '@features/group-ledger/backend/port';
+import type {
+  BackendFailure,
+  LedgerBackend,
+  ListedGroup,
+  Session,
+} from '@features/group-ledger/backend/port';
 import { parseChange } from '@features/group-ledger/logic/codec';
 import { foldLedger } from '@features/group-ledger/logic/fold';
 import { openDeviceLog, type DeviceLog } from '@features/group-ledger/sync/deviceLog';
@@ -55,6 +61,8 @@ export interface GroupSync {
   submit(change: Change): OpId;
   /** Resolves when the run it started, or joined, has ended, whether or not it worked. */
   syncNow(): Promise<void>;
+  /** As `syncNow`, but only if this phone is behind `head` or has something left to do as `userId`. */
+  syncIfBehind(userId: UserId, head: number): Promise<void>;
   dispose(): void;
 }
 
@@ -236,8 +244,8 @@ export function createGroupSync({
     }
   }
 
-  function syncNow(): Promise<void> {
-    deliver({ type: 'sync-asked' });
+  function deliverAndDrain(event: SyncEvent): Promise<void> {
+    deliver(event);
     return drained?.promise ?? Promise.resolve();
   }
 
@@ -281,7 +289,9 @@ export function createGroupSync({
       return op.id;
     },
 
-    syncNow,
+    syncNow: () => deliverAndDrain({ type: 'sync-asked' }),
+
+    syncIfBehind: (userId, head) => deliverAndDrain({ type: 'listed', userId, head }),
 
     dispose() {
       deliver({ type: 'disposed' });
@@ -353,6 +363,21 @@ function rememberName(groupId: GroupId, log: GroupLog) {
 export async function syncAllGroups(): Promise<void> {
   const groups = useJoinedGroupsStore.getState().groups;
   await Promise.all(groups.map((group) => groupSyncFor(group.groupId)?.syncNow()));
+}
+
+/**
+ * Brings every group this phone holds up to the server's list of `userId`'s groups. A group the
+ * list leaves out, or gives no head for, is synced whatever this phone holds.
+ */
+export async function syncToListed(userId: UserId, listed: readonly ListedGroup[]): Promise<void> {
+  const heads = new Map(listed.map((group) => [group.groupId, group.head]));
+  await Promise.all(
+    useJoinedGroupsStore.getState().groups.map(({ groupId }) => {
+      const head = heads.get(groupId) ?? null;
+      const engine = groupSyncFor(groupId);
+      return head === null ? engine?.syncNow() : engine?.syncIfBehind(userId, head);
+    }),
+  );
 }
 
 /**
