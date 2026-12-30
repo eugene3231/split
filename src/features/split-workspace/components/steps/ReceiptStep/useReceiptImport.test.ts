@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyzeReceiptWithGemini } from '@features/receipt-scanner/api/geminiApi';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
-import type { OcrResponse } from '@shared/types';
+import type { OcrResponse, Receipt } from '@shared/types';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import {
   makeItem,
@@ -218,9 +218,6 @@ describe('useReceiptImport', () => {
       'receipt total',
       () => useReceiptStore.getState().patchReceipt('r1', { receiptTotalInput: '15.00' }),
     ],
-    ['receipt name', () => useReceiptStore.getState().renameReceipt('r1', 'Corrected dinner')],
-    ['currency', () => useReceiptStore.getState().setReceiptCurrency('r1', 'USD')],
-    ['people', () => useReceiptStore.getState().addPeople(['Bob'])],
     [
       'assignments',
       () =>
@@ -247,6 +244,45 @@ describe('useReceiptImport', () => {
 
     expect(useReceiptStore.getState().receipts[0]).toBe(edited);
     expect(useScanStore.getState().scanStateByReceipt.r1.scanError).toMatch(/scan again/i);
+  });
+
+  it.each<[string, () => void, Partial<Receipt>]>([
+    [
+      'the receipt is renamed',
+      () => useReceiptStore.getState().renameReceipt('r1', 'Dinner'),
+      { name: 'Dinner' },
+    ],
+    [
+      'another currency is picked',
+      () => useReceiptStore.getState().setReceiptCurrency('r1', 'USD'),
+      { currency: 'USD' },
+    ],
+    [
+      'a rate is typed',
+      () => useReceiptStore.getState().patchReceipt('r1', { exchangeRateOverride: 1.4 }),
+      { exchangeRateOverride: 1.4 },
+    ],
+    ['a person is added', () => useReceiptStore.getState().addPeople(['Bob']), {}],
+  ])('fills in the receipt when %s while scanning', async (_name, edit, kept) => {
+    seedReceiptWithFile(new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
+    const deferred = Promise.withResolvers<OcrResponse>();
+    scanReceiptMock.mockReturnValue(deferred.promise);
+    const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
+    let scanPromise: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      scanPromise = result.current.handleScanReceipt();
+    });
+    act(() => edit());
+
+    deferred.resolve(makeOcrPayload());
+
+    expect(await act(() => scanPromise)).toBe(true);
+    expect(scanReceiptMock).toHaveBeenCalledOnce();
+    expect(useReceiptStore.getState().receipts[0]).toMatchObject({
+      ...kept,
+      items: [{ name: 'Nasi Lemak', assignment: NOBODY }],
+    });
+    expect(useScanStore.getState().scanStateByReceipt.r1.scanError).toBeNull();
   });
 
   it('applies the result to its original receipt after adding another receipt and changing payer details', async () => {

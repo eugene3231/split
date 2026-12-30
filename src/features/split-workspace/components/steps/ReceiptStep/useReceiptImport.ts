@@ -26,7 +26,7 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
 
   /** Resolves to whether the scan filled in the receipt. */
   const handleScanReceipt = async (): Promise<boolean> => {
-    const { receipts, people } = useReceiptStore.getState();
+    const { receipts } = useReceiptStore.getState();
     const receipt = receipts.find((candidate) => candidate.id === activeReceiptId);
     if (!receipt) return false;
     const scannedFile = receipt.receiptFile ?? null;
@@ -55,7 +55,7 @@ export function useReceiptImport({ activeReceiptId }: UseReceiptImportArgs) {
       return false;
     }
 
-    const result = useReceiptStore.getState().applyReceiptScan({ receipt, people, payload });
+    const result = useReceiptStore.getState().applyReceiptScan({ receipt, payload });
     if (result.kind === 'applied') {
       useScanStore.getState().setPhotoState(receipt.id, 'read');
       return true;
