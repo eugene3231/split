@@ -39,6 +39,8 @@ export default async function foreignTotals({ page, step, aria, save, assert, ev
     await page.getByRole('combobox', { name: 'Receipt currency' }).selectOption('MYR');
     await page.getByPlaceholder('Item name').last().fill('Nasi Lemak');
     await page.getByRole('textbox', { name: 'Price' }).last().fill('16');
+    await page.getByRole('switch', { name: 'Service Charge' }).click();
+    await page.getByRole('switch', { name: 'GST / Tax' }).click();
   });
 
   await step('Items shows what Dana owes in MYR, in the rail and the bottom bar', async () => {
@@ -50,7 +52,7 @@ export default async function foreignTotals({ page, step, aria, save, assert, ev
       .getByRole('group', { name: 'Whose items' })
       .first()
       .getByRole('button', { name: /Dana/ });
-    // 16.00 plus the default 10% service charge and 9% GST. Both figures count up to it.
+    // 16.00 plus 10% service charge and 9% GST. Both figures count up to it.
     await page.waitForFunction(
       () =>
         /Dana owes\s*RM19\.18/.test(
