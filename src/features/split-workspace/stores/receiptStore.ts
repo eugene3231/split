@@ -22,14 +22,17 @@ import {
   createDefaultItem,
   syncItemsWithPeople,
 } from '@features/split-workspace/logic/assignment';
-import { buildReceiptOcrReplacement } from '@features/split-workspace/logic/applyOcrResultToReceipt';
+import {
+  buildReceiptOcrReplacement,
+  wouldScanLoseEdits,
+} from '@features/split-workspace/logic/applyOcrResultToReceipt';
 
 type ReceiptScanCommit =
   { kind: 'applied' } | { kind: 'empty' } | { kind: 'changed' } | { kind: 'removed' };
 
 interface ApplyReceiptScanArgs {
+  /** The receipt as it was when the scan began. */
   receipt: Receipt;
-  people: Person[];
   payload: OcrResponse;
 }
 
@@ -116,6 +119,7 @@ interface ReceiptStoreActions {
   /** A custom exchange rate belongs to the currency it was typed for, so it is cleared. */
   setReceiptCurrency: (receiptId: string, currency: CurrencyCode) => void;
   patchReceipt: (receiptId: string, patch: ReceiptPatch) => void;
+  /** Keeps every edit made during the scan, and changes nothing when it would overwrite one. */
   applyReceiptScan: (args: ApplyReceiptScanArgs) => ReceiptScanCommit;
 
   addItem: (receiptId: string) => void;
@@ -230,7 +234,7 @@ export const useReceiptStore = create<ReceiptStore>((set) => ({
       receipts: updateReceipt(state.receipts, receiptId, (receipt) => ({ ...receipt, ...patch })),
     }));
   },
-  applyReceiptScan: ({ receipt, people, payload }) => {
+  applyReceiptScan: ({ receipt, payload }) => {
     let result: ReceiptScanCommit = { kind: 'changed' };
     set((state) => {
       const currentReceipt = state.receipts.find((candidate) => candidate.id === receipt.id);
@@ -238,7 +242,7 @@ export const useReceiptStore = create<ReceiptStore>((set) => ({
         result = { kind: 'removed' };
         return state;
       }
-      if (currentReceipt !== receipt || state.people !== people) {
+      if (wouldScanLoseEdits(receipt, currentReceipt)) {
         return state;
       }
       if (payload.items.length === 0) {

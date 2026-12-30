@@ -1,9 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyzeReceiptWithGemini } from '@features/receipt-scanner/api/geminiApi';
+import { preconnectToGemini } from '@features/receipt-scanner/api/preconnectToGemini';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import { useScanStore } from '@features/receipt-scanner/stores/scanStore';
-import type { OcrResponse } from '@shared/types';
+import type { OcrResponse, Receipt } from '@shared/types';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import {
   makeItem,
@@ -20,6 +21,10 @@ vi.mock('@features/receipt-scanner/api/geminiApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@features/receipt-scanner/api/geminiApi')>();
   return { ...actual, analyzeReceiptWithGemini: vi.fn() };
 });
+
+vi.mock('@features/receipt-scanner/api/preconnectToGemini', () => ({
+  preconnectToGemini: vi.fn(),
+}));
 
 const scanReceiptMock = vi.mocked(analyzeReceiptWithGemini);
 
@@ -63,7 +68,30 @@ describe('useReceiptImport', () => {
   beforeEach(() => {
     resetAllStores();
     scanReceiptMock.mockReset();
+    vi.mocked(preconnectToGemini).mockClear();
     useGeminiStore.setState({ geminiApiKeyInput: 'test-key' });
+  });
+
+  it('connects to Gemini each time a photo is picked, not when it is removed', () => {
+    seedStore([], [makeReceipt({ id: 'r1' })], { activeReceiptId: 'r1' });
+    const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
+
+    act(() => result.current.handleReceiptFileChange(new File(['a'], 'a.jpg')));
+    expect(preconnectToGemini).toHaveBeenCalledTimes(1);
+    act(() => result.current.handleReceiptFileChange(null));
+    expect(preconnectToGemini).toHaveBeenCalledTimes(1);
+    act(() => result.current.handleReceiptFileChange(new File(['b'], 'b.jpg')));
+    expect(preconnectToGemini).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not connect to Gemini without a key', () => {
+    useGeminiStore.setState({ geminiApiKeyInput: ' ' });
+    seedStore([], [makeReceipt({ id: 'r1' })], { activeReceiptId: 'r1' });
+    const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
+
+    act(() => result.current.handleReceiptFileChange(new File(['a'], 'a.jpg')));
+
+    expect(preconnectToGemini).not.toHaveBeenCalled();
   });
 
   it('applies scan results when the receipt file is unchanged', async () => {
@@ -94,10 +122,8 @@ describe('useReceiptImport', () => {
   it('keeps a loaded preset workspace when an older scan finishes', async () => {
     seedReceiptWithFile(new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
 
-    let resolveScan!: (payload: OcrResponse) => void;
-    scanReceiptMock.mockImplementation(
-      () => new Promise<OcrResponse>((resolve) => (resolveScan = resolve)),
-    );
+    const deferred = Promise.withResolvers<OcrResponse>();
+    scanReceiptMock.mockReturnValue(deferred.promise);
 
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
     let scanPromise: Promise<unknown> = Promise.resolve();
@@ -107,7 +133,7 @@ describe('useReceiptImport', () => {
     });
 
     await act(async () => {
-      resolveScan(makeOcrPayload());
+      deferred.resolve(makeOcrPayload());
       await scanPromise;
     });
 
@@ -126,10 +152,8 @@ describe('useReceiptImport', () => {
     const fileA = new File(['a'], 'a.jpg', { type: 'image/jpeg' });
     seedReceiptWithFile(fileA);
 
-    let resolveScan!: (payload: OcrResponse) => void;
-    scanReceiptMock.mockImplementation(
-      () => new Promise<OcrResponse>((resolve) => (resolveScan = resolve)),
-    );
+    const deferred = Promise.withResolvers<OcrResponse>();
+    scanReceiptMock.mockReturnValue(deferred.promise);
 
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
 
@@ -144,7 +168,7 @@ describe('useReceiptImport', () => {
     });
 
     await act(async () => {
-      resolveScan(makeOcrPayload());
+      deferred.resolve(makeOcrPayload());
       await scanPromise;
     });
 
@@ -159,10 +183,8 @@ describe('useReceiptImport', () => {
     const file = new File(['a'], 'a.jpg', { type: 'image/jpeg' });
     seedReceiptWithFile(file);
 
-    let resolveScan!: (payload: OcrResponse) => void;
-    scanReceiptMock.mockImplementation(
-      () => new Promise<OcrResponse>((resolve) => (resolveScan = resolve)),
-    );
+    const deferred = Promise.withResolvers<OcrResponse>();
+    scanReceiptMock.mockReturnValue(deferred.promise);
 
     const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
 
@@ -176,7 +198,7 @@ describe('useReceiptImport', () => {
     });
 
     await act(async () => {
-      resolveScan(makeOcrPayload());
+      deferred.resolve(makeOcrPayload());
       await scanPromise;
     });
 
@@ -224,9 +246,6 @@ describe('useReceiptImport', () => {
       'receipt total',
       () => useReceiptStore.getState().patchReceipt('r1', { receiptTotalInput: '15.00' }),
     ],
-    ['receipt name', () => useReceiptStore.getState().renameReceipt('r1', 'Corrected dinner')],
-    ['currency', () => useReceiptStore.getState().setReceiptCurrency('r1', 'USD')],
-    ['people', () => useReceiptStore.getState().addPeople(['Bob'])],
     [
       'assignments',
       () =>
@@ -253,6 +272,45 @@ describe('useReceiptImport', () => {
 
     expect(useReceiptStore.getState().receipts[0]).toBe(edited);
     expect(useScanStore.getState().scanStateByReceipt.r1.scanError).toMatch(/scan again/i);
+  });
+
+  it.each<[string, () => void, Partial<Receipt>]>([
+    [
+      'the receipt is renamed',
+      () => useReceiptStore.getState().renameReceipt('r1', 'Dinner'),
+      { name: 'Dinner' },
+    ],
+    [
+      'another currency is picked',
+      () => useReceiptStore.getState().setReceiptCurrency('r1', 'USD'),
+      { currency: 'USD' },
+    ],
+    [
+      'a rate is typed',
+      () => useReceiptStore.getState().patchReceipt('r1', { exchangeRateOverride: 1.4 }),
+      { exchangeRateOverride: 1.4 },
+    ],
+    ['a person is added', () => useReceiptStore.getState().addPeople(['Bob']), {}],
+  ])('fills in the receipt when %s while scanning', async (_name, edit, kept) => {
+    seedReceiptWithFile(new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
+    const deferred = Promise.withResolvers<OcrResponse>();
+    scanReceiptMock.mockReturnValue(deferred.promise);
+    const { result } = renderHook(() => useReceiptImport({ activeReceiptId: 'r1' }));
+    let scanPromise: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      scanPromise = result.current.handleScanReceipt();
+    });
+    act(() => edit());
+
+    deferred.resolve(makeOcrPayload());
+
+    expect(await act(() => scanPromise)).toBe(true);
+    expect(scanReceiptMock).toHaveBeenCalledOnce();
+    expect(useReceiptStore.getState().receipts[0]).toMatchObject({
+      ...kept,
+      items: [{ name: 'Nasi Lemak', assignment: NOBODY }],
+    });
+    expect(useScanStore.getState().scanStateByReceipt.r1.scanError).toBeNull();
   });
 
   it('applies the result to its original receipt after adding another receipt and changing payer details', async () => {

@@ -99,6 +99,14 @@ export function drawCardShell(
 
 const TOOTH_W = 20;
 const TOOTH_H = 10;
+const SLIP_RADIUS = 10;
+const SHADOW_COLOR = 'rgba(27, 33, 48, 0.09)';
+const SHADOW_BLUR = 28;
+const SHADOW_OFFSET_Y = 10;
+/** A canvas shadow is a Gaussian of half its blur, which has faded out by three deviations. */
+const SHADOW_REACH = (SHADOW_BLUR / 2) * 3;
+/** Further than this from a slip's top and bottom edges, every row of its shadow is the same. */
+const SHADOW_END = SHADOW_REACH + SHADOW_OFFSET_Y + Math.max(SLIP_RADIUS, TOOTH_H);
 
 /** Mirrors `slip`: square-cut at the top, torn along the bottom, with the teeth below `h`. */
 export function drawSlip(
@@ -109,31 +117,87 @@ export function drawSlip(
   h: number,
   color: string,
 ): void {
-  const radius = 10;
+  const shadowDrawn = drawStretchedShadow(ctx, x, y, w, h);
+  ctx.save();
+  if (!shadowDrawn) {
+    ctx.shadowColor = SHADOW_COLOR;
+    ctx.shadowBlur = SHADOW_BLUR;
+    ctx.shadowOffsetY = SHADOW_OFFSET_Y;
+  }
+  ctx.fillStyle = color;
+  traceSlip(ctx, x, y, w, h);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Blurring the shadow of a tall slip costs more than drawing the rest of the image. So this blurs
+ * one just tall enough for the two ends and a row between them, and stretches that row.
+ * Returns false, with nothing drawn, for a slip too short to gain or without a second canvas.
+ */
+function drawStretchedShadow(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): boolean {
+  const ends = SHADOW_END * 2;
+  if (h <= ends) return false;
+  const short = document.createElement('canvas');
+  const shortCtx = short.getContext('2d');
+  if (!shortCtx) return false;
+
+  const width = w + ends;
+  short.width = width;
+  short.height = ends + 1 + ends;
+  // The slip itself is off the left edge, so only its shadow lands on the canvas.
+  shortCtx.shadowColor = SHADOW_COLOR;
+  shortCtx.shadowBlur = SHADOW_BLUR;
+  shortCtx.shadowOffsetX = width;
+  shortCtx.shadowOffsetY = SHADOW_OFFSET_Y;
+  traceSlip(shortCtx, SHADOW_END - width, SHADOW_END, w, ends + 1);
+  shortCtx.fill();
+
+  const left = x - SHADOW_END;
+  const top = y - SHADOW_END;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(short, 0, 0, width, ends, left, top, width, ends);
+  // Between the ends the slip covers all but the two sides.
+  for (const side of [0, SHADOW_END + w]) {
+    ctx.drawImage(short, side, ends, SHADOW_END, 1, left + side, top + ends, SHADOW_END, h - ends);
+  }
+  ctx.drawImage(short, 0, ends + 1, width, ends, left, top + h, width, ends);
+  ctx.restore();
+  // Frees the pixels now. Safari limits what all canvases hold together.
+  short.width = 0;
+  return true;
+}
+
+function traceSlip(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): void {
   const teeth = Math.round(w / TOOTH_W);
   const step = w / teeth;
   const bottom = y + h;
 
   ctx.beginPath();
   ctx.moveTo(x, bottom);
-  ctx.lineTo(x, y + radius);
-  ctx.arcTo(x, y, x + radius, y, radius);
-  ctx.lineTo(x + w - radius, y);
-  ctx.arcTo(x + w, y, x + w, y + radius, radius);
+  ctx.lineTo(x, y + SLIP_RADIUS);
+  ctx.arcTo(x, y, x + SLIP_RADIUS, y, SLIP_RADIUS);
+  ctx.lineTo(x + w - SLIP_RADIUS, y);
+  ctx.arcTo(x + w, y, x + w, y + SLIP_RADIUS, SLIP_RADIUS);
   ctx.lineTo(x + w, bottom);
   for (let tooth = teeth - 1; tooth >= 0; tooth--) {
     ctx.lineTo(x + (tooth + 0.5) * step, bottom + TOOTH_H);
     ctx.lineTo(x + tooth * step, bottom);
   }
   ctx.closePath();
-
-  ctx.save();
-  ctx.shadowColor = 'rgba(27, 33, 48, 0.09)';
-  ctx.shadowBlur = 28;
-  ctx.shadowOffsetY = 10;
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.restore();
 }
 
 const FONT_WAIT_MS = 3000;

@@ -1,3 +1,4 @@
+import { shallow } from 'zustand/vanilla/shallow';
 import { applyChargeDetection } from '@features/split-workspace/logic/split/charges';
 import type { ChargeState, EditableItem, OcrResponse, Receipt } from '@shared/types';
 import { createDefaultItem } from '@features/split-workspace/logic/assignment';
@@ -8,10 +9,16 @@ import {
   defaultServiceChargeState,
 } from '@features/split-workspace/constants';
 
-export type ReceiptOcrReplacement = Pick<
-  Receipt,
-  'items' | 'discount' | 'serviceCharge' | 'gst' | 'receiptTotalInput' | 'roundingInput'
->;
+const REPLACED_FIELDS = [
+  'items',
+  'discount',
+  'serviceCharge',
+  'gst',
+  'receiptTotalInput',
+  'roundingInput',
+] as const;
+
+export type ReceiptOcrReplacement = Pick<Receipt, (typeof REPLACED_FIELDS)[number]>;
 
 /** A scanned line starts with nobody on it, like an item typed in by hand. */
 function createItemFromOcr(item: OcrResponse['items'][number]): EditableItem {
@@ -47,6 +54,15 @@ export function hasDataScanReplaces(receipt: ReceiptOcrReplacement): boolean {
     isChargeChanged(receipt.serviceCharge, defaultServiceChargeState) ||
     isChargeChanged(receipt.gst, defaultGstState)
   );
+}
+
+/** Whether a scan that began on `before` would overwrite something entered since. */
+export function wouldScanLoseEdits(
+  before: ReceiptOcrReplacement,
+  now: ReceiptOcrReplacement,
+): boolean {
+  const isEdited = REPLACED_FIELDS.some((field) => !shallow(before[field], now[field]));
+  return isEdited && hasDataScanReplaces(now);
 }
 
 export function buildReceiptOcrReplacement(payload: OcrResponse): ReceiptOcrReplacement {

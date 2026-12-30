@@ -201,7 +201,7 @@
   --animate-status-reel: status-reel 1.6s var(--ease-out-quart) backwards;
   --animate-status-sparkle: status-sparkle 700ms ease-out 240ms both;
 
-  /* The new ground spreads from wherever was tapped. `useTapOrigin` sets the two properties. */
+  /* The new ground spreads from wherever was tapped. `followTap` sets the two properties. */
   --animate-flood: flood 620ms cubic-bezier(0.3, 0, 0.2, 1) backwards;
 
   @keyframes flood {
@@ -353,10 +353,18 @@
   }
 }
 
-/* Lifts a slip off the pale ground. The shadow follows the teeth. Not for a slip with a sticky
-   header: the filter would be redrawn on every frame of a scroll. */
+/* Lifts a slip off the pale ground. The paper and the teeth each cast their own shadow. One filter
+   over the whole slip looks the same, but WebKit then redraws it for every key typed inside. */
 @utility slip-raised {
-  filter: drop-shadow(0 1px 1px rgb(27 33 48 / 0.06)) drop-shadow(0 8px 16px rgb(27 33 48 / 0.06));
+  isolation: isolate;
+  box-shadow:
+    0 1px 2px rgb(27 33 48 / 0.06),
+    0 8px 32px rgb(27 33 48 / 0.06);
+  &::after {
+    filter: drop-shadow(0 1px 1px rgb(27 33 48 / 0.06));
+    /* Keeps the teeth's shadow off the paper above them. */
+    clip-path: inset(0 -0.5rem -0.5rem);
+  }
 }
 
 /* Shrinks a headline total that would run off its slip. Needs an `@container` around it,
@@ -478,6 +486,31 @@
   @media (width >= 48rem) {
     --app-bar-height: 3.5rem;
   }
+}
+
+/* An open menu or dialog keeps taps off the page by setting `pointer-events: none` on the body, and
+   its scroll lock sets a variable there. Both are inherited, so each one restyled every element.
+   Here they stop at the body, and a shield over the page takes the taps.
+   One rule turns both halves on, and only while the body blocks taps, so the shield cannot be left
+   behind. It hangs over the edges of the screen, because a phone can show the page past them. It sits
+   above the bottom bar and, coming before them in the body, below every menu and dialog. It stays in
+   the body when hidden: Safari restyles the page if `#root` stops being the last child. */
+#page-shield {
+  display: none;
+  position: fixed;
+  inset: -100%;
+  z-index: 50;
+}
+
+body:is([style^='pointer-events: none'], [style*='; pointer-events: none'])
+  > :is(#root, #page-shield) {
+  display: block;
+  pointer-events: auto;
+}
+
+@property --removed-body-scroll-bar-size {
+  syntax: '*';
+  inherits: false;
 }
 
 body {

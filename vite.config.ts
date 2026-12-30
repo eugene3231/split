@@ -7,6 +7,7 @@ import path from 'node:path';
 import { assetCacheHeaders } from './scripts/assetCacheHeaders.ts';
 import { currencyFont } from './scripts/currencyFont.ts';
 import { iconFont } from './scripts/iconFont.ts';
+import { inlineWorkers } from './scripts/inlineWorkers.ts';
 import { ICON_NAMES } from './src/features/split-workspace/components/shared/iconNames.ts';
 
 // Several checkouts share one machine, and past two workers a run mostly gains memory and CPU use.
@@ -27,6 +28,7 @@ export default defineConfig({
     iconFont(ICON_NAMES),
     currencyFont(),
     assetCacheHeaders,
+    inlineWorkers,
     testWorkers,
   ],
   resolve: {
