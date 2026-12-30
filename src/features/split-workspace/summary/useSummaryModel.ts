@@ -17,29 +17,26 @@ import {
 /** The combined tab checks no printed total: each receipt has its own. */
 const NOTHING_TO_RECONCILE: Reconciliation = { cents: null, fix: null };
 
-export type PayNowStatus = 'empty' | 'invalid' | 'generating' | 'ready' | 'unavailable' | 'failed';
+export type PayNowCodesStatus = 'generating' | 'ready' | 'unavailable' | 'failed';
 
 function useQrDataUrls(
   people: Person[],
   /** What each person owes, in the base currency PayNow is paid in. */
   owedCents: Record<string, number>,
-  payerMobile: string,
-): { urls: Record<string, string>; status: PayNowStatus } {
+  mobile: string | null,
+): { urls: Record<string, string>; status: PayNowCodesStatus | null } {
   const [qrResult, setQrResult] = useState<{
     key: string;
     urls: Record<string, string>;
   } | null>(null);
 
-  const qrKey = JSON.stringify([
-    payerMobile,
-    people.map((person) => [person.id, owedCents[person.id]]),
-  ]);
+  const qrKey = JSON.stringify([mobile, people.map((person) => [person.id, owedCents[person.id]])]);
   const completedQrKey = qrResult?.key;
 
   useEffect(() => {
     if (completedQrKey === qrKey) return;
     let cancelled = false;
-    generatePaynowQrDataUrls(people, owedCents, payerMobile).then(
+    generatePaynowQrDataUrls(people, owedCents, mobile ?? '').then(
       (urls) => {
         if (!cancelled) setQrResult({ key: qrKey, urls });
       },
@@ -50,13 +47,12 @@ function useQrDataUrls(
     return () => {
       cancelled = true;
     };
-  }, [completedQrKey, payerMobile, people, qrKey, owedCents]);
+  }, [completedQrKey, mobile, people, qrKey, owedCents]);
 
   const completed = qrResult?.key === qrKey;
   const urls = completed ? qrResult.urls : {};
   const recipients = people.filter((person) => owedCents[person.id] > 0);
-  if (!payerMobile.trim()) return { urls, status: 'empty' };
-  if (!normalizeMobile(payerMobile)) return { urls, status: 'invalid' };
+  if (!mobile) return { urls, status: null };
   if (recipients.length === 0) return { urls, status: 'unavailable' };
   if (!completed) return { urls, status: 'generating' };
   return { urls, status: recipients.every((person) => urls[person.id]) ? 'ready' : 'failed' };
@@ -79,7 +75,8 @@ export function useSummaryModel({
   const people = useReceiptStore((s) => s.people);
   const receipts = useReceiptStore((s) => s.receipts);
   const renameReceipt = useReceiptStore((s) => s.renameReceipt);
-  const payerMobile = useReceiptStore((s) => s.payerMobile);
+  // Not the text itself, so typing the number leaves the cards alone until it is complete.
+  const mobile = useReceiptStore((s) => normalizeMobile(s.payerMobile));
   const exchangeRates = useCurrencyStore((s) => s.exchangeRates);
   const splits = useSplits();
 
@@ -95,7 +92,7 @@ export function useSummaryModel({
   const { urls: qrDataUrls, status: payNowStatus } = useQrDataUrls(
     people,
     centsByPerson(view.total.baseSplit, 'total'),
-    payerMobile,
+    mobile,
   );
   const summaryBreakdown = resolveSummaryBreakdown({ people, view, qrDataUrls, detail });
   const summaryOverview = resolveSummaryOverview({ people, view });

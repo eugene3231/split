@@ -22,7 +22,8 @@ vi.mock('@features/split-workspace/summary/overview/overviewImage', () => ({
   generateOverviewImage: vi.fn(),
 }));
 
-vi.mock('@features/payments', () => ({
+vi.mock('@features/payments', async (importActual) => ({
+  ...(await importActual<typeof import('@features/payments')>()),
   generatePaynowQrDataUrls: vi.fn().mockResolvedValue({}),
 }));
 

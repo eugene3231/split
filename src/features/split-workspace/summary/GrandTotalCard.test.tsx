@@ -41,7 +41,7 @@ describe('GrandTotalCard PayNow status', () => {
 
   it('keeps the validation error visible after collapsing the number field', () => {
     useReceiptStore.getState().setPayerMobile('123');
-    render(<GrandTotalCard {...props} payNowStatus="invalid" />);
+    render(<GrandTotalCard {...props} payNowStatus={null} />);
     fireEvent.click(screen.getByRole('button', { name: 'PayNow' }));
     expect(screen.getByLabelText('PayNow number')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('PayNow number')).toHaveAccessibleDescription(
