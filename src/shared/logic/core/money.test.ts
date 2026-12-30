@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CURRENCY_CODES } from '@shared/constants';
 import {
   formatCurrencyFromCents,
@@ -38,9 +38,44 @@ describe('formatCurrencyFromCents', () => {
   it('drops minor units for currencies that have none, such as yen', () => {
     expect(formatCurrencyFromCents(120000, 'JPY')).toBe('¥1,200');
   });
+
+  it('keeps each currency to its own decimals when a trip mixes them', () => {
+    expect(formatCurrencyFromCents(1250, 'SGD')).toBe('$12.50');
+    expect(formatCurrencyFromCents(-120050, 'JPY')).toBe('¥-1,201');
+    expect(formatCurrencyFromCents(-1250, 'SGD')).toBe('$-12.50');
+    expect(formatCurrencyFromCents(1e15, 'IDR')).toBe('Rp10,000,000,000,000');
+    expect(formatCurrencyFromCents(1e15, 'SGD')).toBe('$10,000,000,000,000.00');
+  });
+});
+
+it('builds no number format to write an amount, price or percent like one it wrote before', () => {
+  const writeAll = (cents: number) => {
+    for (const currency of CURRENCY_CODES) {
+      formatCurrencyFromCents(cents, currency);
+      formatMoneyInput(String(cents / 100), currency);
+    }
+    formatPercentInput(String(cents / 100));
+  };
+  writeAll(100);
+  const { NumberFormat } = Intl;
+  const built = vi.spyOn(Intl, 'NumberFormat').mockImplementation(function (...args) {
+    return new NumberFormat(...args);
+  });
+  onTestFinished(() => built.mockRestore());
+
+  for (let cents = 0; cents < 50; cents++) writeAll(cents);
+
+  expect(built).toHaveBeenCalledTimes(0);
 });
 
 describe('formatMoneyInput', () => {
+  it('keeps each currency to its own decimals when a trip mixes them', () => {
+    expect(formatMoneyInput('1234.5', 'SGD')).toBe('1,234.50');
+    expect(formatMoneyInput('-1234.5', 'JPY')).toBe('-1,234.5');
+    expect(formatMoneyInput('0', 'SGD')).toBe('0.00');
+    expect(formatMoneyInput('0', 'JPY')).toBe('0');
+  });
+
   it('groups rupiah without decimals', () => {
     expect(formatMoneyInput('71750.00', 'IDR')).toBe('71,750');
   });

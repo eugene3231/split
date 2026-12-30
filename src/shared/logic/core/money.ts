@@ -42,6 +42,16 @@ export function getCurrencySymbol(currency: CurrencyCode): string {
   return currencyInfo(currency).symbol;
 }
 
+function createInputFormat(currency: CurrencyCode): Intl.NumberFormat {
+  const digits = fractionDigitsFor(currency);
+  return new Intl.NumberFormat('en', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: Math.max(digits, 2),
+  });
+}
+
+const inputFormats: Partial<Record<CurrencyCode, Intl.NumberFormat>> = {};
+
 function fractionDigitsFor(currency: CurrencyCode): number {
   if (currencyInfo(currency).wholeUnits) return 0;
   return (
@@ -50,13 +60,21 @@ function fractionDigitsFor(currency: CurrencyCode): number {
   );
 }
 
-/** The amount without its symbol, grouped and rounded the way the currency is usually written. */
-export function formatMoneyAmount(cents: number, currency: CurrencyCode): string {
+function createAmountFormat(currency: CurrencyCode): Intl.NumberFormat {
   const digits = fractionDigitsFor(currency);
   return new Intl.NumberFormat('en', {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-  }).format(cents / 100);
+  });
+}
+
+/** Kept once built: building a format is slow, and a long group shows hundreds of amounts. */
+const amountFormats: Partial<Record<CurrencyCode, Intl.NumberFormat>> = {};
+
+/** The amount without its symbol, grouped and rounded the way the currency is usually written. */
+export function formatMoneyAmount(cents: number, currency: CurrencyCode): string {
+  amountFormats[currency] ??= createAmountFormat(currency);
+  return amountFormats[currency].format(cents / 100);
 }
 
 /**
@@ -66,20 +84,18 @@ export function formatMoneyAmount(cents: number, currency: CurrencyCode): string
 export function formatMoneyInput(input: string, currency: CurrencyCode): string {
   const parsed = parseNumber(input);
   if (parsed === null) return input;
-  const digits = fractionDigitsFor(currency);
-  return new Intl.NumberFormat('en', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: Math.max(digits, 2),
-  }).format(parsed);
+  inputFormats[currency] ??= createInputFormat(currency);
+  return inputFormats[currency].format(parsed);
 }
+
+let percentFormat: Intl.NumberFormat | undefined;
 
 /** A typed percent to at most two decimals, without trailing zeros: 9 or 10.5. */
 export function formatPercentInput(input: string): string {
   const parsed = parseNumber(input);
   if (parsed === null) return input;
-  return new Intl.NumberFormat('en', { maximumFractionDigits: 2, useGrouping: false }).format(
-    parsed,
-  );
+  percentFormat ??= new Intl.NumberFormat('en', { maximumFractionDigits: 2, useGrouping: false });
+  return percentFormat.format(parsed);
 }
 
 export function formatCurrencyFromCents(cents: number, currency: CurrencyCode): string {
