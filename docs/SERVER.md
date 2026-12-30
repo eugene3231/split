@@ -65,4 +65,4 @@ The database is `${DATA_DIR}/split.db` in WAL mode. Numbered SQL files in `serve
 
 ## Logs
 
-One JSON line per request: route, status, kind, bytes, duration and token counts. The server never logs an image, a Gemini answer, a key, a pass or an address.
+One JSON line per request: route, status, kind, bytes, duration and token counts. A health request that succeeds writes no line, because Docker sends one every 30 seconds. The server never logs an image, a Gemini answer, a key, a pass or an address.

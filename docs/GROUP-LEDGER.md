@@ -51,7 +51,7 @@ phone: GroupLog { confirmed (by seq), pending (by order) } ──push──▶ s
 - **Ordering.** `append_ops` locks the group row and gives each op the next `seq`, so commit order equals `seq` order and a puller can never skip a row. Phone clocks never order anything.
 - **Retries.** The op id is made on the phone and is the server's idempotency key. Pushing an op twice stores it once and reports it accepted both times.
 - **Crashes.** A pending op leaves the device log only when a pull brings it back confirmed. A crash at any step means the next sync pushes it again, harmlessly.
-- **Conflicts.** Two phones edit one expense offline: the later `seq` wins the whole entry. The fold sees that its `base` was not the head it landed on, and the activity row reads "Ben's change replaced Ana's" with a one-tap restore. An edit beats a remove it never saw, and the row says so.
+- **Conflicts.** Two phones edit one expense offline: the later `seq` wins the whole entry. The fold sees that its `base` was not the head it landed on, and the activity row reads "Ben's change replaced Ana's" with a one-tap restore. An edit beats a remove it never saw, and the row says so. Saving an expense, a receipt or a person that was opened but not changed writes nothing, so it never puts an old version back over a friend's edit or delete.
 - **Two tabs.** Each pending op is its own storage key, so tabs never overwrite each other's outbox, and a tab that hears another queue a change sends it too, in case that tab closes first. The confirmed log is one key that each tab reads and writes back whole, so two tabs confirming at the same moment can cut it short. Confirming is a step of its own that reports how long the stored log came out: shorter than where the page started means pull again from there. A `storage` event pulls when the stored log is shorter than the longest this tab has seen stored, not just shorter than its last read.
 - **A failing push.** When the server fails this phone's changes, the run still pulls, so the group keeps up with everyone else. `sync.outboxStuck` is true until a push gets through, and the changes stay queued for the retry.
 - **Rejected ops.** An op the server will never take (too large) is dropped from the outbox and shown, rather than blocking the ops behind it. Too large means over 64 KB as `changeBytes` counts it: the UTF-8 bytes of the change's JSON text. The Supabase adapter sends that text as a string and the SQL counts it before reading it, so the phone, the fake and Postgres agree to the byte. Screens call `fitsOnServer(change)` before they submit.
@@ -122,7 +122,7 @@ The app is installable (manifest, icons, a service worker that precaches the she
 A new version of the app installs in the background (`src/serviceWorker.ts`) and takes over in one of two ways:
 
 - **At launch.** When a version was already waiting as the page loaded, the page switches to it at once.
-- **While open.** The page reloads the next time it is hidden, unless a screen holds unsaved work (`useHoldAppUpdate`): the expense and payment forms, a group receipt, and in the quick split the receipt step or a picked photo.
+- **While open.** The page reloads the next time it is hidden, unless a screen holds unsaved work (`useHoldAppUpdate`): the expense and payment forms, a group receipt, the account sheet from sending an email code until it is accepted, and in the quick split the receipt step or a picked photo.
 
 When one tab lets the update in, the others follow the second rule rather than reloading at once.
 

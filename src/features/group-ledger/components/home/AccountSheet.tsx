@@ -7,6 +7,7 @@ import { Button } from '@features/group-ledger/components/ui/Button';
 import { Icon } from '@features/group-ledger/components/ui/IconButton';
 import { Sheet } from '@features/group-ledger/components/ui/Sheet';
 import { TextField } from '@features/group-ledger/components/ui/TextField';
+import { useHoldAppUpdate } from '@shared/hooks/useHoldAppUpdate';
 
 interface AccountSheetProps {
   open: boolean;
@@ -20,6 +21,8 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
   const { session, emailSignIn: flow, failure } = account;
   const linkedEmail = session?.account.kind === 'linked' ? session.account.email : null;
   const waitingForCode = flow.step === 'code-sent' || flow.step === 'verifying';
+  // A code can still arrive after the sheet is closed, with nothing left on screen to lose.
+  useHoldAppUpdate(open && flow.step !== 'idle');
 
   return (
     <Sheet

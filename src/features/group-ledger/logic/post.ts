@@ -121,6 +121,11 @@ function renamedBasis(written: ExpenseBasis, next: ExpenseBasis): ExpenseBasis {
   return { ...written, receipt: { ...written.receipt, name: next.receipt.name } };
 }
 
+/** Whether saving `a` over `b` would change nothing. */
+export function sameEntry(a: ExpenseEntry, b: ExpenseEntry): boolean {
+  return canonicalJson(a) === canonicalJson(b);
+}
+
 /** JSON with every object's keys sorted, so two values compare equal however they were built. */
 function canonicalJson(value: unknown): string {
   return JSON.stringify(value, (_key, inner: unknown) =>
