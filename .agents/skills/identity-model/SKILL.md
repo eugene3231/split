@@ -45,7 +45,7 @@ Assumptions and what is left out:
 - The backend is Supabase (`supabaseBackend.ts`): every tab of a phone shares one stored session, and row level security answers a pull by a non-member with no rows and no error. The fake backend makes its session in one synchronous step, so it can never show the two-tab races.
 - Within one tab, the continuation after an await runs as one step with the code up to the next await. A sync run reads the session and calls `onSession` -> `accountStore.adopt` in one step; `verifyEmailCode` stores the session and the store takes it in one step. A run's pull and the confirm that stores it are one step.
 - One group, so `carryNames` loops over one group. A run pushes its whole outbox in one batch. `syncNow` resolves when the tab's engine stops running, which the model reads as the engine back to `none`.
-- The invite code always opens the group (no rotation, no bad code: `useJoinGroup` bad-link handling is checked by `logic/joinState.test.ts`, not here). No signal is modelled only for joining. `myGroups` always answers. Pushes are never rejected. No member merges. Pull paging, realtime pokes, visibility and online events, other-tab-wrote, retry timers, cancel, reopening the account sheet and `forgetGroup` are left out.
+- The invite code always opens the group (no rotation, no bad code: `useJoinGroup` bad-link handling is checked by `logic/joinState.test.ts`, not here). No signal is modelled only for joining, so neither is a token refresh that waits for signal (`backend/patientRefresh.ts`): it never makes or changes a user, and `patientRefresh.test.ts` checks that. `myGroups` always answers. Pushes are never rejected. No member merges. Pull paging, realtime pokes, visibility and online events, other-tab-wrote, retry timers, cancel, reopening the account sheet and `forgetGroup` are left out.
 - One email (`ana@example.com`), one group made by Ben (user 0, who holds member "ben").
 
 ## Coverage, and when to rerun
@@ -58,7 +58,7 @@ The model describes these, under `src/features/group-ledger/`, as of commit `6ff
 | `sync/accountStore.ts` `load`, `adopt`, `startEmailSignIn`, `signOut`, `adoptAccountGroups`                                                                        | `Load`, `RunRead` (adopt), `SendCode`, `SignOut`, `FindGroups`                                                   |
 | `sync/accountStore.ts` `verifyEmailCode`: link; sign-in as release, check, then restore or reclaim                                                                 | `VerifyLink`; `ReleaseNames`, `ReleaseDone`, `WrongCode`, `VerifySignIn`, `FindGroups`, `Reclaim`                |
 | `sync/carryNames.ts` `release`, `restore`, `reclaim`, `claim`, `ledgerFor`                                                                                         | `ReleaseNames` + `ReleaseDone`, `WrongCode` + `ReleaseDone`, `Reclaim`, `SubmitClaim`, `Me`/`Taken`              |
-| `backend/supabaseBackend.ts` `session`, `loadSession`, `startEmailSignIn`, `verifyEmailCode`, `signOut`, `rpc`                                                     | `NeedSession`, `AnonSignedIn`, `SessionFound`, `HasSession`, `SendCode`, `VerifyLink`, `VerifySignIn`, `SignOut` |
+| `backend/supabaseBackend.ts` `session`, `getOrSignInAnonymously`, `startEmailSignIn`, `verifyEmailCode`, `signOut`, `rpc`                                          | `NeedSession`, `AnonSignedIn`, `SessionFound`, `HasSession`, `SendCode`, `VerifyLink`, `VerifySignIn`, `SignOut` |
 | `hooks/useJoinGroup.ts` `useJoinGroup`                                                                                                                             | `OpenLink`, `Joined`, `JoinOffline`, `RetryJoin`                                                                 |
 | `components/group/WhoAreYou.tsx`, `components/group/gateScreen.ts` (`who-are-you`), `sync/groupActions.ts` claim                                                   | `Claim`                                                                                                          |
 | `logic/fold.ts` `foldLedger` (pending ops as `self`), `logic/claims.ts` `stepClaim`                                                                                | `FoldClaims`, `TabLog`, `Me`, `Taken`                                                                            |
@@ -76,17 +76,17 @@ The model describes these, under `src/features/group-ledger/`, as of commit `6ff
 
 To check that the model can still catch a break, run a broken variant. Each one changes one action the way a plausible code mistake would, and each breaks its property by a path shorter than any known finding's:
 
-| `--broken`            | The mistake it stands for                                                      | Breaks                                        |
-| --------------------- | ------------------------------------------------------------------------------ | --------------------------------------------- |
-| `no-adopt`            | `accountStore.adopt` ignores the session a sync ran as                         | `SentAsShown` (both configs)                  |
-| `sign-out-forgets`    | sign-out clears the joined-groups list                                         | `KeepsGroups` (both)                          |
-| `no-find-add`         | `adoptAccountGroups` does not add the account's groups                         | `GroupsComeBack` (TwoPhones)                  |
-| `claim-steals`        | `stepClaim` drops the held-by-another check                                    | `OneHolderPerMember` (both)                   |
-| `no-reenter`          | the sync machine does not re-enter on `not-a-member`                           | `LinkKeepsWorking` (both)                     |
-| `no-session-lock`     | `loadSession` without the `split.session` Web Lock (the code before `60cbbe2`) | `OneAnonymousUserPerPhone` (TwoTabs)          |
-| `no-release`          | `carryNames.release` finds the name but does not give it up                    | `NoOrphanedMember` (TwoPhones, 24 steps)      |
-| `reclaim-early`       | `reclaim` runs before `findGroups` has synced the account's own names          | `CarryKeepsAccountName` (TwoPhones, 39 steps) |
-| `reclaim-ignores-own` | `reclaim` skips the "account holds no member yet" check                        | `CarryKeepsAccountName` (TwoPhones, 40 steps) |
+| `--broken`            | The mistake it stands for                                                                 | Breaks                                        |
+| --------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `no-adopt`            | `accountStore.adopt` ignores the session a sync ran as                                    | `SentAsShown` (both configs)                  |
+| `sign-out-forgets`    | sign-out clears the joined-groups list                                                    | `KeepsGroups` (both)                          |
+| `no-find-add`         | `adoptAccountGroups` does not add the account's groups                                    | `GroupsComeBack` (TwoPhones)                  |
+| `claim-steals`        | `stepClaim` drops the held-by-another check                                               | `OneHolderPerMember` (both)                   |
+| `no-reenter`          | the sync machine does not re-enter on `not-a-member`                                      | `LinkKeepsWorking` (both)                     |
+| `no-session-lock`     | `getOrSignInAnonymously` without the `split.session` Web Lock (the code before `60cbbe2`) | `OneAnonymousUserPerPhone` (TwoTabs)          |
+| `no-release`          | `carryNames.release` finds the name but does not give it up                               | `NoOrphanedMember` (TwoPhones, 24 steps)      |
+| `reclaim-early`       | `reclaim` runs before `findGroups` has synced the account's own names                     | `CarryKeepsAccountName` (TwoPhones, 39 steps) |
+| `reclaim-ignores-own` | `reclaim` skips the "account holds no member yet" check                                   | `CarryKeepsAccountName` (TwoPhones, 40 steps) |
 
 ## Known findings
 
@@ -100,5 +100,5 @@ Listed in `formal/identity/known-findings.txt`. Each was replayed against the re
 
 Fixed:
 
-- **`OneAnonymousUserPerPhone`**, in `60cbbe2`. Two tabs of a new phone that both found no session made two anonymous users, and the second replaced the first. `loadSession` now holds the `split.session` Web Lock around reading and creating the session.
+- **`OneAnonymousUserPerPhone`**, in `60cbbe2`. Two tabs of a new phone that both found no session made two anonymous users, and the second replaced the first. `getOrSignInAnonymously` now holds the `split.session` Web Lock while it looks again and creates the session.
 - **`NoOrphanedMember`, the plain case**, in `6ff0a07`. Signing in to an account the email already has left the name picked as anonymous with the old user. `carryNames` now releases it before the code is checked and reclaims it as the account after; with nobody picking a name during the sign-in (TwoPhones), only the 55-step restore race above remains.

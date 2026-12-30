@@ -9,6 +9,10 @@ import type {
   Result,
   Session,
 } from '@features/group-ledger/backend/port';
+import {
+  createPatientRefresh,
+  type PatientRefresh,
+} from '@features/group-ledger/backend/patientRefresh';
 import { confirmedOpSchema, idSchemas } from '@features/group-ledger/logic/codec';
 
 type EmailMode = 'link' | 'sign-in';
@@ -99,9 +103,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-export function createSupabaseBackend(client: SupabaseClient): LedgerBackend {
+export function createSupabaseBackend(
+  client: SupabaseClient,
+  refresh: PatientRefresh,
+): LedgerBackend {
   const emailModes = new Map<string, EmailMode>();
+  const pokes = new Set<() => void>();
   let loadingSession: Promise<Result<Session>> | null = null;
+  /** A caller was told "offline" while a refresh went on. It is poked when that refresh works. */
+  let toldOffline = false;
 
   /**
    * Every tab of a phone shares one stored session. Without the lock, two tabs that both find
@@ -116,29 +126,51 @@ export function createSupabaseBackend(client: SupabaseClient): LedgerBackend {
     return work();
   }
 
-  function loadSession(): Promise<Result<Session>> {
-    return oneTabAtATime(getOrSignInAnonymously);
+  async function storedSession(): Promise<Result<Session> | null> {
+    const stored = await client.auth.getSession();
+    if (stored.error) return fail(toFailure(stored.error));
+    return stored.data.session ? ok(toSession(stored.data.session.user)) : null;
   }
 
+  async function signInAnonymously(): Promise<Result<Session>> {
+    const signedIn = await client.auth.signInAnonymously();
+    if (signedIn.error) return fail(toFailure(signedIn.error));
+    return signedIn.data.user ? ok(toSession(signedIn.data.user)) : UNREADABLE;
+  }
+
+  /** The lock is taken only to sign in, so a tab whose refresh waits for signal holds up no other. */
   async function getOrSignInAnonymously(): Promise<Result<Session>> {
     try {
-      const stored = await client.auth.getSession();
-      if (stored.error) return fail(toFailure(stored.error));
-      if (stored.data.session) return ok(toSession(stored.data.session.user));
-
-      const signedIn = await client.auth.signInAnonymously();
-      if (signedIn.error) return fail(toFailure(signedIn.error));
-      return signedIn.data.user ? ok(toSession(signedIn.data.user)) : UNREADABLE;
+      return (
+        (await storedSession()) ??
+        (await oneTabAtATime(async () => (await storedSession()) ?? (await signInAnonymously())))
+      );
     } catch (error) {
       return thrown(error);
     }
   }
 
-  function session(): Promise<Result<Session>> {
-    loadingSession ??= loadSession().finally(() => {
-      loadingSession = null;
-    });
+  async function loadSession(): Promise<Result<Session>> {
+    const loaded = await getOrSignInAnonymously();
+    loadingSession = null;
+    if (loaded.ok && toldOffline) {
+      toldOffline = false;
+      for (const poke of pokes) poke();
+    }
+    return loaded;
+  }
+
+  /** The session once any refresh is over, however long the phone is without signal. */
+  function settledSession(): Promise<Result<Session>> {
+    loadingSession ??= loadSession();
     return loadingSession;
+  }
+
+  async function session(): Promise<Result<Session>> {
+    const loaded = await refresh.unlessLost(settledSession());
+    if (loaded !== null) return loaded;
+    toldOffline = true;
+    return fail({ kind: 'offline' });
   }
 
   async function rpc<T>(
@@ -214,7 +246,9 @@ export function createSupabaseBackend(client: SupabaseClient): LedgerBackend {
 
     async signOut() {
       try {
-        const { error } = await client.auth.signOut({ scope: 'local' });
+        const { error } = await refresh.withoutPatience(() =>
+          client.auth.signOut({ scope: 'local' }),
+        );
         return error ? fail(toFailure(error)) : ok(undefined);
       } catch (error) {
         return thrown(error);
@@ -277,9 +311,10 @@ export function createSupabaseBackend(client: SupabaseClient): LedgerBackend {
           () => onPoke(),
         );
       let stopped = false;
+      pokes.add(onPoke);
       // Joined only once signed in, so the channel carries this user's token. Every (re)join
       // pokes, because inserts made while the socket was down were never delivered.
-      void session().then(() => {
+      void settledSession().then(() => {
         if (stopped) return;
         channel.subscribe((status) => {
           if (status === 'SUBSCRIBED') onPoke();
@@ -287,6 +322,7 @@ export function createSupabaseBackend(client: SupabaseClient): LedgerBackend {
       });
       return () => {
         stopped = true;
+        pokes.delete(onPoke);
         void client.removeChannel(channel);
       };
     },
@@ -294,9 +330,12 @@ export function createSupabaseBackend(client: SupabaseClient): LedgerBackend {
 }
 
 export function connectSupabaseBackend(url: string, anonKey: string): LedgerBackend {
-  return createSupabaseBackend(
-    createClient(url, anonKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
-    }),
-  );
+  // The name supabase-js gives the stored session by default. Changing it signs every phone out.
+  const storageKey = `sb-${new URL(url).hostname.split('.')[0]}-auth-token`;
+  const refresh = createPatientRefresh(storageKey);
+  const client = createClient(url, anonKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey },
+    global: { fetch: refresh.fetch },
+  });
+  return createSupabaseBackend(client, refresh);
 }

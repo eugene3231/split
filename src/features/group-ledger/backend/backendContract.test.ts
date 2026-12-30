@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { beforeEach, describe } from 'vitest';
 import { createFakeBackend } from '@features/group-ledger/backend/fakeBackend';
 import { createMemoryServer } from '@features/group-ledger/backend/fakeServer';
+import { createPatientRefresh } from '@features/group-ledger/backend/patientRefresh';
 import { createSupabaseBackend } from '@features/group-ledger/backend/supabaseBackend';
 import { describeBackendContract } from '@features/group-ledger/backend/testing/backendContract';
 import { newUuid } from '@features/group-ledger/logic/ids';
@@ -27,6 +28,7 @@ describe.skipIf(!url || !anonKey)('against Supabase', () => {
         createClient(url ?? '', anonKey ?? '', {
           auth: { persistSession: false, autoRefreshToken: false },
         }),
+        createPatientRefresh('contract'),
       ),
   }));
 });

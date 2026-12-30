@@ -63,7 +63,7 @@ VARIABLES
   upToDate,     \* ghost: this tab's code has read or written the session since it last changed
   acct,         \* email sign-in: [step, mode, linkUser] (sync/accountMachine.ts EmailSignIn)
   loadSt,       \* accountStore.load: "todo" (sheet opening, or signed out), "waiting" (on signInAnonymously), "done"
-  anonWait,     \* supabaseBackend.loadSession found no session; signInAnonymously in flight
+  anonWait,     \* supabaseBackend found no session under its lock; signInAnonymously in flight
   find,         \* accountStore findGroups (adoptAccountGroups) is due
   run,          \* this tab's G engine: "none" | "start" | "waiting" | "read" | "entered" | "reenter" | "repush" | "pushed"
   runUser,      \* the userId groupSync.runOnce read at its start
@@ -182,8 +182,8 @@ Init ==
 \* Some call in this tab is waiting on session() (supabaseBackend.session, one per tab).
 WaitsForSession(k) == loadSt[k] = "waiting" \/ run[k] = "waiting" \/ join[k] = "joining"
 
-\* supabaseBackend.loadSession takes the phone-wide Web Lock `split.session`, getSession finds
-\* none, and the tab calls signInAnonymously, still holding the lock (anonWait).
+\* supabaseBackend.getOrSignInAnonymously finds no session, takes the phone-wide Web Lock
+\* `split.session`, finds none again, and calls signInAnonymously, still holding the lock (anonWait).
 NeedSession(p, t) ==
   LET k == <<p, t>> IN
   /\ sess[p] = NoUser
