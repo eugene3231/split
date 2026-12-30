@@ -28,7 +28,7 @@ interface Props {
 // docs/EXPORT-PARITY.md lists it.
 export function PersonBreakdownCard({ breakdown }: Props) {
   return (
-    <div className="@container slip flex h-full flex-col slip-raised motion-safe:settle-on-scroll">
+    <div className="@container slip slip-raised flex h-full flex-col motion-safe:settle-on-scroll">
       {/* Wraps the total under the name rather than truncating the name when both don't fit.
           React only: the PNG card is a fixed 760px wide, so its header always fits on one line. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-5 pb-4 sm:px-6">

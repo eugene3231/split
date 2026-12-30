@@ -10,6 +10,16 @@ export default async function manualSplit({ page, step, aria, storage, assert })
     await page.getByTestId('wizard-continue-btn').click();
   };
 
+  // WebKit redraws a filter over everything inside it whenever one thing in there changes.
+  const assertNoFilterOverContent = async () => {
+    const filtered = await page.evaluate(() =>
+      [...document.querySelectorAll('body *')]
+        .filter((el) => el.childElementCount > 0 && getComputedStyle(el).filter !== 'none')
+        .map((el) => el.className),
+    );
+    assert.deepEqual(filtered, [], 'a filter covers content that changes');
+  };
+
   await step('add Dana and Eli from one comma-separated entry', async () => {
     await page.getByTestId('people-input').waitFor();
     assert.equal(await page.getByTestId('people-list').count(), 0, 'the split starts with nobody');
@@ -18,6 +28,7 @@ export default async function manualSplit({ page, step, aria, storage, assert })
     const rows = await page.getByTestId('people-list').getByRole('listitem').allInnerTexts();
     assert.equal(rows.length, 2);
     assert.ok(rows.some((row) => row.includes('Dana')) && rows.some((row) => row.includes('Eli')));
+    await assertNoFilterOverContent();
   });
 
   await step('enter two items on the receipt', async () => {
@@ -35,6 +46,7 @@ export default async function manualSplit({ page, step, aria, storage, assert })
       await page.getByPlaceholder('Item name').last().fill(name);
       await page.getByRole('textbox', { name: 'Price' }).last().fill(price);
     }
+    await assertNoFilterOverContent();
     await aria('receipt', page.getByTestId('wizard-step-panel'));
   });
 
@@ -57,6 +69,7 @@ export default async function manualSplit({ page, step, aria, storage, assert })
     const tree = await page.getByRole('main').last().ariaSnapshot();
     assert.match(tree, /heading "Dana" \[level=3\]\n\s+- text: Total\n\s+- paragraph: \$14\.39/);
     assert.match(tree, /heading "Eli" \[level=3\]\n\s+- text: Total\n\s+- paragraph: \$3\.60/);
+    await assertNoFilterOverContent();
   });
 
   await step('the draft is saved with both assignments', async () => {

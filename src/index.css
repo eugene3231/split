@@ -221,10 +221,18 @@
   }
 }
 
-/* Lifts a slip off the pale ground. The shadow follows the teeth. Not for a slip with a sticky
-   header: the filter would be redrawn on every frame of a scroll. */
+/* Lifts a slip off the pale ground. The paper and the teeth each cast their own shadow. One filter
+   over the whole slip looks the same, but WebKit then redraws it for every key typed inside. */
 @utility slip-raised {
-  filter: drop-shadow(0 1px 1px rgb(27 33 48 / 0.06)) drop-shadow(0 8px 16px rgb(27 33 48 / 0.06));
+  isolation: isolate;
+  box-shadow:
+    0 1px 2px rgb(27 33 48 / 0.06),
+    0 8px 32px rgb(27 33 48 / 0.06);
+  &::after {
+    filter: drop-shadow(0 1px 1px rgb(27 33 48 / 0.06));
+    /* Keeps the teeth's shadow off the paper above them. */
+    clip-path: inset(0 -0.5rem -0.5rem);
+  }
 }
 
 /* Shrinks a headline total that would run off its slip. Needs an `@container` around it,

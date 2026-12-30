@@ -111,7 +111,7 @@ export function ReceiptStep({ onAddReceipt }: Props) {
               if (event.target === event.currentTarget) setPrintingReceiptId(null);
             }}
             className={cn(
-              'slip mb-2 slip-raised xl:mb-8',
+              'slip slip-raised mb-2 xl:mb-8',
               printingReceiptId === receipt.id && 'motion-safe:print-out',
             )}
             style={{ '--lines': items.length + 2 } as CSSProperties}
