@@ -9,6 +9,7 @@ import type {
   Result,
   Session,
 } from '@features/group-ledger/backend/port';
+import { reconnectAfterMs } from '@features/group-ledger/backend/reconnectAfterMs';
 import { confirmedOpSchema, idSchemas } from '@features/group-ledger/logic/codec';
 
 type EmailMode = 'link' | 'sign-in';
@@ -297,6 +298,7 @@ export function connectSupabaseBackend(url: string, anonKey: string): LedgerBack
   return createSupabaseBackend(
     createClient(url, anonKey, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+      realtime: { reconnectAfterMs },
     }),
   );
 }
