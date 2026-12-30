@@ -1,21 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { analyzeReceiptWithGemini } from './geminiApi';
+import { postToGemini } from './postToGemini';
+
+vi.mock('./postToGemini', () => ({ postToGemini: vi.fn() }));
 
 function createFile(): File {
   return new File(['receipt-bytes'], 'receipt.jpg', { type: 'image/jpeg' });
 }
 
-function stubFetch(body: string, status = 200) {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status })));
+function stubReply(body: string, status = 200) {
+  vi.mocked(postToGemini).mockResolvedValue({ ok: status === 200, status, body });
 }
 
 /** A successful reply in which the model wrote this text. */
 function stubGeminiText(text: string) {
-  stubFetch(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }));
-}
-
-function stubFetchNetworkError(message: string) {
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error(message)));
+  stubReply(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }));
 }
 
 describe('analyzeReceiptWithGemini', () => {
@@ -41,24 +40,22 @@ describe('analyzeReceiptWithGemini', () => {
 
     await analyzeReceiptWithGemini(createFile(), 'secret-key', 'gemini-2.5-flash');
 
-    const fetchMock = vi.mocked(globalThis.fetch);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [{ url, headers }] = vi.mocked(postToGemini).mock.calls[0];
     expect(url).not.toContain('key=');
-    expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('secret-key');
+    expect(headers['x-goog-api-key']).toBe('secret-key');
   });
 
   it('labels a HEIC photo that came with no type as HEIC, not JPEG', async () => {
-    stubFetch('');
+    stubReply('');
 
-    await analyzeReceiptWithGemini(new File(['x'], 'IMG_0042.HEIC'), 'abc', 'm').catch(() => null);
+    await analyzeReceiptWithGemini(new File(['x'], 'IMG_0042.HEIC'), 'k', 'm').catch(() => {});
 
-    const [, init] = vi.mocked(globalThis.fetch).mock.calls[0];
-    const { contents } = JSON.parse(init?.body as string);
-    expect(contents[0].parts[1].inlineData.mimeType).toBe('image/heic');
+    const [{ body }] = vi.mocked(postToGemini).mock.lastCall!;
+    expect(JSON.parse(body).contents[0].parts[1].inlineData.mimeType).toBe('image/heic');
   });
 
   it('throws when Gemini response is empty or not parseable', async () => {
-    stubFetch('');
+    stubReply('');
     await expect(analyzeReceiptWithGemini(createFile(), 'abc', 'gemini-2.5-flash')).rejects.toThrow(
       'Gemini returned an empty response.',
     );
@@ -70,15 +67,15 @@ describe('analyzeReceiptWithGemini', () => {
   });
 
   it('propagates Gemini API errors', async () => {
-    stubFetch(JSON.stringify({ error: { message: 'Invalid API key' } }), 400);
+    stubReply(JSON.stringify({ error: { message: 'Invalid API key' } }), 400);
 
     await expect(analyzeReceiptWithGemini(createFile(), 'abc', 'gemini-2.5-flash')).rejects.toThrow(
       'Invalid API key',
     );
   });
 
-  it('throws when fetch itself fails', async () => {
-    stubFetchNetworkError('Network error');
+  it('passes on the reason when the request itself fails', async () => {
+    vi.mocked(postToGemini).mockRejectedValue(new Error('Network error'));
 
     await expect(analyzeReceiptWithGemini(createFile(), 'abc', 'gemini-2.5-flash')).rejects.toThrow(
       'Network error',
@@ -158,7 +155,7 @@ describe('analyzeReceiptWithGemini', () => {
   });
 
   it('throws when Gemini response has no candidates/content', async () => {
-    stubFetch(JSON.stringify({ candidates: [] }));
+    stubReply(JSON.stringify({ candidates: [] }));
 
     await expect(analyzeReceiptWithGemini(createFile(), 'abc', 'gemini-2.5-flash')).rejects.toThrow(
       'Gemini response did not include extractable content.',
@@ -174,7 +171,7 @@ describe('analyzeReceiptWithGemini', () => {
   });
 
   it('throws when Gemini response body is not valid JSON at all', async () => {
-    stubFetch('this is not json');
+    stubReply('this is not json');
 
     await expect(analyzeReceiptWithGemini(createFile(), 'abc', 'gemini-2.5-flash')).rejects.toThrow(
       'Gemini returned non-JSON response.',

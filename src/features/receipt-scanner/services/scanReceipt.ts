@@ -8,7 +8,8 @@ interface ScanReceiptArgs {
   receiptFile: File | null;
   apiKeyInput: string;
   model: string;
-  isCurrent?: () => boolean;
+  /** Aborted when the receipt no longer has this photo: the scan stops and reports nothing. */
+  signal?: AbortSignal;
 }
 
 export async function scanReceipt({
@@ -16,7 +17,7 @@ export async function scanReceipt({
   receiptFile,
   apiKeyInput,
   model,
-  isCurrent = () => true,
+  signal,
 }: ScanReceiptArgs): Promise<OcrResponse | null> {
   if (!receiptFile) {
     return null;
@@ -27,19 +28,20 @@ export async function scanReceipt({
     return null;
   }
 
-  useScanStore.getState().startScan(receiptId);
+  const scanId = useScanStore.getState().startScan(receiptId);
 
   try {
     const photo = await shrinkPhoto(receiptFile);
-    const payload = await analyzeReceiptWithGemini(photo, apiKeyInput, model);
-    if (!isCurrent()) return null;
+    const payload = await analyzeReceiptWithGemini(photo, apiKeyInput, model, signal);
+    if (signal?.aborted) return null;
     useScanStore.getState().setScanWarnings(receiptId, payload.warnings);
     return payload;
   } catch (error) {
+    if (signal?.aborted) return null;
     const message = error instanceof Error ? error.message : 'Unable to scan receipt';
-    if (isCurrent()) useScanStore.getState().setScanError(receiptId, message);
+    useScanStore.getState().setScanError(receiptId, message);
     return null;
   } finally {
-    useScanStore.getState().finishScan(receiptId);
+    useScanStore.getState().finishScan(receiptId, scanId);
   }
 }
