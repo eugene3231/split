@@ -152,7 +152,9 @@ export function countItems(receipts: Receipt[]): number {
 }
 
 export function countItemsLeft(receipts: Receipt[], people: Person[]): number {
-  return listItemsLeft(receipts, people).length;
+  const validIds = new Set(people.map((person) => person.id));
+  return receipts.flatMap((receipt) => receipt.items).filter((item) => isItemLeft(item, validIds))
+    .length;
 }
 
 export function resolveClaimView(args: ClaimViewArgs & { activePersonId: string }): ClaimView {
@@ -264,6 +266,10 @@ function resolveClaimPeople(
   }));
 }
 
+function isItemLeft(item: EditableItem, validIds: Set<string>): boolean {
+  return resolveDiscountedAmountCents(item) !== null && !isItemAssigned(item, validIds);
+}
+
 function resolvePricedClaimItem(
   item: EditableItem,
   receipt: Receipt,
@@ -280,7 +286,7 @@ function resolvePricedClaimItem(
       id: item.id,
       name: item.name.trim() || 'Untitled item',
       priceLabel: formatCurrencyFromCents(priceCents, receipt.currency),
-      isLeft: !isItemAssigned(item, validIds),
+      isLeft: isItemLeft(item, validIds),
       claimants,
       leftLabel: describeLeftShare(item, claimants),
     },

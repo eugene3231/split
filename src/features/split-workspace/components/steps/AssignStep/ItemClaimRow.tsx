@@ -2,6 +2,7 @@ import type { AssignmentCommand } from '@features/split-workspace/logic/assignme
 import type { ItemClaim } from '@features/split-workspace/logic/claim';
 import { prefersMotion } from '@features/split-workspace/components/shared/motion';
 import { cn } from '@shared/utils/cn';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 import { ClaimantAvatars } from './ClaimantAvatars';
 import { PersonChip } from './PersonChip';
 
@@ -54,15 +55,14 @@ export function ItemClaimRow({
         className="group flex w-full cursor-pointer items-center gap-2 text-left md:gap-3"
       >
         <span className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
-          <span
+          <Icon
+            name="expand_more"
             aria-hidden
             className={cn(
-              'material-symbols-outlined flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-on-surface-variant group-hover:text-on-surface motion-safe:transition-transform',
+              'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-on-surface-variant group-hover:text-on-surface motion-safe:transition-transform',
               !isOpen && '-rotate-90',
             )}
-          >
-            expand_more
-          </span>
+          />
           <span className="min-w-0 leading-tight">
             <span className="block font-semibold break-words">{item.name}</span>
             {item.isLeft && !isOpen && (
@@ -131,11 +131,7 @@ export function ItemClaimRow({
               className="flex h-11 items-center gap-1 rounded-full border border-outline-variant bg-surface-container-lowest px-5 text-sm font-semibold text-on-surface transition-colors hover:border-outline"
             >
               {hasNext ? 'Next item' : 'Done'}
-              {hasNext && (
-                <span aria-hidden className="material-symbols-outlined text-lg">
-                  arrow_downward
-                </span>
-              )}
+              {hasNext && <Icon name="arrow_downward" aria-hidden className="text-lg" />}
             </button>
           </div>
         </div>
@@ -164,9 +160,7 @@ function EveryoneButton({ pressed, testId, onClick }: EveryoneButtonProps) {
           : 'border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:text-on-surface',
       )}
     >
-      <span aria-hidden className="material-symbols-outlined text-lg">
-        {pressed ? 'check' : 'groups'}
-      </span>
+      <Icon name={pressed ? 'check' : 'groups'} aria-hidden className="text-lg" />
       Everyone
     </button>
   );

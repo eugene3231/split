@@ -4,14 +4,18 @@ import { formatMoneyAmount, getCurrencySymbol } from '@shared/logic/core/money';
 import { ReceiptNameField } from '@features/split-workspace/components/shared/ReceiptNameField';
 import { useReceiptStore } from '@features/split-workspace/stores/receiptStore';
 import { cn } from '@shared/utils/cn';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 import { PayNowField } from './PayNowField';
 import { SlipTotal } from './SlipTotal';
-import type { PayNowStatus } from './useSummaryModel';
+import type { PayNowCodesStatus } from './useSummaryModel';
 import { CheckIcon } from '@features/split-workspace/components/shared/CheckIcon';
 import type { CurrencyCode } from '@shared/constants';
 
+type PayNowStatus = 'empty' | 'invalid' | PayNowCodesStatus;
+
 interface Props {
-  payNowStatus: PayNowStatus;
+  /** Null until the PayNow number is a complete one. */
+  payNowStatus: PayNowCodesStatus | null;
   totalLabel: string;
   grandTotal: number;
   displayCurrency: CurrencyCode;
@@ -23,7 +27,7 @@ interface Props {
 }
 
 export function GrandTotalCard({
-  payNowStatus,
+  payNowStatus: codesStatus,
   totalLabel,
   grandTotal,
   displayCurrency,
@@ -33,9 +37,10 @@ export function GrandTotalCard({
   onRenameReceipt,
 }: Props) {
   const [showPayNow, setShowPayNow] = useState(false);
+  const hasPayNowNumber = useReceiptStore((s) => s.payerMobile.trim() !== '');
+  const payNowStatus = codesStatus ?? (hasPayNowNumber ? 'invalid' : 'empty');
   const statusMessage = getPayNowStatusMessage(payNowStatus, showsPersonCards);
   const hasPayNowError = payNowStatus === 'invalid' || payNowStatus === 'failed';
-  const hasPayNowNumber = useReceiptStore((s) => s.payerMobile.trim() !== '');
 
   return (
     <div
@@ -79,13 +84,12 @@ export function GrandTotalCard({
           </SlipTotal>
         </p>
         <p className="flex items-center gap-1.5 text-sm text-white/70">
-          <span
-            aria-hidden="true"
-            className="material-symbols-outlined !text-base"
+          <Icon
+            name="group"
+            aria-hidden
+            className="!text-base"
             style={{ fontVariationSettings: "'FILL' 1" }}
-          >
-            group
-          </span>
+          />
           Split across {people.length} {people.length === 1 ? 'person' : 'people'}
         </p>
       </div>

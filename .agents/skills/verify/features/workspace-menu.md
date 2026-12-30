@@ -33,5 +33,6 @@ Preconditions:
 ## Gotchas
 
 - The menu is a Radix dropdown in a portal. Find its items by test id from `page`, not from inside the trigger.
+- An open menu or dialog must not restyle the page behind it, which is slow on a long bill. **Proven by `menu-dialog-restyle`.** After upgrading `radix-ui`, run it: the fix in `src/index.css` relies on the inline `pointer-events: none` that Radix puts on the body.
 - The import input is visually hidden. Call `setInputFiles` on it directly rather than clicking `Import from file`, which opens a native picker that Playwright cannot drive.
 - `Reset split` is the menu's first item and, on the summary only, a second button below the cards. On the summary, `getByRole('button', { name: 'Reset split' })` finds that button, or the confirm button once the dialog is open, so scope to the dialog to confirm. Both controls clear people and receipts but keep saved groups, which live under their own key.

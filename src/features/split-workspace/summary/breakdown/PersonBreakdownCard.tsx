@@ -17,6 +17,7 @@ import {
 } from '@features/split-workspace/summary/breakdown/breakdownFormat';
 import { buildDownloadFilename } from '@features/split-workspace/summary/shareSplit';
 import { cn } from '@shared/utils/cn';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 
 interface Props {
   breakdown: PersonBreakdown;
@@ -27,7 +28,7 @@ interface Props {
 // docs/EXPORT-PARITY.md lists it.
 export function PersonBreakdownCard({ breakdown }: Props) {
   return (
-    <div className="@container slip flex h-full flex-col slip-raised motion-safe:settle-on-scroll">
+    <div className="@container slip slip-raised flex h-full flex-col motion-safe:settle-on-scroll">
       {/* Wraps the total under the name rather than truncating the name when both don't fit.
           React only: the PNG card is a fixed 760px wide, so its header always fits on one line. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-5 pb-4 sm:px-6">
@@ -110,7 +111,7 @@ function PayNowQr({ qrDataUrl, personName }: { qrDataUrl: string; personName: st
           className="h-auto max-h-40 w-auto max-w-full"
         />
         <span className="flex items-center gap-1 text-xs text-on-surface-variant">
-          <span className="material-symbols-outlined text-sm">download</span>
+          <Icon name="download" className="text-sm" />
           Click to download
         </span>
       </button>

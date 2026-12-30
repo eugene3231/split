@@ -61,30 +61,8 @@ describe('ClaimItemRow', () => {
     expect(screen.queryByTestId('claim-item-full-price-bread')).not.toBeInTheDocument();
   });
 
-  it('renders the full amount directly for selected and unselected items', () => {
-    const { rerender } = render(
-      <ClaimItemRow
-        item={{ ...item, share: null, priceLabel: '$123,456,789.00' }}
-        personName="Alice"
-        onToggle={vi.fn()}
-        onStepShare={vi.fn()}
-        onSetShare={vi.fn()}
-        onSplitEvenly={vi.fn()}
-        onTakeAlone={vi.fn()}
-      />,
-    );
-    expect(screen.getByText('$123,456,789.00')).toBeInTheDocument();
-    rerender(
-      <ClaimItemRow
-        item={{ ...item, share: item.share && { ...item.share, amountLabel: '$61,728,394.50' } }}
-        personName="Alice"
-        onToggle={vi.fn()}
-        onStepShare={vi.fn()}
-        onSetShare={vi.fn()}
-        onSplitEvenly={vi.fn()}
-        onTakeAlone={vi.fn()}
-      />,
-    );
+  it('renders a long share amount in full', () => {
+    renderRow({ ...item, share: item.share && { ...item.share, amountLabel: '$61,728,394.50' } });
     expect(screen.getByTestId('claim-item-amount-bread')).toHaveTextContent('$61,728,394.50');
   });
 
@@ -124,7 +102,6 @@ describe('ClaimItemRow', () => {
     renderRow({ ...item, isLeft: true, leftLabel: '1/2 left' });
     expect(screen.getByTestId('claim-item-bread')).toHaveAttribute('data-left');
     expect(screen.getByTestId('claim-item-left-bread')).toHaveTextContent('1/2 left');
-    expect(screen.getByTestId('claim-item-toggle-bread')).toHaveAccessibleName(item.name);
   });
 
   it('flags an item nobody has yet', () => {

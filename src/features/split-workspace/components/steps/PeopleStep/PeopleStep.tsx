@@ -5,6 +5,7 @@ import { StepHeader } from '@features/split-workspace/components/shared/StepHead
 import { ConfirmDialog } from '@features/split-workspace/components/shared/ConfirmDialog';
 import { usePersonRemoval } from '@features/split-workspace/hooks/usePersonRemoval';
 import type { SessionDraft } from '@features/split-workspace/types';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 import { PersonRow } from './PersonRow';
 import { SavedGroups } from './SavedGroups';
 import { SaveGroupForm } from './SaveGroupForm';
@@ -64,12 +65,7 @@ export function PeopleStep({ onLoadWorkspace }: Props) {
             data-testid="people-add-btn"
             className="flex h-11 items-center gap-1 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary transition-transform active:scale-95"
           >
-            <span
-              aria-hidden="true"
-              className="material-symbols-outlined text-xl max-[359px]:hidden!"
-            >
-              add
-            </span>
+            <Icon name="add" aria-hidden className="text-xl max-[359px]:hidden!" />
             Add
           </button>
         </form>
@@ -83,7 +79,7 @@ export function PeopleStep({ onLoadWorkspace }: Props) {
       {people.length > 0 && (
         <section
           aria-labelledby="people-heading"
-          className="slip mb-8 slip-raised motion-safe:animate-rise-in"
+          className="slip slip-raised mb-8 motion-safe:animate-rise-in"
         >
           <h2
             id="people-heading"

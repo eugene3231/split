@@ -40,6 +40,10 @@ Motion uses the `--animate-*` tokens in `src/index.css`, always behind `motion-s
 
 Keep it quiet: white paper, ink text, and a person's colour only in small things (avatars, ticks) or as a faint tint. Receipts, the list of people and people's cards are `slip`s; controls and settings are `surface-card`s. Totals use `font-headline` at its normal width, never condensed.
 
+## Reading code
+
+A shell command shows at most 30,000 characters. Print more and you get only the first 2 KB, then have to read it again. Before you print files or a diff, get the size with `wc -c`. Put at most 20,000 characters in one call, and send several calls together. When you can't tell how much a search will match, end it with `| head -c 20000` and narrow it if that cuts it off.
+
 ## Checking your work
 
 `pnpm check` runs typecheck, the build, lint and format on the files your branch changed, and the tests it affects, all at once, and prints only what failed. Without `pnpm` on the PATH, run `node scripts/check.mjs`. The pre-push hook runs it with `--all`, which checks every file and runs every test. CI runs every browser journey on each pull request, so locally run only the journeys for the screens you changed.

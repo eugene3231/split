@@ -328,7 +328,6 @@ describe('receipt scan commits', () => {
     const captured = useReceiptStore.getState();
     const args = {
       receipt: captured.receipts[0],
-      people: captured.people,
       payload: makeOcrResponse(),
     };
 
@@ -344,7 +343,6 @@ describe('receipt scan commits', () => {
 
     const result = captured.applyReceiptScan({
       receipt: captured.receipts[0],
-      people: captured.people,
       payload: makeOcrResponse({ items: [] }),
     });
 
@@ -352,18 +350,63 @@ describe('receipt scan commits', () => {
     expect(useReceiptStore.getState().receipts[0]).toBe(captured.receipts[0]);
   });
 
-  it('rejects a changed people snapshot even if the receipt is unchanged', () => {
-    const captured = useReceiptStore.getState();
-    useReceiptStore.setState({ people: [...captured.people] });
+  it('keeps what was changed beside the scanned fields while the scan ran', () => {
+    useReceiptStore.getState().addPeople(['Dana', 'Eli']);
+    const { receipts, people } = useReceiptStore.getState();
+    const receipt = receipts[0];
 
-    const result = captured.applyReceiptScan({
-      receipt: captured.receipts[0],
-      people: captured.people,
-      payload: makeOcrResponse(),
+    const store = useReceiptStore.getState();
+    store.addPeople(['Farah']);
+    store.removePerson(people[0].id);
+    store.renameReceipt(receipt.id, 'Dinner');
+    store.setReceiptCurrency(receipt.id, 'JPY');
+    store.patchReceipt(receipt.id, { exchangeRateOverride: 0.0087 });
+    store.addReceipt();
+
+    expect(store.applyReceiptScan({ receipt, payload: makeOcrResponse() })).toEqual({
+      kind: 'applied',
     });
+    const state = useReceiptStore.getState();
+    expect(state.people.map((person) => person.name)).toEqual(['Eli', 'Farah']);
+    expect(state.activeReceiptId).toBe(state.receipts[1].id);
+    expect(state.receipts[1].items[0].name).toBe('');
+    expect(state.receipts[0]).toMatchObject({
+      name: 'Dinner',
+      currency: 'JPY',
+      exchangeRateOverride: 0.0087,
+      receiptTotalInput: '12.00',
+      items: [{ name: 'Scanned meal', amountInput: '12.00', assignment: NOBODY }],
+    });
+  });
+
+  it('keeps two scans that run at once, each on its own receipt', () => {
+    const store = useReceiptStore.getState();
+    store.addReceipt();
+    const [first, second] = useReceiptStore.getState().receipts;
+    const scanned = (description: string) =>
+      makeOcrResponse({ items: [{ description, amount: 12 }] });
+
+    store.applyReceiptScan({ receipt: second, payload: scanned('Second') });
+    store.applyReceiptScan({ receipt: first, payload: scanned('First') });
+
+    expect(
+      useReceiptStore.getState().receipts.map((receipt) => receipt.items.map((item) => item.name)),
+    ).toEqual([['First'], ['Second']]);
+  });
+
+  it('keeps an item typed during the scan and drops the scan', () => {
+    const receipt = useReceiptStore.getState().receipts[0];
+    useReceiptStore
+      .getState()
+      .updateItem(receipt.id, receipt.items[0].id, (item) => ({ ...item, name: 'Tip jar' }));
+    const edited = useReceiptStore.getState().receipts[0];
+
+    const result = useReceiptStore
+      .getState()
+      .applyReceiptScan({ receipt, payload: makeOcrResponse() });
 
     expect(result).toEqual({ kind: 'changed' });
-    expect(useReceiptStore.getState().receipts[0]).toBe(captured.receipts[0]);
+    expect(useReceiptStore.getState().receipts[0]).toBe(edited);
   });
 
   it('rejects a scan for a receipt removed from the workspace', () => {
@@ -373,7 +416,6 @@ describe('receipt scan commits', () => {
 
     const result = captured.applyReceiptScan({
       receipt: captured.receipts[0],
-      people: captured.people,
       payload: makeOcrResponse(),
     });
 

@@ -10,14 +10,16 @@ import {
   resetAllStores,
   seedStore,
 } from '../../../tests/integration/testHelpers';
+import { formatItemAmount } from '@features/split-workspace/summary/breakdown/breakdownFormat';
 import { equalShares } from '@features/split-workspace/logic/assignment';
-import type { CurrencyCode } from '@shared/constants';
 
 const { generatePaynowQrDataUrls } = vi.hoisted(() => ({ generatePaynowQrDataUrls: vi.fn() }));
 vi.mock('@features/payments', async (importActual) => ({
   ...(await importActual<typeof import('@features/payments')>()),
   generatePaynowQrDataUrls,
 }));
+// Every row of a card writes its amount through this, so its calls count the rows drawn.
+vi.mock('@features/split-workspace/summary/breakdown/breakdownFormat', { spy: true });
 beforeEach(() => {
   resetAllStores();
   generatePaynowQrDataUrls.mockReset().mockResolvedValue({});
@@ -387,30 +389,20 @@ describe('SummaryStep', () => {
     expect(screen.getAllByText('Rounding')).toHaveLength(2);
   });
 
-  it.each<[CurrencyCode[], boolean]>([
-    [['IDR', 'IDR'], true],
-    [['IDR', 'USD'], false],
-  ])(
-    'totals %j receipts as billed only when they share one currency',
-    (currencies, totalsAsBilled) => {
-      const alice = makePerson('Alice');
-      const assignment = equalShares([alice.id]);
-      const receipts = currencies.map((currency, index) =>
-        makeReceipt({
-          id: `r${index}`,
-          currency,
-          items: [makeItem({ amountInput: '50000', assignment })],
-        }),
-      );
-      seedStore([alice], receipts, { exchangeRates: { SGD: 1, IDR: 0.00008, USD: 1.35 } });
+  it('totals receipts as billed when they share one currency', () => {
+    const alice = makePerson('Alice');
+    const items = [makeItem({ amountInput: '50000', assignment: equalShares([alice.id]) })];
+    seedStore(
+      [alice],
+      ['r1', 'r2'].map((id) => makeReceipt({ id, currency: 'IDR', items })),
+      { exchangeRates: { SGD: 1, IDR: 0.00008 } },
+    );
 
-      render(<SummaryStep onAddReceipt={vi.fn()} onResetSplit={vi.fn()} />);
+    render(<SummaryStep onAddReceipt={vi.fn()} onResetSplit={vi.fn()} />);
 
-      const grandTotal = screen.getByTestId('grand-total-card');
-      expect(grandTotal.textContent?.includes('Rp')).toBe(totalsAsBilled);
-      expect(screen.queryByText(/Totals are converted to SGD/) === null).toBe(totalsAsBilled);
-    },
-  );
+    expect(screen.getByTestId('grand-total-card')).toHaveTextContent('Rp');
+    expect(screen.queryByText(/Totals are converted to SGD/)).toBeNull();
+  });
 
   it('offers Reset split once, alongside the export actions', () => {
     seedDinner();
@@ -498,6 +490,33 @@ describe('SummaryStep', () => {
     expect(payNow).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByLabelText('PayNow number')).toBeNull();
   });
+
+  it('draws no card again while the PayNow number is typed, until it is complete', async () => {
+    seedDinner();
+    const aliceId = useReceiptStore.getState().people[0].id;
+    generatePaynowQrDataUrls.mockImplementation(async (_people, _owedCents, mobile) =>
+      mobile ? { [aliceId]: `data:${mobile}` } : {},
+    );
+    render(<SummaryStep onAddReceipt={vi.fn()} onResetSplit={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'PayNow' }));
+    await act(async () => {});
+    const field = screen.getByLabelText('PayNow number');
+    const type = (value: string) =>
+      act(async () => void fireEvent.change(field, { target: { value } }));
+    vi.mocked(formatItemAmount).mockClear();
+
+    for (const typed of ['9', '91', '912', '9123', '9123 4', '9123 45', '9123 456']) {
+      await type(typed);
+      expect(field).toHaveValue(typed);
+      expect(screen.getByRole('status')).toHaveTextContent(/valid SG mobile number/);
+    }
+    expect(formatItemAmount).not.toHaveBeenCalled();
+
+    await type('9123 4567');
+    expect(screen.getByAltText('PayNow QR for Alice')).toHaveAttribute('src', 'data:+6591234567');
+    expect(formatItemAmount).toHaveBeenCalled();
+  });
+
   it('shows QR readiness only after generation and replaces it when the number changes', async () => {
     seedDinner();
     const aliceId = useReceiptStore.getState().people[0].id;

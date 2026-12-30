@@ -40,8 +40,31 @@ jobs:
       - name: Set up the project
         uses: ./.github/actions/setup
 
+      # A compiled file holds the resolved path of each import, so a cache is only reused while the
+      # list of source files is the same. Main saves a fresh one on every push; Vitest itself skips
+      # entries whose file, config or lockfile changed.
+      - name: Fingerprint the source file list
+        id: sources
+        run: echo "hash=$( (git ls-files src scripts; cat tsconfig*.json) | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore compiled files
+        id: compiled
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: node_modules/.experimental-vitest-cache
+          key: compiled-${{ steps.sources.outputs.hash }}-${{ github.sha }}
+          restore-keys: compiled-${{ steps.sources.outputs.hash }}-
+
       - name: Run tests
         run: node --run test:coverage
+
+      - name: Save compiled files
+        if: steps.compiled.outputs.cache-matched-key == ''
+        uses: actions/cache/save@v4
+        with:
+          path: node_modules/.experimental-vitest-cache
+          key: compiled-${{ steps.sources.outputs.hash }}-${{ github.sha }}
 
       - name: Upload results to Codecov
         uses: codecov/codecov-action@v5

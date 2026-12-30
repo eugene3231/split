@@ -1,4 +1,5 @@
 import { formatCurrencyFromCents } from '@shared/logic/core/money';
+import { Icon } from './Icon';
 import { CheckIcon } from './CheckIcon';
 import type {
   Reconciliation,
@@ -34,9 +35,7 @@ export function ReconciliationNotice({ reconciliation, currency, onApplyFix }: P
       <div className="flex flex-col gap-3 rounded-xl bg-error-container/45 px-3.5 py-3 @2xl:flex-row @2xl:items-center @2xl:justify-between">
         <div className="flex items-center gap-3">
           <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-error text-on-error">
-            <span aria-hidden="true" className="material-symbols-outlined text-base!">
-              priority_high
-            </span>
+            <Icon name="priority_high" aria-hidden className="text-base!" />
           </div>
           <div className="min-w-0">
             <p className="text-sm leading-tight font-semibold text-on-error-container">

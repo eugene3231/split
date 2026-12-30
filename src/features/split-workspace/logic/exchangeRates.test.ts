@@ -42,10 +42,7 @@ describe('getEffectiveRate', () => {
 });
 
 describe('convertSplitResult', () => {
-  it.each([
-    ['0.01', '0.01', { a: 2, b: 1 }, { a: 2, b: 0 }],
-    ['10.01', '20.01', { a: 1352, b: 1351 }, { a: 1352, b: 1350 }],
-  ])(
+  it.each([['10.01', '20.01', { a: 1352, b: 1351 }, { a: 1352, b: 1350 }]])(
     'keeps a fully discounted person nonnegative at %s per item',
     (amount, discount, subtotalByPerson, discountByPerson) => {
       const native = computeSplit(

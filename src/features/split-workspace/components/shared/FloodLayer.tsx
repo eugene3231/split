@@ -1,3 +1,4 @@
+import { followTap } from '@features/split-workspace/components/shared/tapOrigin';
 import type { Flood } from '@features/split-workspace/hooks/useFlood';
 import { cn } from '@shared/utils/cn';
 
@@ -21,6 +22,7 @@ export function FloodLayer({ flood, className }: Props) {
     >
       <div
         key={flood.id}
+        ref={followTap}
         className={cn('absolute inset-0', flood.id > 0 && 'motion-safe:animate-flood')}
         style={{ backgroundColor: flood.to }}
       />

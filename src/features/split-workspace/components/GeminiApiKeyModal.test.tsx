@@ -1,8 +1,14 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { DEFAULT_GEMINI_MODEL } from '@features/receipt-scanner/constants';
+import { preconnectToGemini } from '@features/receipt-scanner/api/preconnectToGemini';
 import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
+import { makeReceipt, seedStore } from '../../../tests/integration/testHelpers';
 import { GeminiApiKeyModal } from './GeminiApiKeyModal';
+
+vi.mock('@features/receipt-scanner/api/preconnectToGemini', () => ({
+  preconnectToGemini: vi.fn(),
+}));
 
 describe('GeminiApiKeyModal', () => {
   beforeEach(() => {
@@ -38,4 +44,23 @@ describe('GeminiApiKeyModal', () => {
       'https://aistudio.google.com/app/api-keys',
     );
   });
+
+  it.each([
+    { photo: true, key: 'my-key', connections: 1 },
+    { photo: true, key: ' ', connections: 0 },
+    { photo: false, key: 'my-key', connections: 0 },
+  ])(
+    'opens $connections connections when "$key" is saved and there is a photo: $photo',
+    ({ photo, key, connections }) => {
+      vi.mocked(preconnectToGemini).mockClear();
+      const receiptFile = photo ? new File(['a'], 'a.jpg') : null;
+      seedStore([], [{ ...makeReceipt({ id: 'r1' }), receiptFile }], { activeReceiptId: 'r1' });
+      render(<GeminiApiKeyModal />);
+
+      fireEvent.change(screen.getByLabelText('API key'), { target: { value: key } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(preconnectToGemini).toHaveBeenCalledTimes(connections);
+    },
+  );
 });

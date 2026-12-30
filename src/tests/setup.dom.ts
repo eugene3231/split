@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
@@ -46,26 +45,29 @@ function ensureStorage(name: 'localStorage' | 'sessionStorage') {
   });
 }
 
-// jsdom doesn't implement scrollTo
-window.scrollTo = () => {};
+/** Vitest gives each test file its own window, but may load this module only once per worker. */
+export function setUpDom() {
+  // jsdom doesn't implement scrollTo
+  window.scrollTo = () => {};
 
-ensureStorage('localStorage');
-ensureStorage('sessionStorage');
+  ensureStorage('localStorage');
+  ensureStorage('sessionStorage');
 
-// jsdom doesn't implement HTMLCanvasElement.getContext
-const fakeCanvasCtx = {
-  fillStyle: '',
-  textAlign: '',
-  font: '',
-  fillRect: () => {},
-  drawImage: () => {},
-  fillText: () => {},
-  measureText: () => ({ width: 0 }),
-} as unknown as CanvasRenderingContext2D;
+  // jsdom doesn't implement HTMLCanvasElement.getContext
+  const fakeCanvasCtx = {
+    fillStyle: '',
+    textAlign: '',
+    font: '',
+    fillRect: () => {},
+    drawImage: () => {},
+    fillText: () => {},
+    measureText: () => ({ width: 0 }),
+  } as unknown as CanvasRenderingContext2D;
 
-HTMLCanvasElement.prototype.getContext = (() =>
-  fakeCanvasCtx) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = (() =>
+    fakeCanvasCtx) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 
-afterEach(() => {
-  cleanup();
-});
+  afterEach(() => {
+    cleanup();
+  });
+}

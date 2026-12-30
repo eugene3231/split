@@ -10,6 +10,7 @@ import {
   resolveReadableRateDirection,
   type RateDirection,
 } from '@features/split-workspace/logic/exchangeRateDisplay';
+import { Icon } from './Icon';
 
 interface Props {
   receiptId: string;
@@ -21,14 +22,17 @@ export function ExchangeRateDisplay({ receiptId, currency, exchangeRateOverride 
   const patchReceipt = useReceiptStore((s) => s.patchReceipt);
   const exchangeRates = useCurrencyStore((s) => s.exchangeRates);
   const [isFlipped, setIsFlipped] = useState(false);
-  const [editingField, setEditingField] = useState<RateDirection | null>(null);
+  // The rate and direction as they were when the field opened, so a live rate that arrives
+  // during the edit does not change either.
+  const [editing, setEditing] = useState<{ direction: RateDirection; rate: number } | null>(null);
   // Null until something is typed, so opening the field and leaving it keeps the rate as it was.
   const [typedRate, setTypedRate] = useState<string | null>(null);
 
   const effectiveRate = getEffectiveRate(currency, exchangeRates, exchangeRateOverride);
   const isOverridden = exchangeRateOverride !== null;
   const readableDirection = resolveReadableRateDirection(effectiveRate);
-  const direction = isFlipped ? flipRateDirection(readableDirection) : readableDirection;
+  const restingDirection = isFlipped ? flipRateDirection(readableDirection) : readableDirection;
+  const direction = editing?.direction ?? restingDirection;
   const [fromCurrency, toCurrency, shownRate] =
     direction === 'forward'
       ? [currency, BASE_CURRENCY, effectiveRate]
@@ -36,7 +40,7 @@ export function ExchangeRateDisplay({ receiptId, currency, exchangeRateOverride 
 
   const startEditing = () => {
     setTypedRate(null);
-    setEditingField(direction);
+    setEditing({ direction, rate: shownRate });
   };
 
   const commitEdit = () => {
@@ -44,12 +48,12 @@ export function ExchangeRateDisplay({ receiptId, currency, exchangeRateOverride 
     if (forwardRate !== null) {
       patchReceipt(receiptId, { exchangeRateOverride: forwardRate });
     }
-    setEditingField(null);
+    setEditing(null);
   };
 
   const resetToAuto = () => {
     patchReceipt(receiptId, { exchangeRateOverride: null });
-    setEditingField(null);
+    setEditing(null);
   };
 
   const inputClass =
@@ -59,7 +63,7 @@ export function ExchangeRateDisplay({ receiptId, currency, exchangeRateOverride 
 
   return (
     <div className="flex items-center gap-2 text-xs text-on-surface-variant">
-      <span className="material-symbols-outlined text-sm">currency_exchange</span>
+      <Icon name="currency_exchange" className="text-sm" />
       <span className="flex items-center gap-1">
         <button
           type="button"
@@ -69,17 +73,17 @@ export function ExchangeRateDisplay({ receiptId, currency, exchangeRateOverride 
         >
           1 {fromCurrency} =
         </button>
-        {editingField === direction ? (
+        {editing ? (
           <input
             type="number"
             step="any"
             min="0"
-            value={typedRate ?? shownRate.toFixed(6).replace(/\.?0+$/, '')}
+            value={typedRate ?? editing.rate.toFixed(6).replace(/\.?0+$/, '')}
             onChange={(e) => setTypedRate(e.target.value)}
             onBlur={commitEdit}
             onKeyDown={(e) => {
               if (e.key === 'Enter') commitEdit();
-              if (e.key === 'Escape') setEditingField(null);
+              if (e.key === 'Escape') setEditing(null);
             }}
             className={inputClass}
             autoFocus
@@ -101,7 +105,7 @@ export function ExchangeRateDisplay({ receiptId, currency, exchangeRateOverride 
             className="text-xs text-on-surface-variant transition-colors hover:text-primary"
             title="Reset to auto rate"
           >
-            <span className="material-symbols-outlined text-sm">refresh</span>
+            <Icon name="refresh" className="text-sm" />
           </button>
         </>
       ) : (

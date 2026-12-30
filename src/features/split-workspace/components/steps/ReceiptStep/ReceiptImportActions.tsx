@@ -12,6 +12,7 @@ import { useGeminiStore } from '@features/split-workspace/stores/geminiStore';
 import { prefersMotion } from '@features/split-workspace/components/shared/motion';
 import { Dialog } from 'radix-ui';
 import { cn } from '@shared/utils/cn';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 import { OUTLINED_BUTTON, SOLID_BUTTON } from './buttonStyles';
 import { FilePicker } from './FilePicker';
 import { ScanButton } from './ScanButton';
@@ -186,12 +187,11 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
                 )}
               </button>
             ) : (
-              <span
-                aria-hidden="true"
-                className="material-symbols-outlined flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-surface-container text-on-surface-variant"
-              >
-                description
-              </span>
+              <Icon
+                name="description"
+                aria-hidden
+                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-surface-container text-on-surface-variant"
+              />
             )}
             <div className={cn('min-w-0 flex-1 space-y-1', !isScanned && 'pt-1')}>
               {isPhoto ? (
@@ -227,9 +227,7 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
               aria-label="Remove upload"
               className="-mr-2 flex h-10 w-10 flex-shrink-0 cursor-pointer items-center justify-center rounded-xl text-on-surface-variant transition-colors hover:text-error"
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-xl">
-                close
-              </span>
+              <Icon name="close" aria-hidden className="text-xl" />
             </button>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -294,9 +292,7 @@ export function ReceiptImportActions({ onReceiptFileSelected, onScanReceipt }: P
                 className="absolute top-4 right-4 z-10 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70"
                 aria-label="Close preview"
               >
-                <span aria-hidden="true" className="material-symbols-outlined">
-                  close
-                </span>
+                <Icon name="close" aria-hidden />
               </Dialog.Close>
               <img
                 src={previewUrl}

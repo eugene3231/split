@@ -1,6 +1,7 @@
 import type { Person } from '@shared/types';
 import { PersonAvatar } from '@features/split-workspace/components/shared/PersonAvatar';
 import { cn } from '@shared/utils/cn';
+import { Icon } from '@features/split-workspace/components/shared/Icon';
 
 interface Props {
   person: Person;
@@ -35,9 +36,7 @@ export function PersonRow({ person, colorIndex, isLeaving, onRemove, onLeft }: P
         onClick={onRemove}
         className="flex size-11 shrink-0 items-center justify-center rounded-xl text-outline transition-colors hover:bg-error-container/50 hover:text-error focus-visible:text-error"
       >
-        <span aria-hidden="true" className="material-symbols-outlined text-xl!">
-          close
-        </span>
+        <Icon name="close" aria-hidden className="text-xl!" />
       </button>
     </li>
   );

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { deriveSplits } from '@features/split-workspace/logic/split/deriveSplits';
 import type { NonEmptyArray } from '@features/split-workspace/logic/nonEmpty';
