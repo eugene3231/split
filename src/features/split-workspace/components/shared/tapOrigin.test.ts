@@ -2,11 +2,6 @@ import { fireEvent, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getLastTap, useTapOrigin } from './tapOrigin';
 
-const tapProperties = () => {
-  const { style } = document.documentElement;
-  return [style.getPropertyValue('--tap-x'), style.getPropertyValue('--tap-y')];
-};
-
 function addButton() {
   const button = document.createElement('button');
   button.getBoundingClientRect = () => new DOMRect(100, 200, 40, 20);
@@ -23,7 +18,6 @@ describe('useTapOrigin', () => {
     fireEvent.click(addButton(), { detail: 1, clientX: 104, clientY: 206 });
 
     expect(getLastTap()).toEqual({ x: 104, y: 206 });
-    expect(tapProperties()).toEqual(['104px', '206px']);
   });
 
   it('uses the middle of the button for a click made with the keyboard', () => {

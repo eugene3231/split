@@ -6,6 +6,7 @@ export interface Point {
 }
 
 let lastTap: Point | null = null;
+const followers = new Set<HTMLElement>();
 
 /** Where the last tap landed, in viewport coordinates. */
 export function getLastTap(): Point | null {
@@ -24,9 +25,26 @@ function recordTap(event: MouseEvent) {
   const point = clickPoint(event);
   if (!point) return;
   lastTap = point;
-  const { style } = document.documentElement;
-  style.setProperty('--tap-x', `${point.x}px`);
-  style.setProperty('--tap-y', `${point.y}px`);
+  followers.forEach(placeAtLastTap);
+}
+
+function placeAtLastTap({ style }: HTMLElement) {
+  if (!lastTap) return;
+  style.setProperty('--tap-x', `${lastTap.x}px`);
+  style.setProperty('--tap-y', `${lastTap.y}px`);
+}
+
+/**
+ * A ref for an element whose CSS starts from the last tap. It keeps `--tap-x` and `--tap-y` on that
+ * element alone: they are inherited, so on the page root every tap would restyle the whole page.
+ */
+export function followTap(element: HTMLElement | null) {
+  if (!element) return;
+  followers.add(element);
+  placeAtLastTap(element);
+  return () => {
+    followers.delete(element);
+  };
 }
 
 /** Lets motion start where the user tapped. Listens in the capture phase, ahead of React. */
